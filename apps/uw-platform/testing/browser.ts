@@ -1,4 +1,9 @@
-import type { BrowserBinding, PdfQuickAction, ScreenshotQuickAction } from '../env.ts';
+import type {
+  BrowserBinding,
+  MarkdownQuickAction,
+  PdfQuickAction,
+  ScreenshotQuickAction,
+} from '../env.ts';
 
 const pdfBytes = new TextEncoder().encode('%PDF-1.7\n%test\n1 0 obj << >> endobj\n%%EOF\n');
 const pngBase64 =
@@ -12,13 +17,14 @@ export function fakeBrowser() {
   const calls: PdfQuickAction[] = [];
   const shots: ScreenshotQuickAction[] = [];
   async function quickAction(action: 'pdf', options: PdfQuickAction): Promise<Response>;
+  async function quickAction(action: 'markdown', options: MarkdownQuickAction): Promise<Response>;
   async function quickAction(
     action: 'screenshot',
     options: ScreenshotQuickAction,
   ): Promise<Response>;
   async function quickAction(
-    action: 'pdf' | 'screenshot',
-    options: PdfQuickAction | ScreenshotQuickAction,
+    action: 'pdf' | 'markdown' | 'screenshot',
+    options: PdfQuickAction | MarkdownQuickAction | ScreenshotQuickAction,
   ): Promise<Response> {
     if (action === 'screenshot' && 'viewport' in options) {
       shots.push(options);
@@ -49,16 +55,18 @@ export function failingBrowser(): BrowserBinding {
 export function browserDoingFirst(before: () => Promise<void>): BrowserBinding {
   const inner = fakeBrowser();
   async function quickAction(action: 'pdf', options: PdfQuickAction): Promise<Response>;
+  async function quickAction(action: 'markdown', options: MarkdownQuickAction): Promise<Response>;
   async function quickAction(
     action: 'screenshot',
     options: ScreenshotQuickAction,
   ): Promise<Response>;
   async function quickAction(
-    _action: 'pdf' | 'screenshot',
-    options: PdfQuickAction | ScreenshotQuickAction,
+    _action: 'pdf' | 'markdown' | 'screenshot',
+    options: PdfQuickAction | MarkdownQuickAction | ScreenshotQuickAction,
   ): Promise<Response> {
     await before();
     if ('viewport' in options) return inner.quickAction('screenshot', options);
+    if ('url' in options) return inner.quickAction('markdown', options);
     return inner.quickAction('pdf', options);
   }
   return { quickAction };

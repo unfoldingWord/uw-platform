@@ -4,6 +4,7 @@ import {
   confirmRevealCommandSchema,
   createCredentialCommandSchema,
   declareJdMapCommandSchema,
+  deactivatePersonCommandSchema,
   declinePersonCommandSchema,
   grantRevealCommandSchema,
   grantRoleCommandSchema,
@@ -19,6 +20,7 @@ import {
   unbindCredentialCommandSchema,
 } from '@uw/contracts';
 import type { ZodType } from 'zod';
+import { assistantSchemas, assistantShapes } from './assistant-body.ts';
 import { collectionSchemas, collectionShapes } from './collection-body.ts';
 import { measureSchemas, measureShapes } from './measure-body.ts';
 import { storySchemas, storyShapes } from './story-body.ts';
@@ -29,6 +31,7 @@ export type CommandFields = Readonly<Record<string, string>>;
 const schemas = new Map<string, ZodType>([
   ...Object.entries(harnessCommandSchemas),
   ...collectionSchemas,
+  ...assistantSchemas,
   ...measureSchemas,
   ...storySchemas,
   ...teamSchemas,
@@ -36,6 +39,7 @@ const schemas = new Map<string, ZodType>([
   ['revoke_role', revokeRoleCommandSchema],
   ['approve_person', approvePersonCommandSchema],
   ['decline_person', declinePersonCommandSchema],
+  ['deactivate_person', deactivatePersonCommandSchema],
   ['save_profile_body', saveProfileBodyCommandSchema],
   ['name_category', nameCategoryCommandSchema],
   ['declare_jd_map', declareJdMapCommandSchema],
@@ -181,6 +185,7 @@ function stageRuleOf(row: ReadonlyMap<string, string>): Readonly<Record<string, 
 
 const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   ...collectionShapes,
+  ...assistantShapes,
   ...measureShapes,
   ...storyShapes,
   ...teamShapes,
@@ -205,6 +210,7 @@ const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   ['revoke_role', (given) => ({ grantId: given.get('grantId') })],
   ['approve_person', personOnly],
   ['decline_person', personOnly],
+  ['deactivate_person', personOnly],
   [
     'save_profile_body',
     (given) => ({
