@@ -11,6 +11,7 @@ import { personIdsIn, valueOf } from '../../collections/display.ts';
 import { readRows } from '../../collections/reader.ts';
 import { checklistOf } from '../../tasks/checklist.ts';
 import type { ScreenKernel } from './frame.tsx';
+import { cellLink } from './collection-cells.tsx';
 import { collectionRowPath } from './paths.ts';
 import { personChipsFor, type PersonChips } from './person.tsx';
 import { RowCheck } from './task-controls.tsx';
@@ -23,7 +24,42 @@ export type ReadTasks = {
   readonly people: PersonChips;
   readonly mayWrite: (row: CollectionRow) => boolean;
   readonly today: string;
+  readonly cursor: string | null;
+  readonly next: string | null;
 };
+
+const CURSOR = /^[0-9]{1,7}$/;
+
+export function cursorParam(value: string | undefined | null): string | null {
+  return value !== undefined && value !== null && CURSOR.test(value) ? value : null;
+}
+
+export function shownCount(read: ReadTasks, noun: string): string {
+  const paged = read.next !== null || read.cursor !== null;
+  return paged ? `${String(read.rows.length)} shown` : `${String(read.rows.length)} ${noun}`;
+}
+
+function Pages(props: {
+  readonly read: ReadTasks;
+  readonly pageHref: ((cursor: string | null) => string) | undefined;
+}) {
+  const { read, pageHref } = props;
+  if (pageHref === undefined || (read.next === null && read.cursor === null)) return null;
+  return (
+    <p class="m-0 flex flex-wrap gap-x-4 text-sm">
+      {read.next === null ? null : (
+        <a href={pageHref(read.next)} class={cellLink}>
+          More tasks
+        </a>
+      )}
+      {read.cursor === null ? null : (
+        <a href={pageHref(null)} class={cellLink}>
+          Back to the first tasks
+        </a>
+      )}
+    </p>
+  );
+}
 
 function text(row: CollectionRow, key: string): string {
   const value = valueOf(row, key);
@@ -66,9 +102,25 @@ export function TaskLines(props: {
   readonly empty: string;
   readonly hrefOf?: ((row: CollectionRow) => string) | undefined;
   readonly trailOf?: ((row: CollectionRow) => Child) | undefined;
+  readonly pageHref?: ((cursor: string | null) => string) | undefined;
 }) {
   const { read } = props;
   if (read.rows.length === 0) return <EmptyState title={props.empty} />;
+  return (
+    <>
+      <List {...props} />
+      <Pages read={read} pageHref={props.pageHref} />
+    </>
+  );
+}
+
+function List(props: {
+  readonly label: string;
+  readonly read: ReadTasks;
+  readonly hrefOf?: ((row: CollectionRow) => string) | undefined;
+  readonly trailOf?: ((row: CollectionRow) => Child) | undefined;
+}) {
+  const { read } = props;
   return (
     <RowList label={props.label}>
       {read.rows.map((row) => (
@@ -102,6 +154,7 @@ export async function readTasks(
   db: Executor,
   screen: ScreenKernel,
   filter: FilterGroup,
+  cursor: string | null = null,
 ): Promise<ReadTasks | null> {
   const stored = await loadCollection(db, 'tasks');
   if (stored === null) return null;
@@ -110,6 +163,7 @@ export async function readTasks(
     filter,
     sorts: [{ property: 'due', direction: 'asc' }],
     limit: MOST_LISTED,
+    cursor,
   });
   const read = await readRows(db, stored, actor, screen.at, { query, view: null });
   if (!read.ok) return null;
@@ -121,5 +175,7 @@ export async function readTasks(
     mayWrite: (row) =>
       row.jdArea !== null && can(actor, 'write', { kind: 'area', area: row.jdArea }, screen.at),
     today: formatDate(screen.at),
+    cursor,
+    next: read.value.next,
   };
 }

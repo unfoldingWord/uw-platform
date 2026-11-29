@@ -40,6 +40,7 @@ import { ProfileBodySection, profileBody } from '../parts/profile-body.tsx';
 import { ProfileListSections, profileLists } from '../parts/profile-lists.tsx';
 import { notFound } from './not-found.tsx';
 import { pageTasks } from '../parts/page-tasks.tsx';
+import { cursorParam } from '../parts/task-lines.tsx';
 import { taskRowScreen } from '../parts/task-page.tsx';
 import { withViews } from '../parts/view-embed.tsx';
 import { reportCardSection, withPanels } from '../parts/dashboard-panels.tsx';
@@ -192,11 +193,16 @@ function opensRow(screen: ScreenKernel, stored: StoredCollection, row: Collectio
   return can(screen.caller.actor, 'read', person, screen.at);
 }
 
-async function profileOf(db: Db, screen: ScreenKernel, scene: RowScene): Promise<Child> {
+async function profileOf(
+  db: Db,
+  screen: ScreenKernel,
+  scene: RowScene,
+  cursor: string | null,
+): Promise<Child> {
   if (scene.stored.definition.rowSource !== 'people') return null;
   const [body, lists] = await Promise.all([
     profileBody(db, screen, scene.row.id),
-    profileLists(db, screen, scene.row.id),
+    profileLists(db, screen, scene.row.id, cursor),
   ]);
   return (
     <>
@@ -311,9 +317,15 @@ export async function rowScreen(c: Context<AppEnv>): Promise<Response> {
   };
   const lede = scene.row.jdArea === null ? undefined : areaLabel(scene.row.jdArea);
   const reading = [
-    await pageTasks({ db: database.db, screen, stored: scene.stored, row: scene.row }),
+    await pageTasks({
+      db: database.db,
+      screen,
+      stored: scene.stored,
+      row: scene.row,
+      cursor: cursorParam(c.req.query('tasks_after')),
+    }),
     <Relations scene={scene} />,
-    await profileOf(database.db, screen, scene),
+    await profileOf(database.db, screen, scene, cursorParam(c.req.query('tasks_after'))),
     await bodyOf(database.db, screen, scene),
     definition.rowSource === 'pages'
       ? await reportCardSection(database.db, screen, scene.row.id)

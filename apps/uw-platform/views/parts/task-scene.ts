@@ -10,7 +10,8 @@ import { allCollections, type StoredCollection } from '../../collections/definit
 import { personIdsIn, valueOf } from '../../collections/display.ts';
 import { renderMarkdown } from '../../markdown/render.ts';
 import { activePeople } from '../../people/directory.ts';
-import { checklistItems, checklistOf, type Checklist } from '../../tasks/checklist.ts';
+import { descriptionRevision } from '../../tasks/check-item.ts';
+import { checklistItems, checklistOf, tickable, type Checklist } from '../../tasks/checklist.ts';
 import { taskCommentsOf } from '../../tasks/comments.ts';
 import { filesOfTask } from '../../tasks/files.ts';
 import { areaChoices } from './area-choices.ts';
@@ -44,7 +45,11 @@ export type TaskScene = {
   readonly description: string;
   readonly descriptionHtml: string;
   readonly checklist: Checklist;
+  readonly tickable: boolean;
+  readonly revision: string;
   readonly comments: readonly ShownComment[];
+  readonly earlierComments: string | null;
+  readonly commentsBefore: string | null;
   readonly files: readonly TaskFile[];
 };
 
@@ -54,13 +59,28 @@ function attribute(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 }
 
-function numberedChecks(html: string, labels: readonly string[]): string {
+function boxesIn(html: string): number {
+  return html.match(CHECKBOX)?.length ?? 0;
+}
+
+function numberedChecks(html: string, labels: readonly string[], numbered: boolean): string {
   let item = -1;
   return html.replace(CHECKBOX, () => {
     item += 1;
     const label = labels.at(item) ?? `Checklist item ${String(item + 1)}`;
-    return `<input type="checkbox" data-task-item="${String(item)}" aria-label="${attribute(label)}"`;
+    const index = numbered ? ` data-task-item="${String(item)}"` : '';
+    return `<input type="checkbox"${index} aria-label="${attribute(label)}"`;
   });
+}
+
+function describedOf(description: string) {
+  const html = renderMarkdown(description).html;
+  const ticks = tickable(description, boxesIn(html));
+  return {
+    descriptionHtml: numberedChecks(html, checklistItems(description), ticks),
+    checklist: checklistOf(description),
+    tickable: ticks,
+  };
 }
 
 export function textOf(row: CollectionRow, key: string): string {
@@ -76,18 +96,28 @@ export function mayChange(scene: TaskScene, property: PropertyDefinition | undef
   return property !== undefined && scene.writable && isWritableProperty(property);
 }
 
-async function commentsShown(db: Executor, screen: ScreenKernel, taskId: string) {
-  const comments = await taskCommentsOf(db, screen.caller.actor, taskId, screen.at);
+async function commentsShown(
+  db: Executor,
+  screen: ScreenKernel,
+  taskId: string,
+  before: string | null,
+) {
+  const reader = { actor: screen.caller.actor, at: screen.at };
+  const page = await taskCommentsOf(db, reader, taskId, before);
   const names = await namesOf(
     db,
-    comments.map((comment) => comment.author),
+    page.comments.map((comment) => comment.author),
   );
-  return comments.map((comment) => ({
-    id: comment.id,
-    when: new Date(comment.createdAt),
-    who: shownIdentity(comment.author, names, (author) => author),
-    html: renderMarkdown(comment.bodyMd).html,
-  }));
+  return {
+    comments: page.comments.map((comment) => ({
+      id: comment.id,
+      when: new Date(comment.createdAt),
+      who: shownIdentity(comment.author, names, (author) => author),
+      html: renderMarkdown(comment.bodyMd).html,
+    })),
+    earlierComments: page.earlier,
+    commentsBefore: before,
+  };
 }
 
 async function choicesOf(
@@ -108,6 +138,7 @@ export async function taskScene(
     readonly stored: StoredCollection;
     readonly row: CollectionRow;
     readonly finding: Finding;
+    readonly commentsBefore: string | null;
   },
 ): Promise<TaskScene> {
   const { stored, row, finding } = loaded;
@@ -129,9 +160,9 @@ export async function taskScene(
     writable:
       row.jdArea !== null && can(actor, 'write', { kind: 'area', area: row.jdArea }, screen.at),
     description,
-    descriptionHtml: numberedChecks(renderMarkdown(description).html, checklistItems(description)),
-    checklist: checklistOf(description),
-    comments: await commentsShown(db, screen, row.id),
+    ...describedOf(description),
+    revision: await descriptionRevision(description),
+    ...(await commentsShown(db, screen, row.id, loaded.commentsBefore)),
     files: await filesOfTask(db, { actor, at: screen.at }, row.id),
   };
 }

@@ -1,5 +1,4 @@
 import type { Context } from 'hono';
-import type { Executor } from '@uw/db/client';
 import { formatDate, formatInstant } from '@uw/core/dates';
 import { formatCount } from '@uw/core/money';
 import { FAILED_RUNS_LIMIT, type FlowView, type WaitingRow } from '@uw/harness';
@@ -26,6 +25,7 @@ import { reviewDueFor, type LapsedPage } from '../../pages/verification.ts';
 import { moduleCodes } from '../parts/names.ts';
 import { pageNames } from '../parts/names.ts';
 import { suggestedTasks } from '../parts/suggested-tasks.tsx';
+import { cursorParam } from '../parts/task-lines.tsx';
 
 const REFRESH_EVERY_MS = 60_000;
 
@@ -354,11 +354,12 @@ function Figures(props: {
   );
 }
 
-async function personalOf(db: Executor | null, screen: ScreenKernel) {
+async function personalOf(c: Context<AppEnv>, screen: ScreenKernel) {
+  const db = c.get('database')?.db ?? null;
   if (db === null) return { toReview: [], suggested: null };
   return {
     toReview: await reviewDueFor(db, screen.caller.actor, screen.at),
-    suggested: await suggestedTasks(db, screen),
+    suggested: await suggestedTasks(db, screen, cursorParam(c.req.query('suggested_after'))),
   };
 }
 
@@ -371,8 +372,7 @@ export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
   const notes = capNotes(waiting);
   const cards = await cardsOf(screen, waiting.rows);
   const person = personName(screen.caller.actor.email);
-  const database = c.get('database');
-  const { toReview, suggested } = await personalOf(database?.db ?? null, screen);
+  const { toReview, suggested } = await personalOf(c, screen);
   const harnesses = liveCursors(
     cursors,
     rows.map((row) => row.harnessId),

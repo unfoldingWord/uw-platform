@@ -14,6 +14,7 @@ import { CellValue, propertyValue, RowTitle } from './collection-cells.tsx';
 import { CellPicker, currentChoices, merged } from './cell-picker.tsx';
 import { PropertyEditor, type Choice } from './collection-edit.tsx';
 import { drawnTable } from './collection-table.tsx';
+import { SearchAll, type Found } from './relation-picker.tsx';
 import type { PersonChips } from './person.tsx';
 
 export type LayoutProps = {
@@ -22,7 +23,7 @@ export type LayoutProps = {
   readonly personChips: PersonChips;
   readonly mayWrite: (row: CollectionRow) => boolean;
   readonly people: readonly Choice[];
-  readonly relations: ReadonlyMap<string, readonly Choice[]>;
+  readonly relations: ReadonlyMap<string, Found>;
   readonly areas: readonly Choice[];
   readonly rowHref: (row: CollectionRow) => string;
   readonly covers: ReadonlyMap<string, string>;
@@ -68,7 +69,10 @@ function editTarget(layout: LayoutProps, row: CollectionRow, property: PropertyD
     value,
     compact: !pickedTypes.has(type),
     people: merged(layout.people, type === 'person' ? current : []),
-    rows: merged(layout.relations.get(property.key) ?? [], type === 'relation' ? current : []),
+    rows: merged(
+      layout.relations.get(property.key)?.choices ?? [],
+      type === 'relation' ? current : [],
+    ),
     areas: layout.areas,
   };
 }
@@ -87,7 +91,14 @@ function picked(layout: LayoutProps, row: CollectionRow, property: PropertyDefin
       id={domId('pick', row.id, property.key)}
       label={`Change ${property.name.toLowerCase()} of ${name}`}
       shown={shown}
-      editor={<PropertyEditor target={target} />}
+      editor={
+        <>
+          <PropertyEditor target={target} />
+          {(layout.relations.get(property.key)?.next ?? null) === null ? null : (
+            <SearchAll collection={layout.definition.key} rowId={row.id} property={property} />
+          )}
+        </>
+      }
     />
   );
 }

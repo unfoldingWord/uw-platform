@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checklistItems, checklistOf, toggledItem } from './checklist.ts';
+import { checklistItems, checklistOf, tickable, toggledItem } from './checklist.ts';
 
 const body = [
   'Point Hyperdrive at the tunnel.',
@@ -12,6 +12,13 @@ const body = [
   '```',
   '* [ ] Retire the bastion',
 ].join('\n');
+
+const quoted = '> - [ ] quoted\n\n- [ ] actual';
+const deep = '- outer\n\n    - [ ] four spaces in\n- [x] after';
+
+function lines(markdown: string): readonly string[] {
+  return markdown.split('\n');
+}
 
 describe('a checklist written in a task description', () => {
   it('counts the task-list items done and in all, ignoring code blocks', () => {
@@ -28,21 +35,41 @@ describe('a checklist written in a task description', () => {
     ]);
   });
 
+  it('finds the items Markdown renders, in a quotation and nested four spaces in', () => {
+    expect(checklistItems(quoted)).toEqual(['quoted', 'actual']);
+    expect(checklistItems(deep)).toEqual(['four spaces in', 'after']);
+  });
+
   it('ticks the item at its place in reading order and leaves every other line alone', () => {
     const toggled = toggledItem(body, 1, true);
-    expect(toggled.ok && toggled.markdown.split('\n')[3]).toBe('- [x] Two green deploys');
-    expect(toggled.ok && toggled.markdown.split('\n')[6]).toBe('- [ ] inside a code block');
+    expect(toggled.ok && lines(toggled.markdown)[3]).toBe('- [x] Two green deploys');
+    expect(toggled.ok && lines(toggled.markdown)[6]).toBe('- [ ] inside a code block');
     const last = toggledItem(body, 3, true);
-    expect(last.ok && last.markdown.split('\n')[8]).toBe('* [x] Retire the bastion');
+    expect(last.ok && lines(last.markdown)[8]).toBe('* [x] Retire the bastion');
+  });
+
+  it('ticks the quoted item without touching the one after it', () => {
+    const toggled = toggledItem(quoted, 0, true);
+    expect(toggled.ok && toggled.markdown).toBe('> - [x] quoted\n\n- [ ] actual');
+    const nested = toggledItem(deep, 0, true);
+    expect(nested.ok && lines(nested.markdown)[2]).toBe('    - [x] four spaces in');
   });
 
   it('unticks a done item, keeping its numbering', () => {
     const toggled = toggledItem(body, 2, false);
-    expect(toggled.ok && toggled.markdown.split('\n')[4]).toBe('  1. [ ] nested and numbered');
+    expect(toggled.ok && lines(toggled.markdown)[4]).toBe('  1. [ ] nested and numbered');
   });
 
   it('refuses an item that is already in the state asked for, or that is not there', () => {
     expect(toggledItem(body, 0, true)).toEqual({ ok: false, reason: 'stale_version' });
     expect(toggledItem(body, 9, true)).toEqual({ ok: false, reason: 'row_not_found' });
+  });
+
+  it('can be ticked only when the page shows exactly its items, and no more than 500', () => {
+    expect(tickable(body, 4)).toBe(true);
+    expect(tickable(body, 5)).toBe(false);
+    expect(tickable('No list here.', 0)).toBe(false);
+    const long = Array.from({ length: 501 }, (_, n) => `- [ ] item ${String(n)}`).join('\n');
+    expect(tickable(long, 501)).toBe(false);
   });
 });

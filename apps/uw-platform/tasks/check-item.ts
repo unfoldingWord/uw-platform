@@ -3,8 +3,13 @@ import type { CheckTaskItemCommand, ErrorReason } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Transaction } from '@uw/db/client';
 import { tasks } from '@uw/db/schema';
+import { sha256Of } from '../pages/files.ts';
 import { toggledItem } from './checklist.ts';
 import type { TaskWrite } from './columns.ts';
+
+export function descriptionRevision(description: string): Promise<string> {
+  return sha256Of(new TextEncoder().encode(description));
+}
 
 export async function checkTaskItem(
   tx: Transaction,
@@ -19,6 +24,7 @@ export async function checkTaskItem(
   const area = { kind: 'area', area: task?.area ?? '' } as const;
   if (task === undefined || !can(write.actor, 'read', area, write.at)) return 'row_not_found';
   if (!can(write.actor, 'write', area, write.at)) return 'not_permitted';
+  if ((await descriptionRevision(task.description)) !== command.revision) return 'stale_version';
   const toggled = toggledItem(task.description, command.item, command.checked);
   if (!toggled.ok) return toggled.reason;
   await tx

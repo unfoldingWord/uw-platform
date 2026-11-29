@@ -152,6 +152,63 @@ async function tasksOnTheirProject(w: World) {
   expect(form?.querySelector('input[name="values.project"]')?.getAttribute('value')).toBe(project);
 }
 
+async function manyProjectTasksPaged(w: World) {
+  const project = await rowIn(w.db, w.editor, {
+    collection: 'project',
+    jdArea: '30-39',
+    title: 'Busy project',
+  });
+  for (let n = 0; n < 21; n += 1) {
+    await rowIn(w.db, w.editor, {
+      collection: 'tasks',
+      jdArea: '30-39',
+      title: `Step ${String(n).padStart(2, '0')}`,
+      values: { project },
+    });
+  }
+  const first = await open(w, w.editor, collectionRowPath('project', project));
+  const lines = first.querySelectorAll('main ul[aria-label="Open tasks"] > li');
+  expect(lines).toHaveLength(20);
+  expect(first.querySelector('main section[aria-labelledby="tasks"]')?.textContent).toContain(
+    '20 shown',
+  );
+  const more = [...first.querySelectorAll('main a')].find((a) => a.textContent === 'More tasks');
+  const next = await open(w, w.editor, (more?.getAttribute('href') ?? '').split('#')[0] ?? '');
+  expect(next.querySelectorAll('main ul[aria-label="Open tasks"] > li')).toHaveLength(1);
+  const back = [...next.querySelectorAll('main a')].some(
+    (a) => a.textContent === 'Back to the first tasks',
+  );
+  expect(back).toBe(true);
+}
+
+async function theFiftyFirstProject(w: World) {
+  for (let n = 0; n < 51; n += 1) {
+    await rowIn(w.db, w.editor, {
+      collection: 'project',
+      jdArea: '30-39',
+      title: `Project ${String(n).padStart(2, '0')}`,
+    });
+  }
+  const table = await open(w, w.editor, collectionViewPath('tasks', allTasks));
+  const search = [...table.querySelectorAll('main tbody a')].find((a) =>
+    (a.textContent ?? '').startsWith('Not listed? Search all for project'),
+  );
+  const href = search?.getAttribute('href') ?? '';
+  expect(href).toBe(`${collectionRowPath('tasks', w.task)}?find=project#project`);
+  const found = await open(
+    w,
+    w.editor,
+    `${collectionRowPath('tasks', w.task)}?find=project&q=Project+50`,
+  );
+  const offered = [...found.querySelectorAll('main option')].map((o) => o.textContent);
+  expect(offered).toContain('Project 50');
+  const panel = await open(w, w.editor, collectionViewPath('tasks', allTasks, `?peek=${w.task}`));
+  const inPanel = [...panel.querySelectorAll(`main [data-peek="task-${w.task}"] a`)].some((a) =>
+    (a.textContent ?? '').startsWith('Not listed? Search all for project'),
+  );
+  expect(inPanel).toBe(true);
+}
+
 async function suggestedOnToday(w: World) {
   const suggested = {
     taskId: randomUUID(),
@@ -180,4 +237,8 @@ describe.skipIf(!testServer)('tasks across the platform', () => {
   it('lists a project page’s open tasks with a check each, and adds new ones to that project', () =>
     inWorld(tasksOnTheirProject));
   it('puts tasks suggested for you on Today with Confirm', () => inWorld(suggestedOnToday));
+  it('pages a project’s open tasks past the first 20, counting only what it shows', () =>
+    inWorld(manyProjectTasksPaged));
+  it('reaches a 51st project from the table and the panel through the full search', () =>
+    inWorld(theFiftyFirstProject));
 });

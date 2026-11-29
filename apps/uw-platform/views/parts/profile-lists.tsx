@@ -9,8 +9,8 @@ import { readRows } from '../../collections/reader.ts';
 import { pagesOwnedBy, type PageSummary } from '../../pages/reads.ts';
 import { CellValue } from './collection-cells.tsx';
 import type { ScreenKernel } from './frame.tsx';
-import { readTasks, TaskLines, type ReadTasks } from './task-lines.tsx';
-import { collectionRowPath, pagePath } from './paths.ts';
+import { readTasks, shownCount, TaskLines, type ReadTasks } from './task-lines.tsx';
+import { collectionRowPath, pagePath, personPath } from './paths.ts';
 
 type Db = Parameters<typeof loadCollection>[0];
 
@@ -23,6 +23,7 @@ type ListedRow = {
 };
 
 export type ProfileLists = {
+  readonly personId: string;
   readonly tasks: ReadTasks | null;
   readonly work: readonly ListedRow[];
   readonly pages: readonly PageSummary[];
@@ -97,18 +98,24 @@ export async function profileLists(
   db: Db,
   screen: ScreenKernel,
   personId: string,
+  cursor: string | null = null,
 ): Promise<ProfileLists> {
   const [tasks, programs, projects, pages] = await Promise.all([
-    readTasks(db, screen, {
-      kind: 'group',
-      conjunction: 'and',
-      children: [holding(['assignees'], personId), notComplete],
-    }),
+    readTasks(
+      db,
+      screen,
+      {
+        kind: 'group',
+        conjunction: 'and',
+        children: [holding(['assignees'], personId), notComplete],
+      },
+      cursor,
+    ),
     rowsFor(db, screen, asks.programs, personId),
     rowsFor(db, screen, asks.projects, personId),
     pagesOwnedBy(db, screen.caller.actor, `human:${personId}`, screen.at, MOST_LISTED),
   ]);
-  return { tasks, work: [...programs, ...projects], pages };
+  return { personId, tasks, work: [...programs, ...projects], pages };
 }
 
 function Facts(props: { readonly listed: ListedRow }) {
@@ -161,10 +168,26 @@ export function ProfileListSections(props: { readonly lists: ProfileLists }) {
   const readable = 'Only what you can read';
   return (
     <>
-      <Section title="Open tasks" sub={readable}>
+      <Section
+        title="Open tasks"
+        headingId="open-tasks"
+        sub={lists.tasks === null ? readable : `${shownCount(lists.tasks, 'open')} · ${readable}`}
+      >
         <TaskLines
+          pageHref={(cursor) =>
+            `${personPath(lists.personId)}${cursor === null ? '' : `?tasks_after=${cursor}`}#open-tasks`
+          }
           label="Open tasks"
-          read={lists.tasks ?? { rows: [], people: new Map(), mayWrite: () => false, today: '' }}
+          read={
+            lists.tasks ?? {
+              rows: [],
+              people: new Map(),
+              mayWrite: () => false,
+              today: '',
+              cursor: null,
+              next: null,
+            }
+          }
           empty="No open tasks that you can read."
         />
       </Section>

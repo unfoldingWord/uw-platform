@@ -23,12 +23,11 @@ import { viewsOf } from '../../collections/view-rows.ts';
 import { activePeople } from '../../people/directory.ts';
 import { areaChoices } from './area-choices.ts';
 import { monthBounds } from './collection-calendar.tsx';
-import type { Choice } from './collection-edit.tsx';
 import type { LayoutProps } from './collection-layouts.tsx';
 import type { ScreenKernel } from './frame.tsx';
 import { collectionRowPath, collectionViewPath } from './paths.ts';
 import { personChipsFor } from './person.tsx';
-import { relationChoices } from './relation-picker.tsx';
+import { relationChoices, type Found } from './relation-picker.tsx';
 
 export type CollectionScene = {
   readonly stored: StoredCollection;
@@ -99,13 +98,13 @@ async function relationsOf(
   screen: ScreenKernel,
   stored: StoredCollection,
   view: SavedView,
-): Promise<ReadonlyMap<string, readonly Choice[]>> {
+): Promise<ReadonlyMap<string, Found>> {
   if (view.settings.layout !== 'table' || stored.definition.rowSource === 'people')
     return new Map();
   const all = new Map((await allCollections(db)).map((each) => [each.definition.key, each]));
   const reach = { db, actor: screen.caller.actor, at: screen.at, all };
   const found = await relationChoices(reach, stored, { property: null, text: '', after: null });
-  return new Map([...found].map(([key, each]) => [key, each.choices]));
+  return found;
 }
 
 function rowHrefOf(stored: StoredCollection, view: SavedView) {

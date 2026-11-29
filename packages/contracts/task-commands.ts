@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { fileContentTypes, MAX_FILE_BYTES } from './page-reads.ts';
 
+export const MAX_CHECKLIST_ITEMS = 500;
+
 export const commentTaskCommandSchema = z.object({
   command: z.literal('comment_task'),
   requestId: z.uuid(),
@@ -16,8 +18,13 @@ export const checkTaskItemCommandSchema = z.object({
   command: z.literal('check_task_item'),
   requestId: z.uuid(),
   taskId: z.uuid(),
-  item: z.number().int().min(0).max(499),
+  item: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CHECKLIST_ITEMS - 1),
   checked: z.boolean(),
+  revision: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
 export const taskCommentSchema = z.object({

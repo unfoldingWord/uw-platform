@@ -4,7 +4,9 @@ import { wireTaskChecklist } from './task-checklist.ts';
 
 const TASK = '00000000-0000-4000-8000-000000000001';
 
-const markup = `<div data-task-checklist="${TASK}">
+const REVISION = 'b'.repeat(64);
+
+const markup = `<div data-task-checklist="${TASK}" data-task-revision="${REVISION}">
   <ul>
     <li><input type="checkbox" data-task-item="0" checked disabled> one</li>
     <li><input type="checkbox" data-task-item="1" disabled> two</li>
@@ -15,16 +17,25 @@ const markup = `<div data-task-checklist="${TASK}">
 
 type Sent = { url: string; body: Record<string, unknown> };
 
-function rig(status: 'accepted' | 'error') {
+type Reply = { readonly status: number; readonly body: Record<string, unknown> };
+
+const replies: Readonly<Record<string, Reply>> = {
+  accepted: { status: 200, body: { status: 'accepted' } },
+  error: { status: 409, body: { status: 'error', reason: 'not_permitted' } },
+  stale: { status: 409, body: { status: 'error', reason: 'stale_version' } },
+};
+
+function rig(status: 'accepted' | 'error' | 'stale', hold?: Promise<void>) {
   const dom = new JSDOM(`<!DOCTYPE html><body>${markup}</body>`);
   const { document } = dom.window;
   const sent: Sent[] = [];
   let refreshed = 0;
-  const reply = status === 'accepted' ? { status } : { status, reason: 'stale_version' };
+  const reply = replies[status] ?? replies['error'];
   wireTaskChecklist(document, {
     fetch: async (url, init) => {
       sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
-      return new Response(JSON.stringify(reply), { status: status === 'accepted' ? 200 : 409 });
+      await hold;
+      return new Response(JSON.stringify(reply?.body), { status: reply?.status ?? 500 });
     },
     uuid: () => '00000000-0000-4000-8000-0000000000aa',
     afterAccepted: () => {
@@ -41,6 +52,24 @@ async function tick(dom: JSDOM, box: HTMLInputElement): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+async function keepsPendingBoxDisabled(): Promise<void> {
+  let release = (): void => undefined;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const world = rig('accepted', hold);
+  const box = world.document.querySelector('[data-task-item="1"]') as HTMLInputElement;
+  box.checked = true;
+  box.dispatchEvent(new world.dom.window.Event('change', { bubbles: true }));
+  world.document.body.append(world.document.createElement('p'));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(box.disabled).toBe(true);
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(box.disabled).toBe(false);
+}
+
 describe('ticking a checklist item in a task description', () => {
   it('turns on only the checkboxes of a task checklist', () => {
     const { document } = rig('accepted');
@@ -54,7 +83,12 @@ describe('ticking a checklist item in a task description', () => {
     const box = world.document.querySelector('[data-task-item="1"]') as HTMLInputElement;
     await tick(world.dom, box);
     expect(world.sent[0]?.url).toBe('/api/collections/commands/check_task_item');
-    expect(world.sent[0]?.body).toMatchObject({ taskId: TASK, item: 1, checked: true });
+    expect(world.sent[0]?.body).toMatchObject({
+      taskId: TASK,
+      item: 1,
+      checked: true,
+      revision: REVISION,
+    });
     expect(world.refreshed()).toBe(1);
   });
 
@@ -64,8 +98,24 @@ describe('ticking a checklist item in a task description', () => {
     await tick(world.dom, box);
     expect(box.checked).toBe(true);
     expect(world.document.querySelector('[data-task-checklist-outcome]')?.textContent).toBe(
-      'Stale version',
+      'Not permitted',
     );
     expect(world.refreshed()).toBe(0);
   });
+
+  it('shows the current list when someone changed it after it was shown', async () => {
+    const world = rig('stale');
+    const box = world.document.querySelector('[data-task-item="1"]') as HTMLInputElement;
+    await tick(world.dom, box);
+    expect(box.checked).toBe(false);
+    expect(world.document.querySelector('[data-task-checklist-outcome]')?.textContent).toContain(
+      'Someone changed this checklist',
+    );
+    expect(world.refreshed()).toBe(1);
+  });
+
+  it(
+    'keeps a box disabled while its save is pending, whatever else changes on the page',
+    keepsPendingBoxDisabled,
+  );
 });

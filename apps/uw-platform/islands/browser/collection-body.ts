@@ -117,6 +117,7 @@ const taskShapes: readonly (readonly [string, Shape])[] = [
       taskId: given.get('taskId'),
       item: Number(given.get('item')),
       checked: given.get('checked') === 'true',
+      revision: given.get('revision'),
     }),
   ],
 ];

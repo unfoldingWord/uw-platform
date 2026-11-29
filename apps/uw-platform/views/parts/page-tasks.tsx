@@ -5,7 +5,8 @@ import type { Executor } from '@uw/db/client';
 import { loadCollection, type StoredCollection } from '../../collections/definitions.ts';
 import { writableAreas } from './area-choices.ts';
 import type { ScreenKernel } from './frame.tsx';
-import { readTasks, TaskLines } from './task-lines.tsx';
+import { collectionRowPath } from './paths.ts';
+import { readTasks, shownCount, TaskLines } from './task-lines.tsx';
 import { TaskQuickAdd } from './task-quick-add.tsx';
 
 const OPEN_GROUPS = ['to_do', 'in_progress'];
@@ -47,15 +48,29 @@ export async function pageTasks(props: {
   readonly screen: ScreenKernel;
   readonly stored: StoredCollection;
   readonly row: CollectionRow;
+  readonly cursor: string | null;
 }): Promise<Child> {
   const property = await linkingProperty(props.db, props.stored);
   if (property === null) return null;
-  const read = await readTasks(props.db, props.screen, openOn(property, props.row.id));
+  const read = await readTasks(
+    props.db,
+    props.screen,
+    openOn(property, props.row.id),
+    props.cursor,
+  );
+  const page = collectionRowPath(props.stored.definition.key, props.row.id);
+  const pageHref = (cursor: string | null) =>
+    `${page}${cursor === null ? '' : `?tasks_after=${cursor}`}#tasks`;
   if (read === null) return null;
   const { actor } = props.screen.caller;
   return (
-    <Section title="Tasks" sub={`${String(read.rows.length)} open`}>
-      <TaskLines label="Open tasks" read={read} empty="No open tasks on this page yet." />
+    <Section title="Tasks" headingId="tasks" sub={shownCount(read, 'open')}>
+      <TaskLines
+        label="Open tasks"
+        read={read}
+        empty="No open tasks on this page yet."
+        pageHref={pageHref}
+      />
       <TaskQuickAdd
         scope={props.row.id}
         areas={writableAreas(actor, props.screen.at)}

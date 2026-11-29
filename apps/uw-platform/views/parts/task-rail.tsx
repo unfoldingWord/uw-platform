@@ -7,7 +7,7 @@ import { currentChoices, merged } from './cell-picker.tsx';
 import { CellValue } from './collection-cells.tsx';
 import { EditInPlace, PropertyEditor } from './collection-edit.tsx';
 import { collectionRowPath } from './paths.ts';
-import { RelationFinder } from './relation-picker.tsx';
+import { RelationFinder, SearchAll } from './relation-picker.tsx';
 import { mayChange, propertyNamed, type TaskScene } from './task-scene.ts';
 
 const PROPERTIES = [
@@ -42,6 +42,13 @@ function editorOf(scene: TaskScene, property: PropertyDefinition, place: string)
   };
   return (
     <>
+      {found === undefined || place === '' ? null : (
+        <SearchAll
+          collection={scene.stored.definition.key}
+          rowId={scene.row.id}
+          property={property}
+        />
+      )}
       {found === undefined || place !== '' ? null : (
         <RelationFinder
           path={collectionRowPath(scene.stored.definition.key, scene.row.id)}

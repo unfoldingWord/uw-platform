@@ -1,11 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import type { CheckTaskItemCommand, CommentTaskCommand, Principal } from '@uw/contracts';
+import type {
+  CheckTaskItemCommand,
+  CommentTaskCommand,
+  Principal,
+  SetPropertyCommand,
+} from '@uw/contracts';
 import type { Database } from '@uw/db/client';
+import { taskComments } from '@uw/db/schema';
 import { ensureBuiltIns } from '../collections/builtins/seed.ts';
+import { setProperty } from '../collections/rows.ts';
 import { checkItem, commentTask } from '../collections/task-commands.ts';
-import { accepted, collectionsAt, personWith, requestOf, rowIn } from '../testing/collections.ts';
+import {
+  accepted,
+  collectionsAt,
+  personWith,
+  replyOf,
+  requestOf,
+  rowIn,
+} from '../testing/collections.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import { screenProblems } from '../testing/screen-checks.ts';
 import { getHtml } from '../testing/views.ts';
@@ -21,6 +35,7 @@ type World = {
   readonly editor: Principal;
   readonly viewer: Principal;
   readonly stranger: Principal;
+  readonly other: Principal;
   readonly task: string;
 };
 
@@ -30,13 +45,14 @@ async function world(db: Database): Promise<World> {
   const editor = await personWith(db, 'casey.vale', [home, { role: 'editor', area: '30-39' }]);
   const viewer = await personWith(db, 'blair.reed', [home, { role: 'viewer', area: '30-39' }]);
   const stranger = await personWith(db, 'dana.cole', [home]);
+  const other = await personWith(db, 'eli.park', [home, { role: 'editor', area: '30-39' }]);
   const task = await rowIn(db, editor, {
     collection: 'tasks',
     jdArea: '30-39',
     title: 'Move staging to the tunnel',
     values: { status: 'in_progress', description: checklist },
   });
-  return { db, editor, viewer, stranger, task };
+  return { db, editor, viewer, stranger, other, task };
 }
 
 function inWorld(work: (w: World) => Promise<void>): Promise<void> {
@@ -60,8 +76,34 @@ function said(taskId: string, bodyMd: string): CommentTaskCommand {
   };
 }
 
-function ticked(taskId: string, item: number, checked: boolean): CheckTaskItemCommand {
-  return { command: 'check_task_item', requestId: randomUUID(), taskId, item, checked };
+function ticked(
+  taskId: string,
+  at: { readonly item: number; readonly checked: boolean; readonly revision: string },
+): CheckTaskItemCommand {
+  return { command: 'check_task_item', requestId: randomUUID(), taskId, ...at };
+}
+
+async function shownRevision(w: World): Promise<string> {
+  const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  return (
+    document.querySelector('main [data-task-checklist]')?.getAttribute('data-task-revision') ?? ''
+  );
+}
+
+async function descriptionOf(w: World): Promise<unknown> {
+  const rows = await replyOf(w.db, w.editor, 'tasks');
+  return rows.rows.find((row) => row.id === w.task)?.values['description'];
+}
+
+function rewrite(w: World, description: string): SetPropertyCommand {
+  return {
+    command: 'set_property',
+    requestId: randomUUID(),
+    collection: 'tasks',
+    rowId: w.task,
+    property: 'description',
+    value: description,
+  };
 }
 
 async function writerMain(w: World): Promise<Element | null> {
@@ -107,17 +149,83 @@ async function commentsAreKept(w: World) {
   expect(comments[0]?.textContent).toContain('First deploy on the tunnel went through.');
 }
 
+async function newestCommentsShown(w: World) {
+  const at = collectionsAt.getTime();
+  const many = Array.from({ length: 201 }, (_, n) => ({
+    id: randomUUID(),
+    taskId: w.task,
+    author: w.editor.identity,
+    bodyMd: `Note ${String(n)}`,
+    createdAt: new Date(at - (201 - n) * 60_000),
+  }));
+  await w.db.insert(taskComments).values(many);
+  const latest = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  const shown = [...latest.querySelectorAll('main [data-comment]')].map((c) => c.textContent ?? '');
+  expect(shown).toHaveLength(200);
+  expect(shown.at(-1)).toContain('Note 200');
+  expect(shown.some((text) => text.includes('Note 0'))).toBe(false);
+  const earlier = [...latest.querySelectorAll('main a')].find(
+    (a) => a.textContent === 'Earlier comments',
+  );
+  const before = await open(w, w.editor, (earlier?.getAttribute('href') ?? '').split('#')[0] ?? '');
+  const older = [...before.querySelectorAll('main [data-comment]')].map((c) => c.textContent ?? '');
+  expect(older).toHaveLength(1);
+  expect(older[0]).toContain('Note 0');
+  expect(
+    [...before.querySelectorAll('main a')].some((a) => a.textContent === 'Latest comments'),
+  ).toBe(true);
+}
+
+async function reusedCommentIds(w: World) {
+  const first = said(w.task, 'Booked for Tuesday.');
+  accepted(await commentTask(w.db, first, requestOf(w.editor)));
+  const again = { ...first, requestId: randomUUID() };
+  accepted(await commentTask(w.db, again, requestOf(w.editor)));
+  const changed = { ...first, requestId: randomUUID(), bodyMd: 'Something else.' };
+  expect(await commentTask(w.db, changed, requestOf(w.editor))).toMatchObject({
+    reason: 'comment_exists',
+  });
+  const someoneElse = { ...first, requestId: randomUUID() };
+  expect(await commentTask(w.db, someoneElse, requestOf(w.viewer))).toMatchObject({
+    reason: 'comment_exists',
+  });
+  const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  expect(document.querySelectorAll('main [data-comment]')).toHaveLength(1);
+}
+
 async function checklistTicks(w: World) {
-  const tick = (item: number, checked: boolean) => ticked(w.task, item, checked);
+  const revision = await shownRevision(w);
+  const tick = (item: number, checked: boolean) => ticked(w.task, { item, checked, revision });
   expect(await checkItem(w.db, tick(1, true), requestOf(w.viewer))).toMatchObject({
     reason: 'not_permitted',
   });
   accepted(await checkItem(w.db, tick(1, true), requestOf(w.editor)));
-  expect(await checkItem(w.db, tick(1, true), requestOf(w.editor))).toMatchObject({
+  expect(await checkItem(w.db, tick(1, false), requestOf(w.editor))).toMatchObject({
     reason: 'stale_version',
   });
   const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
   expect(document.querySelector('main meter')?.getAttribute('value')).toBe('2');
+}
+
+async function staleListRefused(w: World) {
+  accepted(await setProperty(w.db, rewrite(w, '- [ ] Alpha\n- [ ] Beta'), requestOf(w.editor)));
+  const revision = await shownRevision(w);
+  const inserted = '- [ ] Gamma\n- [ ] Alpha\n- [ ] Beta';
+  accepted(await setProperty(w.db, rewrite(w, inserted), requestOf(w.other)));
+  const tick = ticked(w.task, { item: 1, checked: true, revision });
+  expect(await checkItem(w.db, tick, requestOf(w.editor))).toMatchObject({
+    reason: 'stale_version',
+  });
+  expect(await descriptionOf(w)).toBe(inserted);
+}
+
+async function longListUntickable(w: World) {
+  const long = Array.from({ length: 501 }, (_, n) => `- [ ] step ${String(n)}`).join('\n');
+  accepted(await setProperty(w.db, rewrite(w, long), requestOf(w.editor)));
+  const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  expect(document.querySelector('main [data-task-checklist]')).toBeNull();
+  expect(document.querySelector('main [data-task-item]')).toBeNull();
+  expect(document.querySelector('main')?.textContent).toContain('cannot be ticked here');
 }
 
 async function panelBesideTheList(w: World) {
@@ -142,8 +250,16 @@ describe.skipIf(!testServer)('the task page', () => {
     inWorld(pageForAReader));
   it('keeps comments from anyone who can read the task, and refuses anyone who cannot', () =>
     inWorld(commentsAreKept));
+  it('shows the newest comments, oldest first, with a way back to earlier ones', () =>
+    inWorld(newestCommentsShown));
+  it('accepts a resent comment and refuses a comment id used for anything else', () =>
+    inWorld(reusedCommentIds));
   it('ticks a checklist item in the description for a writer only, once', () =>
     inWorld(checklistTicks));
+  it('refuses a tick made on a checklist someone changed after it was shown', () =>
+    inWorld(staleListRefused));
+  it('turns ticking off for a checklist longer than the command can name', () =>
+    inWorld(longListUntickable));
   it('opens a task from a list in a side panel, with a way to the full page', () =>
     inWorld(panelBesideTheList));
 });

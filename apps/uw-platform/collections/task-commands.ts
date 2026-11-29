@@ -14,8 +14,8 @@ export function commentTask(
   request: Request,
 ): Promise<CollectionOutcome> {
   return settle(db, request.actor, command, async (tx) => {
-    const added = await addTaskComment(tx, request.actor, command, request.at);
-    if (!added) return refusal('row_not_found');
+    const refused = await addTaskComment(tx, request.actor, command, request.at);
+    if (refused !== null) return refusal(refused);
     return { ok: true, collection: TASKS, version: 1, rowId: command.taskId };
   });
 }

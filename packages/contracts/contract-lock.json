@@ -36055,7 +36055,8 @@
           "expression_not_found",
           "expression_exists",
           "expression_decided",
-          "program_not_found"
+          "program_not_found",
+          "comment_exists"
         ],
         "event-name": [
           "item_created",

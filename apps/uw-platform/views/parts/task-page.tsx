@@ -10,6 +10,7 @@ import { renderScreen, type ScreenKernel } from './frame.tsx';
 import { areaLabel, moduleCodes, pageNames } from './names.ts';
 import { collectionPath, collectionRowPath, collectionsPath } from './paths.ts';
 import type { Reading } from './person.tsx';
+import { idParam } from './params.ts';
 import { findingOf } from './relation-picker.tsx';
 import { Comments, Description } from './task-body.tsx';
 import { TaskFiles } from './task-files.tsx';
@@ -71,8 +72,10 @@ export async function taskRowScreen(
   screen: ScreenKernel,
   loaded: { readonly db: Db; readonly stored: StoredCollection; readonly row: CollectionRow },
 ): Promise<Response> {
-  const finding = findingOf(new URL(c.req.url).searchParams);
-  const scene = await taskScene(loaded.db, screen, { ...loaded, finding });
+  const params = new URL(c.req.url).searchParams;
+  const finding = findingOf(params);
+  const commentsBefore = idParam(params.get('comments_before') ?? undefined);
+  const scene = await taskScene(loaded.db, screen, { ...loaded, finding, commentsBefore });
   const { definition } = loaded.stored;
   const title = titleOf(loaded.row);
   const spec = {
@@ -120,7 +123,11 @@ export async function TaskPanel(props: {
   readonly closeHref: string;
 }) {
   const none = { property: null, text: '', after: null };
-  const scene = await taskScene(props.db, props.screen, { ...props, finding: none });
+  const scene = await taskScene(props.db, props.screen, {
+    ...props,
+    finding: none,
+    commentsBefore: null,
+  });
   return (
     <SidePanel
       id={`task-${props.row.id}`}

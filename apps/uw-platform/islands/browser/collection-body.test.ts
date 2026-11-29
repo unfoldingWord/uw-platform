@@ -88,7 +88,7 @@ describe('task forms post the command the contract expects', () => {
   it('sends a comment and a ticked checklist item for a task', () => {
     const comment = { taskId: rowId, commentId: requestId, bodyMd: 'Done on staging.' };
     expect(commandBody('comment_task', comment, requestId)).toMatchObject(comment);
-    const tick = { taskId: rowId, item: '2', checked: 'true' };
+    const tick = { taskId: rowId, item: '2', checked: 'true', revision: 'a'.repeat(64) };
     expect(commandBody('check_task_item', tick, requestId)).toMatchObject({
       item: 2,
       checked: true,

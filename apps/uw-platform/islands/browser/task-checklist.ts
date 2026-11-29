@@ -8,9 +8,13 @@ type ChecklistDeps = {
 };
 
 const BOXES = '[data-task-checklist] input[data-task-item]';
+const WIRED = 'data-task-item-wired';
 
 function enableItems(root: Document | Element): void {
-  for (const box of root.querySelectorAll(`${BOXES}[disabled]`)) box.removeAttribute('disabled');
+  for (const box of root.querySelectorAll(`${BOXES}[disabled]:not([${WIRED}]):not([aria-busy])`)) {
+    box.setAttribute(WIRED, '');
+    box.removeAttribute('disabled');
+  }
 }
 
 function said(list: Element, text: string): void {
@@ -18,13 +22,14 @@ function said(list: Element, text: string): void {
   if (region !== null) region.textContent = text;
 }
 
-async function sent(box: HTMLInputElement, list: Element, deps: ChecklistDeps): Promise<boolean> {
+async function sent(box: HTMLInputElement, list: Element, deps: ChecklistDeps): Promise<string> {
   const body = {
     command: 'check_task_item',
     requestId: deps.uuid(),
     taskId: list.getAttribute('data-task-checklist') ?? '',
     item: Number(box.getAttribute('data-task-item')),
     checked: box.checked,
+    revision: list.getAttribute('data-task-revision') ?? '',
   };
   const response = await deps
     .fetch('/api/collections/commands/check_task_item', {
@@ -35,8 +40,15 @@ async function sent(box: HTMLInputElement, list: Element, deps: ChecklistDeps): 
     .catch(() => null);
   const answer =
     response === null ? { status: 'error', reason: 'internal_error' } : await answerOf(response);
-  said(list, answer.status === 'accepted' ? 'Saved' : reasonText(answer.reason));
-  return answer.status === 'accepted';
+  return answer.status === 'accepted' ? 'accepted' : answer.reason;
+}
+
+const STALE = 'stale_version';
+const CHANGED = 'Someone changed this checklist since it was shown. The current one is shown now.';
+
+function outcomeText(outcome: string): string {
+  if (outcome === 'accepted') return 'Saved';
+  return outcome === STALE ? CHANGED : reasonText(outcome);
 }
 
 async function onChange(box: HTMLInputElement, deps: ChecklistDeps): Promise<void> {
@@ -44,11 +56,12 @@ async function onChange(box: HTMLInputElement, deps: ChecklistDeps): Promise<voi
   if (list === null) return;
   box.setAttribute('aria-busy', 'true');
   box.disabled = true;
-  const accepted = await sent(box, list, deps);
+  const outcome = await sent(box, list, deps);
+  said(list, outcomeText(outcome));
   box.removeAttribute('aria-busy');
   box.disabled = false;
-  if (!accepted) box.checked = !box.checked;
-  if (accepted) deps.afterAccepted();
+  if (outcome !== 'accepted') box.checked = !box.checked;
+  if (outcome === 'accepted' || outcome === STALE) deps.afterAccepted();
 }
 
 export function wireTaskChecklist(document: Document, deps: ChecklistDeps): void {
