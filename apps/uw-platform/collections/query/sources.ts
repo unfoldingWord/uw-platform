@@ -76,6 +76,7 @@ const textTypes: ReadonlySet<string> = new Set([
   'phone',
   'select',
   'status',
+  'area',
 ]);
 const listTypes: ReadonlySet<string> = new Set(['multi_select', 'person', 'files']);
 

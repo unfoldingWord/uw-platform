@@ -52,3 +52,17 @@ export function PersonChip(props: { readonly person: PersonChipPerson }) {
     </a>
   );
 }
+
+export function PersonAvatars(props: { readonly people: readonly PersonChipPerson[] }) {
+  if (props.people.length === 0) return null;
+  return (
+    <span class="inline-flex items-center gap-1">
+      {props.people.map((person) => (
+        <span title={person.name} class="inline-flex">
+          <Avatar name={person.name} />
+          <span class="sr-only">{person.name}</span>
+        </span>
+      ))}
+    </span>
+  );
+}

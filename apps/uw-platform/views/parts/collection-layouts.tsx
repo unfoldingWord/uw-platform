@@ -11,9 +11,9 @@ import { Section } from '@uw/ui/components/section.tsx';
 import { Table } from '@uw/ui/components/table.tsx';
 import { domId } from '@uw/ui/components/text.ts';
 import { CellValue, propertyValue, RowTitle } from './collection-cells.tsx';
+import { CellPicker, currentChoices, merged } from './cell-picker.tsx';
 import { PropertyEditor, type Choice } from './collection-edit.tsx';
 import { drawnTable } from './collection-table.tsx';
-import { collectionRowPath } from './paths.ts';
 import type { PersonChips } from './person.tsx';
 
 export type LayoutProps = {
@@ -22,6 +22,9 @@ export type LayoutProps = {
   readonly personChips: PersonChips;
   readonly mayWrite: (row: CollectionRow) => boolean;
   readonly people: readonly Choice[];
+  readonly relations: ReadonlyMap<string, readonly Choice[]>;
+  readonly areas: readonly Choice[];
+  readonly rowHref: (row: CollectionRow) => string;
   readonly covers: ReadonlyMap<string, string>;
   readonly month: string;
   readonly sums: ReadonlyMap<string, number> | null;
@@ -45,22 +48,70 @@ function shownProperties(props: LayoutProps): readonly PropertyDefinition[] {
   );
 }
 
-function cell(layout: LayoutProps, row: CollectionRow, property: PropertyDefinition): Child {
+const pickedTypes: ReadonlySet<string> = new Set([
+  'title',
+  'person',
+  'multi_select',
+  'relation',
+  'area',
+]);
+
+function editTarget(layout: LayoutProps, row: CollectionRow, property: PropertyDefinition) {
   const value = propertyValue(row, property.key);
-  const editable =
-    layout.mayWrite(row) && isWritableProperty(property) && inlineTypes.has(property.config.type);
-  if (!editable) return <CellValue property={property} value={value} people={layout.personChips} />;
-  const target = {
+  const current = currentChoices(value, layout.personChips);
+  const { type } = property.config;
+  return {
     collection: layout.definition.key,
     rowId: row.id,
     rowTitle: row.title,
     property,
     value,
-    compact: true,
-    people: layout.people,
-    rows: [],
+    compact: !pickedTypes.has(type),
+    people: merged(layout.people, type === 'person' ? current : []),
+    rows: merged(layout.relations.get(property.key) ?? [], type === 'relation' ? current : []),
+    areas: layout.areas,
   };
-  return <PropertyEditor target={target} />;
+}
+
+function picked(layout: LayoutProps, row: CollectionRow, property: PropertyDefinition): Child {
+  const target = editTarget(layout, row, property);
+  const name = row.title === '' ? 'Untitled' : row.title;
+  const shown =
+    property.config.type === 'title' ? (
+      <RowTitle collection={layout.definition.key} row={row} href={layout.rowHref(row)} />
+    ) : (
+      <CellValue property={property} value={target.value} people={layout.personChips} />
+    );
+  return (
+    <CellPicker
+      id={domId('pick', row.id, property.key)}
+      label={`Change ${property.name.toLowerCase()} of ${name}`}
+      shown={shown}
+      editor={<PropertyEditor target={target} />}
+    />
+  );
+}
+
+function editableIn(layout: LayoutProps, row: CollectionRow, property: PropertyDefinition) {
+  return layout.mayWrite(row) && isWritableProperty(property);
+}
+
+function cell(layout: LayoutProps, row: CollectionRow, property: PropertyDefinition): Child {
+  const value = propertyValue(row, property.key);
+  const writable = editableIn(layout, row, property);
+  if (writable && pickedTypes.has(property.config.type)) return picked(layout, row, property);
+  if (!writable || !inlineTypes.has(property.config.type)) {
+    return <CellValue property={property} value={value} people={layout.personChips} />;
+  }
+  return <PropertyEditor target={editTarget(layout, row, property)} />;
+}
+
+function titleCell(layout: LayoutProps, row: CollectionRow): Child {
+  const title = layout.definition.properties.find((p) => p.config.type === 'title');
+  if (title === undefined || !editableIn(layout, row, title)) {
+    return <RowTitle collection={layout.definition.key} row={row} href={layout.rowHref(row)} />;
+  }
+  return picked(layout, row, title);
 }
 
 export function TableLayout(props: LayoutProps) {
@@ -72,7 +123,7 @@ export function TableLayout(props: LayoutProps) {
     view: props.reply.view,
     rows: props.reply.rows,
     cell: (row, property) => cell(props, row, property),
-    titleCell: (row) => <RowTitle collection={props.definition.key} row={row} />,
+    titleCell: (row) => titleCell(props, row),
   });
   return <Table caption={props.definition.name} columns={drawn.columns} rows={drawn.rows} />;
 }
@@ -100,7 +151,7 @@ export function ListLayout(props: LayoutProps) {
       {props.reply.rows.map((row) => (
         <li class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
           <span class="min-w-0 text-base font-semibold">
-            <RowTitle collection={props.definition.key} row={row} />
+            <RowTitle collection={props.definition.key} row={row} href={props.rowHref(row)} />
           </span>
           {shown.map((property) => (
             <span class="flex items-center gap-1 text-text-2">
@@ -125,7 +176,7 @@ function Grid(props: { readonly layout: LayoutProps; readonly rows: readonly Col
       {props.rows.map((row) => (
         <KanbanCard
           title={row.title === '' ? 'Untitled' : row.title}
-          href={collectionRowPath(layout.definition.key, row.id)}
+          href={layout.rowHref(row)}
           meta={[]}
           facts={rowFacts(layout, row)}
           cover={layout.covers.get(row.id)}

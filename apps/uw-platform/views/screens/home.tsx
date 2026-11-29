@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import type { Executor } from '@uw/db/client';
 import { formatDate, formatInstant } from '@uw/core/dates';
 import { formatCount } from '@uw/core/money';
 import { FAILED_RUNS_LIMIT, type FlowView, type WaitingRow } from '@uw/harness';
@@ -24,6 +25,7 @@ import { pageLink } from '../parts/page-shown.ts';
 import { reviewDueFor, type LapsedPage } from '../../pages/verification.ts';
 import { moduleCodes } from '../parts/names.ts';
 import { pageNames } from '../parts/names.ts';
+import { suggestedTasks } from '../parts/suggested-tasks.tsx';
 
 const REFRESH_EVERY_MS = 60_000;
 
@@ -352,6 +354,14 @@ function Figures(props: {
   );
 }
 
+async function personalOf(db: Executor | null, screen: ScreenKernel) {
+  if (db === null) return { toReview: [], suggested: null };
+  return {
+    toReview: await reviewDueFor(db, screen.caller.actor, screen.at),
+    suggested: await suggestedTasks(db, screen),
+  };
+}
+
 export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
   const screen = screenKernel(c);
   if (screen === null) return screenRefusal(c);
@@ -362,8 +372,7 @@ export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
   const cards = await cardsOf(screen, waiting.rows);
   const person = personName(screen.caller.actor.email);
   const database = c.get('database');
-  const toReview =
-    database === null ? [] : await reviewDueFor(database.db, screen.caller.actor, screen.at);
+  const { toReview, suggested } = await personalOf(database?.db ?? null, screen);
   const harnesses = liveCursors(
     cursors,
     rows.map((row) => row.harnessId),
@@ -398,6 +407,7 @@ export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
       }
     >
       <WaitingSection rows={rows} notes={notes} waiting={summary.value} />
+      {suggested}
       <HarnessCards cards={cards} />
     </OverviewShape>,
   );

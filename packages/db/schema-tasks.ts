@@ -59,3 +59,22 @@ export const tasks = declareTable(
     index('tasks_area_status').on(t.jdArea, t.status),
   ],
 );
+
+export const taskComments = declareTable(
+  'task_comments',
+  {
+    id: uuid('id').primaryKey(),
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => tasks.id),
+    author: text('author').notNull(),
+    bodyMd: text('body_md').notNull(),
+    createdAt: instant('created_at').notNull(),
+  },
+  { classification: 'internal', offlineEligibility: 'sync' },
+  (t) => [
+    check('task_comments_author_is_identity', matches(t.author, IDENTITY_PATTERN)),
+    check('task_comments_body_bounded', sql`length(btrim(${t.bodyMd})) BETWEEN 1 AND 10000`),
+    index('task_comments_task').on(t.taskId, t.createdAt),
+  ],
+);

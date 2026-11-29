@@ -1,5 +1,7 @@
 import {
   addPropertyCommandSchema,
+  checkTaskItemCommandSchema,
+  commentTaskCommandSchema,
   changePropertyTypeCommandSchema,
   createRowCommandSchema,
   deleteViewCommandSchema,
@@ -78,6 +80,13 @@ function configOf(given: Given): Readonly<Record<string, unknown>> {
 
 const collectionOnly = (given: Given) => ({ collection: given.get('collection') });
 
+function startingValues(given: Given): Readonly<Record<string, string>> {
+  const entries = [...given.entries()]
+    .filter(([name, value]) => name.startsWith('values.') && value.trim() !== '')
+    .map(([name, value]) => [name.slice('values.'.length), value] as const);
+  return Object.fromEntries(entries);
+}
+
 function viewSettings(given: Given): Readonly<Record<string, unknown>> {
   const layout = given.get('layout') ?? 'table';
   const group = blankToNull(given.get('group'));
@@ -92,6 +101,25 @@ function viewSettings(given: Given): Readonly<Record<string, unknown>> {
     chart: layout === 'chart' ? { kind: 'bar', sum: null } : null,
   };
 }
+
+const taskShapes: readonly (readonly [string, Shape])[] = [
+  [
+    'comment_task',
+    (given) => ({
+      taskId: given.get('taskId'),
+      commentId: given.get('commentId'),
+      bodyMd: given.get('bodyMd') ?? '',
+    }),
+  ],
+  [
+    'check_task_item',
+    (given) => ({
+      taskId: given.get('taskId'),
+      item: Number(given.get('item')),
+      checked: given.get('checked') === 'true',
+    }),
+  ],
+];
 
 export const collectionShapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   [
@@ -120,7 +148,7 @@ export const collectionShapes: ReadonlyMap<string, Shape> = new Map<string, Shap
       rowId: given.get('rowId'),
       jdArea: given.get('jdArea'),
       title: given.get('title'),
-      values: {},
+      values: startingValues(given),
       template: blankToNull(given.get('template')),
     }),
   ],
@@ -173,6 +201,7 @@ export const collectionShapes: ReadonlyMap<string, Shape> = new Map<string, Shap
       bodyMd: given.get('bodyMd') ?? '',
     }),
   ],
+  ...taskShapes,
 ]);
 
 export const collectionSchemas: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
@@ -186,4 +215,6 @@ export const collectionSchemas: ReadonlyMap<string, ZodType> = new Map<string, Z
   ['change_property_type', changePropertyTypeCommandSchema],
   ['save_view', saveViewCommandSchema],
   ['save_template', saveTemplateCommandSchema],
+  ['comment_task', commentTaskCommandSchema],
+  ['check_task_item', checkTaskItemCommandSchema],
 ]);

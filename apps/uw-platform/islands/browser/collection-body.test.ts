@@ -70,3 +70,28 @@ describe('#206 collection forms post the command the contract expects', () => {
     expect(commandBody('save_view', fields, requestId)).toBeNull();
   });
 });
+
+describe('task forms post the command the contract expects', () => {
+  it('starts a new task with the values its form carries, such as the project it was added on', () => {
+    const fields = {
+      collection: 'tasks',
+      rowId,
+      jdArea: '30-39',
+      title: 'Write the runbook',
+      'values.project': '00000000-0000-4000-8000-000000000002',
+    };
+    expect(commandBody('create_row', fields, requestId)).toMatchObject({
+      values: { project: '00000000-0000-4000-8000-000000000002' },
+    });
+  });
+
+  it('sends a comment and a ticked checklist item for a task', () => {
+    const comment = { taskId: rowId, commentId: requestId, bodyMd: 'Done on staging.' };
+    expect(commandBody('comment_task', comment, requestId)).toMatchObject(comment);
+    const tick = { taskId: rowId, item: '2', checked: 'true' };
+    expect(commandBody('check_task_item', tick, requestId)).toMatchObject({
+      item: 2,
+      checked: true,
+    });
+  });
+});

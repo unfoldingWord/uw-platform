@@ -9,7 +9,6 @@ import { domId } from '@uw/ui/components/text.ts';
 import { Lanes } from '@uw/ui/shapes/board.tsx';
 import { COLLECTIONS_ENDPOINT } from './collection-edit.tsx';
 import { rowFacts, type LayoutProps } from './collection-layouts.tsx';
-import { collectionRowPath } from './paths.ts';
 
 function MoveForm(props: {
   readonly viewId: string;
@@ -80,7 +79,7 @@ function BoardCard(props: {
   return (
     <KanbanCard
       title={row.title === '' ? 'Untitled' : row.title}
-      href={collectionRowPath(layout.definition.key, row.id)}
+      href={layout.rowHref(row)}
       meta={[]}
       facts={rowFacts(layout, row)}
       dragRow={writable ? row.id : undefined}

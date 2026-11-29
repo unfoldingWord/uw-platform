@@ -6,8 +6,9 @@ import type { Database, Executor } from '@uw/db/client';
 import { pgConstraint, pgErrorCode } from '@uw/db/errors';
 import { tasks } from '@uw/db/schema';
 import { readPage } from '../pages/store.ts';
+import { creatorAssigned } from './columns.ts';
 
-export const owns = ['tasks'] as const;
+export const owns = ['tasks', 'task_comments'] as const;
 
 const OPEN_TASK_LIMIT = 50;
 const FOREIGN_KEY_VIOLATION = '23503';
@@ -55,6 +56,7 @@ async function insertTask(
       pageId: task.pageId,
       due: task.due,
       status: 'suggested',
+      assignees: creatorAssigned(actor),
       createdBy: actor.identity,
       traceId,
       createdAt: at,

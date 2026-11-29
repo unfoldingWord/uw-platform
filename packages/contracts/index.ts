@@ -35,6 +35,7 @@ export * from './outcomes.ts';
 export * from './page-reads.ts';
 export * from './page-types.ts';
 export * from './pages.ts';
+export * from './task-commands.ts';
 export * from './pdf-exports.ts';
 export * from './platform-commands.ts';
 export * from './policies.ts';

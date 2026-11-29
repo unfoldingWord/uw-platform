@@ -9,6 +9,7 @@ import { readRows } from '../../collections/reader.ts';
 import { pagesOwnedBy, type PageSummary } from '../../pages/reads.ts';
 import { CellValue } from './collection-cells.tsx';
 import type { ScreenKernel } from './frame.tsx';
+import { readTasks, TaskLines, type ReadTasks } from './task-lines.tsx';
 import { collectionRowPath, pagePath } from './paths.ts';
 
 type Db = Parameters<typeof loadCollection>[0];
@@ -22,7 +23,7 @@ type ListedRow = {
 };
 
 export type ProfileLists = {
-  readonly tasks: readonly ListedRow[];
+  readonly tasks: ReadTasks | null;
   readonly work: readonly ListedRow[];
   readonly pages: readonly PageSummary[];
 };
@@ -88,13 +89,6 @@ const notComplete: FilterGroup = {
 };
 
 const asks = {
-  tasks: {
-    key: 'tasks',
-    people: ['assignees'],
-    also: [notComplete],
-    facts: ['status', 'due'],
-    sort: 'due',
-  },
   programs: { key: 'program', people: ['lead', 'team'], also: [], facts: ['health'], sort: null },
   projects: { key: 'project', people: ['manager', 'team'], also: [], facts: ['phase'], sort: null },
 } as const satisfies Record<string, Ask>;
@@ -105,7 +99,11 @@ export async function profileLists(
   personId: string,
 ): Promise<ProfileLists> {
   const [tasks, programs, projects, pages] = await Promise.all([
-    rowsFor(db, screen, asks.tasks, personId),
+    readTasks(db, screen, {
+      kind: 'group',
+      conjunction: 'and',
+      children: [holding(['assignees'], personId), notComplete],
+    }),
     rowsFor(db, screen, asks.programs, personId),
     rowsFor(db, screen, asks.projects, personId),
     pagesOwnedBy(db, screen.caller.actor, `human:${personId}`, screen.at, MOST_LISTED),
@@ -164,7 +162,11 @@ export function ProfileListSections(props: { readonly lists: ProfileLists }) {
   return (
     <>
       <Section title="Open tasks" sub={readable}>
-        <Rows label="Open tasks" rows={lists.tasks} empty="No open tasks that you can read." />
+        <TaskLines
+          label="Open tasks"
+          read={lists.tasks ?? { rows: [], people: new Map(), mayWrite: () => false, today: '' }}
+          empty="No open tasks that you can read."
+        />
       </Section>
       <Section title="Programs and projects" sub="Ones they lead, manage or are on the team of">
         <Rows label="Programs and projects" rows={lists.work} empty="None that you can read." />

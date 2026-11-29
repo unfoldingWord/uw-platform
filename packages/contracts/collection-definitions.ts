@@ -9,7 +9,7 @@ export const recordColumns: Readonly<Record<RowSource, Readonly<Record<string, P
   pages: { title: 'title' },
   tasks: {
     title: 'title',
-    jd_area: 'text',
+    jd_area: 'area',
     status: 'status',
     due: 'date',
     assignees: 'person',

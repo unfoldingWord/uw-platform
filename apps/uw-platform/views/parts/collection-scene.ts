@@ -12,15 +12,23 @@ import { formatDate } from '@uw/core/dates';
 import type { AppEnv } from '../../deps.ts';
 import { ensureBuiltIns } from '../../collections/builtins/seed.ts';
 import { coversOf } from '../../collections/covers.ts';
-import { loadCollection, type StoredCollection } from '../../collections/definitions.ts';
+import {
+  allCollections,
+  loadCollection,
+  type StoredCollection,
+} from '../../collections/definitions.ts';
 import { personIdsIn } from '../../collections/display.ts';
 import { mayReadCollection, readGroupSums, readRows } from '../../collections/reader.ts';
 import { viewsOf } from '../../collections/view-rows.ts';
 import { activePeople } from '../../people/directory.ts';
+import { areaChoices } from './area-choices.ts';
 import { monthBounds } from './collection-calendar.tsx';
+import type { Choice } from './collection-edit.tsx';
 import type { LayoutProps } from './collection-layouts.tsx';
 import type { ScreenKernel } from './frame.tsx';
+import { collectionRowPath, collectionViewPath } from './paths.ts';
 import { personChipsFor } from './person.tsx';
+import { relationChoices } from './relation-picker.tsx';
 
 export type CollectionScene = {
   readonly stored: StoredCollection;
@@ -86,6 +94,28 @@ async function sumsOf(
   return readGroupSums(db, stored, screen.caller.actor, screen.at, { query, sum });
 }
 
+async function relationsOf(
+  db: Db,
+  screen: ScreenKernel,
+  stored: StoredCollection,
+  view: SavedView,
+): Promise<ReadonlyMap<string, readonly Choice[]>> {
+  if (view.settings.layout !== 'table' || stored.definition.rowSource === 'people')
+    return new Map();
+  const all = new Map((await allCollections(db)).map((each) => [each.definition.key, each]));
+  const reach = { db, actor: screen.caller.actor, at: screen.at, all };
+  const found = await relationChoices(reach, stored, { property: null, text: '', after: null });
+  return new Map([...found].map(([key, each]) => [key, each.choices]));
+}
+
+function rowHrefOf(stored: StoredCollection, view: SavedView) {
+  const { key, rowSource } = stored.definition;
+  return (row: CollectionRow): string =>
+    rowSource === 'tasks' && view.settings.layout !== 'board'
+      ? collectionViewPath(key, view.id, `?peek=${encodeURIComponent(row.id)}`)
+      : collectionRowPath(key, row.id);
+}
+
 export async function layoutOf(
   db: Db,
   screen: ScreenKernel,
@@ -123,6 +153,9 @@ export async function layoutOf(
         row.jdArea !== null &&
         can(actor, 'write', { kind: 'area', area: row.jdArea }, screen.at),
       people: await peopleChoices(db),
+      relations: await relationsOf(db, screen, stored, view),
+      areas: areaChoices(actor, screen.at),
+      rowHref: rowHrefOf(stored, view),
       covers,
       month,
       sums: await sumsOf(db, screen, stored, view, query),

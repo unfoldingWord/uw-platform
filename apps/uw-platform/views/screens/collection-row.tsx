@@ -22,6 +22,7 @@ import { renderPage } from '../../pages/render-page.ts';
 import { readPage } from '../../pages/store.ts';
 import { mayWriteDirectory, type DirectoryColumn } from '../../people/directory-entries.ts';
 import { activePeople } from '../../people/directory.ts';
+import { currentChoices, merged } from '../parts/cell-picker.tsx';
 import { CellValue } from '../parts/collection-cells.tsx';
 import { EditInPlace, PropertyEditor, type Choice } from '../parts/collection-edit.tsx';
 import { renderScreen, screenKernel, screenRefusal, type ScreenKernel } from '../parts/frame.tsx';
@@ -37,6 +38,8 @@ import {
 import { ProfileBodySection, profileBody } from '../parts/profile-body.tsx';
 import { ProfileListSections, profileLists } from '../parts/profile-lists.tsx';
 import { notFound } from './not-found.tsx';
+import { pageTasks } from '../parts/page-tasks.tsx';
+import { taskRowScreen } from '../parts/task-page.tsx';
 import { withViews } from '../parts/view-embed.tsx';
 import { reportCardSection, withPanels } from '../parts/dashboard-panels.tsx';
 import {
@@ -98,21 +101,6 @@ function sectionsOf(
     sections.set(name, [...(sections.get(name) ?? []), property]);
   }
   return [...sections.entries()];
-}
-
-function currentChoices(value: unknown, chips: PersonChips): readonly Choice[] {
-  const list = Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
-  return list.flatMap((item): Choice[] => {
-    if (typeof item === 'object' && item !== null && 'id' in item && 'title' in item) {
-      return [{ value: String(item.id), label: String(item.title) }];
-    }
-    return typeof item === 'string' ? [{ value: item, label: chips.get(item)?.name ?? item }] : [];
-  });
-}
-
-function merged(choices: readonly Choice[], current: readonly Choice[]): readonly Choice[] {
-  const known = new Set(choices.map((choice) => choice.value));
-  return [...choices, ...current.filter((choice) => !known.has(choice.value))];
 }
 
 function editorOf(scene: RowScene, property: PropertyDefinition, value: unknown): Child {
@@ -300,6 +288,9 @@ export async function rowScreen(c: Context<AppEnv>): Promise<Response> {
   if (screen === null || database === null) return screenRefusal(c);
   const scene = await sceneOf(c, database.db, screen);
   if (scene === null) return notFound(c);
+  if (scene.stored.definition.rowSource === 'tasks') {
+    return taskRowScreen(c, screen, { db: database.db, stored: scene.stored, row: scene.row });
+  }
   const { definition } = scene.stored;
   const rowTitle = scene.row.title === '' ? 'Untitled' : scene.row.title;
   const spec = {
@@ -314,6 +305,7 @@ export async function rowScreen(c: Context<AppEnv>): Promise<Response> {
   };
   const lede = scene.row.jdArea === null ? undefined : areaLabel(scene.row.jdArea);
   const reading = [
+    await pageTasks({ db: database.db, screen, stored: scene.stored, row: scene.row }),
     <Relations scene={scene} />,
     await profileOf(database.db, screen, scene),
     await bodyOf(database.db, screen, scene),
@@ -322,15 +314,11 @@ export async function rowScreen(c: Context<AppEnv>): Promise<Response> {
       : null,
   ];
   const properties = <PropertySections screen={screen} scene={scene} />;
-  const hasReading = scene.incoming.length > 0 || definition.rowSource !== 'tasks';
   return renderScreen(
     c,
     spec,
-    <DocumentShape
-      head={{ eyebrow: definition.name, title: rowTitle, lede }}
-      rail={hasReading ? properties : undefined}
-    >
-      {hasReading ? reading : properties}
+    <DocumentShape head={{ eyebrow: definition.name, title: rowTitle, lede }} rail={properties}>
+      {reading}
     </DocumentShape>,
   );
 }

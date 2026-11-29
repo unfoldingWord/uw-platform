@@ -263,6 +263,17 @@ Issue: #206 (collections and saved views), #207 (Notion database migration). Rul
 
 Tasks are universal. One list serves every team and every person: a task has a title, status, assignees, due date, priority, tags, a description, files, related tasks, an optional parent page of any kind, and a source (written by a person, extracted from a meeting, or suggested by an agent). A team's task list is a saved view filtered by area; "My Tasks" is a list view filtered by assignee "me". A task extracted or suggested by an agent stays `suggested` until its owner confirms it with one click, so an extracted to-do never silently becomes a commitment.
 
+- **Who a new task belongs to.** A new task is assigned to the person who made it. A task an agent suggests is assigned to the person the agent works for. Either can be changed at once, and a form that sends an empty list of assignees keeps it empty.
+- **Area is a move.** A task's area is a property of its own type, chosen from a typeahead of the areas the person can write. Moving a task needs write on both the area it leaves and the area it joins; anything else is refused in place with `not_permitted`.
+- **Every column changes in place.** In a table view, every property a person may write changes from its cell: text, numbers, dates, selects and statuses in the cell itself, and people, tags, projects, related tasks, area and the title from a small picker under the cell, with a filter when the list is long. Attachments are shown, not changed, in a cell. System fields (created, updated, closed) never change.
+- **The task page.** A task opens as a Document: a round check to complete or reopen it beside the title (renamed with its pencil), its status as a segmented control (Confirm and Dismiss for a suggested task), its description as the body, its properties in the side column with a pencil each, its history, and its comments with a box to add one. Anyone who can read the task can comment; only a writer changes it.
+- **A checklist is part of the description.** Lines written as `- [ ]` and `- [x]` in the description are the task's checklist. The page shows how many are done, and a writer ticks an item where it is shown, which rewrites that one line; ticking an item already in that state is refused with `stale_version`. Without script, the checkboxes stay read-only and the description is edited as text.
+- **Opened in a side panel.** From a task list, table or calendar, a task opens in a side panel beside the list, at the list's address with `?peek=`; the panel's expander opens the standalone page. A board still opens the page.
+- **One task line everywhere.** A task listed outside its collection, on a project page, on a person's profile or on Today, is one line: a check to complete it, the title, due date in words ("2 days late"), checklist progress, area and assignees. A project page lists its open tasks and adds new ones to that project. Today lists the tasks suggested for the person, with Confirm and Dismiss.
+- **Quick add.** A task list the person can write starts with a quick add: a title and an area, the area taken from the view's area filter when it has one. The new task is assigned to its maker.
+
+Not built: extracting tasks from meetings (no meeting pipeline exists yet), changing attachments from a table cell, and a history of every change to a task (only created, updated and closed are kept).
+
 Issue: #206.
 
 #### Suggested changes
