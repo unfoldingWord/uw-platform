@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { WakeReason } from '@uw/contracts';
-import type { Notifier, Wake, WakeRecipient } from '../ports.ts';
+import { channelNoticeText, type WakeReason } from '@uw/contracts';
+import type { ChannelNotice, Notifier, Wake, WakeRecipient } from '../ports.ts';
 import { describeNotWired } from './not-wired-cases.ts';
 
 export type NotifierSubject = {
@@ -9,6 +9,8 @@ export type NotifierSubject = {
   enableZulip(): Promise<void>;
   failNext(): Promise<void>;
   posts(): Promise<readonly { readonly topic: string; readonly reason: WakeReason }[]>;
+  announcements(): Promise<readonly { readonly topic: string; readonly content: string }[]>;
+  readonly appOrigin: string;
 };
 
 const harnessId = 'b4000000-0000-4000-8000-000000000002';
@@ -124,6 +126,42 @@ function describeFailure(open: () => Promise<NotifierSubject>): void {
   });
 }
 
+const notice: ChannelNotice = {
+  jdArea: '80-89',
+  topic: 'Annual report',
+  sentence: 'filed_task',
+  path: '/pages/b4000000-0000-4000-8000-000000000005',
+  traceId: 'b4000000-0000-4000-8000-000000000006',
+};
+
+function describeAnnounce(open: () => Promise<NotifierSubject>): void {
+  it('CM-2 answers not_configured for an announcement while Zulip is off', async () => {
+    const subject = await open();
+    expect(await subject.notifier.announce(notice)).toBe('not_configured');
+    expect(await subject.announcements()).toEqual([]);
+  });
+
+  it('CM-2 announce posts exactly sentence plus link', async () => {
+    const subject = await open();
+    await subject.enableZulip();
+    expect(await subject.notifier.announce(notice)).toBe('posted');
+    expect(await subject.announcements()).toEqual([
+      {
+        topic: 'Annual report',
+        content: channelNoticeText('filed_task', subject.appOrigin, notice.path),
+      },
+    ]);
+  });
+
+  it('CM-2 answers dropped for an announcement after a failure, and does not retry it', async () => {
+    const subject = await open();
+    await subject.enableZulip();
+    await subject.failNext();
+    expect(await subject.notifier.announce(notice)).toBe('dropped');
+    expect(await subject.announcements()).toEqual([]);
+  });
+}
+
 export function describeNotifierContract(
   adapter: string,
   open: () => Promise<NotifierSubject>,
@@ -132,11 +170,12 @@ export function describeNotifierContract(
     describePush(open);
     describeZulip(open);
     describeFailure(open);
+    describeAnnounce(open);
   });
 }
 
 export function describeNotifierNotWired(adapter: string, notifier: Notifier): void {
-  describeNotWired('notifier', adapter, notifier, { notify: true } satisfies Record<
+  describeNotWired('notifier', adapter, notifier, { notify: true, announce: true } satisfies Record<
     keyof Notifier,
     true
   >);

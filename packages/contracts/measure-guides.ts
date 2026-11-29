@@ -1,4 +1,5 @@
 import { RESOURCES_COLLECTION_KEY, WEBSITES_VIEW_ID } from './resource-ids.ts';
+import { commsGuides } from './comms-guides.ts';
 import { storyGuides } from './story-guides.ts';
 import type { VerbName } from './verb-names.ts';
 
@@ -39,4 +40,5 @@ export const verbGuides: Readonly<Partial<Record<VerbName, string>>> = {
   run_measure:
     'Only for an active measure, at most once an hour. A trial is a person pressing Run trial on the measure page; activation is a person pressing Activate.',
   ...storyGuides,
+  ...commsGuides,
 };

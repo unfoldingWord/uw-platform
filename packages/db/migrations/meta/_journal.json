@@ -561,6 +561,27 @@
       "when": 1795809829776,
       "tag": "0081_story_consent_history",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1795920918835,
+      "tag": "0082_comms",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1795920924392,
+      "tag": "0083_transcript_body_fixed",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1795920925503,
+      "tag": "0084_comms_settled",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { commsNightlyJob } from './comms.ts';
 import { sweepGitHubJob } from './github-sweep.ts';
 import type { CronJob } from './job.ts';
 import { expireMeasureRawJob } from './measures.ts';
@@ -13,6 +14,7 @@ const nightlyJob: CronJob = async (env, deps) => {
   await expirePdfExportsJob(env, deps);
   await expireMeasureRawJob(env, deps);
   await sweepGitHubJob(env, deps);
+  await commsNightlyJob(env, deps);
 };
 
 export const cronJobs: ReadonlyMap<string, CronJob> = new Map([

@@ -10,6 +10,8 @@ export {
   ContainerProxy,
   MeasureSandbox,
 } from './engines/sandbox/classes.ts';
+export { MeetingAssistRun } from './comms/assist/workflow.ts';
+export { MeetingArtifactsRun } from './comms/meetings/artifacts-workflow.ts';
 export { HarnessHub } from './live/harness-hub.ts';
 export { MeasureRun } from './measures/workflow.ts';
 export { PageDraft } from './pages/draft-hub.ts';

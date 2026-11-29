@@ -217,15 +217,19 @@ function strayWorkflows(config: Block): string[] {
   );
 }
 
-describe('HE-1 the HarnessRun, PdfExportRun and MeasureRun Workflows are declared for go-live only, in staging and production', () => {
-  it('#198 binds HARNESS_RUN, PDF_EXPORT and MEASURE_RUN to their classes under staging and production only', () => {
+describe('HE-1 the HarnessRun, PdfExportRun, MeasureRun and meeting Workflows are declared for go-live only, in staging and production', () => {
+  it('#198 #254 binds HARNESS_RUN, PDF_EXPORT, MEASURE_RUN, MEETING_ARTIFACTS and MEETING_ASSIST to their classes under staging and production only', () => {
     expect(workflowSites(load(`infra/uw-platform/${goLive}`))).toEqual([
       'staging: HARNESS_RUN harness-run-staging HarnessRun',
       'staging: PDF_EXPORT pdf-export-staging PdfExportRun',
       'staging: MEASURE_RUN measure-run-staging MeasureRun',
+      'staging: MEETING_ARTIFACTS meeting-artifacts-staging MeetingArtifactsRun',
+      'staging: MEETING_ASSIST meeting-assist-staging MeetingAssistRun',
       'production: HARNESS_RUN harness-run-production HarnessRun',
       'production: PDF_EXPORT pdf-export-production PdfExportRun',
       'production: MEASURE_RUN measure-run-production MeasureRun',
+      'production: MEETING_ARTIFACTS meeting-artifacts-production MeetingArtifactsRun',
+      'production: MEETING_ASSIST meeting-assist-production MeetingAssistRun',
     ]);
   });
 

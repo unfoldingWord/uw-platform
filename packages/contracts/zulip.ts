@@ -19,6 +19,9 @@ const message = z.object({
   display_recipient: z.union([z.string().max(200), z.array(z.unknown())]),
   subject: z.string().max(200),
   content: z.string(),
+  stream_id: z.number().int().min(1).optional(),
+  sender_full_name: z.string().max(200).optional(),
+  timestamp: z.number().int().min(0).optional(),
 });
 
 export const zulipOutgoingSchema = z.object({

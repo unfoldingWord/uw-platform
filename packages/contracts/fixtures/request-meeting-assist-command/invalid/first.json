@@ -1,0 +1,7 @@
+{
+  "command": "request_meeting_assist",
+  "requestId": "00000000-0000-4000-8000-000000254900",
+  "meetingPageId": "00000000-0000-4000-8000-000000254001",
+  "want": "both",
+  "actor": "agent:x"
+}

@@ -1,0 +1,39 @@
+{
+  "pageId": "00000000-0000-4000-8000-000000254001",
+  "title": "Weekly sync",
+  "jdArea": "30-39",
+  "startsAt": "2026-11-20T15:00:00Z",
+  "endsAt": "2026-11-20T15:30:00Z",
+  "timeZone": "America/Chicago",
+  "organizerPersonId": "00000000-0000-4000-8000-000000254010",
+  "attendees": [
+    {
+      "personId": "00000000-0000-4000-8000-000000254010"
+    },
+    {
+      "external": true
+    }
+  ],
+  "entityPageId": "00000000-0000-4000-8000-000000254002",
+  "calendarSummary": "Weekly sync",
+  "recording": {
+    "state": "stored"
+  },
+  "transcriptPageId": "00000000-0000-4000-8000-000000254005",
+  "decisions": ["Ship the report."],
+  "tasks": [
+    {
+      "taskId": "00000000-0000-4000-8000-000000254004",
+      "status": "suggested",
+      "origin": "meeting",
+      "line": 12
+    }
+  ],
+  "links": [
+    {
+      "entityPageId": "00000000-0000-4000-8000-000000254002",
+      "state": "pending",
+      "why": "Named."
+    }
+  ]
+}

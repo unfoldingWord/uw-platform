@@ -18,10 +18,15 @@ export const lockKeyPrefixes: readonly string[] = [
   'harness-breaker',
   'harness-run-persona:',
   'zulip-topics:',
+  'comms-page-topics:',
 ];
 
 export function githubRepoKey(repoId: number): string {
   return `github-repo:${repoId}`;
+}
+
+export function pageTopicsKey(channel: string): string {
+  return `comms-page-topics:${channel.toLowerCase()}`;
 }
 
 export function advisoryLock(key: string): SQL {

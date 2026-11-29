@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advisoryLocks, githubRepoKey, lockKeyPrefixes } from './advisory-locks.ts';
+import { advisoryLocks, githubRepoKey, lockKeyPrefixes, pageTopicsKey } from './advisory-locks.ts';
 
 function clashes(keys: readonly string[]): string[] {
   return keys.flatMap((key, index) =>
@@ -31,7 +31,15 @@ describe('FD-8 FD-9 advisory lock keys live in one registry, in one key space', 
       'harness-breaker',
       'harness-run-persona:',
       'zulip-topics:',
+      'comms-page-topics:',
     ]);
+  });
+
+  it('#254 builds the page-topic key per channel, case-folded, under its registered prefix', () => {
+    expect(pageTopicsKey('30-39 Comms')).toBe('comms-page-topics:30-39 comms');
+    expect(pageTopicsKey('30-39 COMMS')).toBe(pageTopicsKey('30-39 comms'));
+    expect(lockKeyPrefixes).toContain('comms-page-topics:');
+    expect(clashes([...lockKeyPrefixes, ...Object.values(advisoryLocks)])).toEqual([]);
   });
 
   it('builds the GitHub repository key under its registered prefix', () => {

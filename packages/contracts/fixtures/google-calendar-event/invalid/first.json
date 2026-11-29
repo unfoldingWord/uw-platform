@@ -1,0 +1,17 @@
+{
+  "id": "evt1",
+  "status": "gone",
+  "summary": "Weekly sync",
+  "start": {
+    "dateTime": "2026-11-20T15:00:00Z"
+  },
+  "end": {
+    "dateTime": "2026-11-20T15:30:00Z"
+  },
+  "attendees": [
+    {
+      "email": "ana@example.org",
+      "responseStatus": "accepted"
+    }
+  ]
+}

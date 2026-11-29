@@ -6,6 +6,7 @@ import {
   formatMonth,
   isoDateSchema,
   parseDate,
+  zonedInstant,
 } from './dates.ts';
 
 describe('formatDate', () => {
@@ -88,5 +89,25 @@ describe('#206 formatMonth names a calendar month', () => {
   it('names the month and year of a calendar month', () => {
     expect(formatMonth('2026-10')).toBe('October 2026');
     expect(() => formatMonth('2026-13')).toThrow(RangeError);
+  });
+});
+
+describe('#254 zonedInstant reads a wall-clock time in a named zone', () => {
+  it('zonedInstant turns a date, a time and a zone into the instant, across daylight saving', () => {
+    expect(zonedInstant('2026-12-01', '14:00', 'America/New_York')?.toISOString()).toBe(
+      '2026-12-01T19:00:00.000Z',
+    );
+    expect(zonedInstant('2026-07-01', '14:00', 'America/New_York')?.toISOString()).toBe(
+      '2026-07-01T18:00:00.000Z',
+    );
+    expect(zonedInstant('2026-12-01', '09:30', 'UTC')?.toISOString()).toBe(
+      '2026-12-01T09:30:00.000Z',
+    );
+  });
+
+  it('zonedInstant answers null for an unknown zone, a bad time or a bad date', () => {
+    expect(zonedInstant('2026-12-01', '14:00', 'Mars/Olympus')).toBeNull();
+    expect(zonedInstant('2026-12-01', '24:00', 'UTC')).toBeNull();
+    expect(zonedInstant('2026-12-1', '14:00', 'UTC')).toBeNull();
   });
 });

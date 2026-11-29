@@ -118,6 +118,7 @@ const written = new Map<string, { areaRank: number | null; owner: boolean }>([
   ['directory_private', { areaRank: 1, owner: true }],
   ['story_consents', { areaRank: 1, owner: false }],
   ['story_consent_history', { areaRank: 1, owner: false }],
+  ['channel_checks', { areaRank: 3, owner: false }],
 ]);
 
 type Asked = {
@@ -148,6 +149,19 @@ const askedArb = fc.record({
   area: fc.constantFrom(null, ...areas),
   ownerId: fc.constantFrom(null, viewerId, otherId),
   kind: fc.constantFrom('person' as const, 'agent' as const),
+});
+
+describe('#254 channel drift detail', () => {
+  it('CM-6 channel_checks rows only to area admins', () => {
+    const row = { kind: 'row', table: 'channel_checks', area: '30-39', ownerId: null } as const;
+    const reads = (role: string, scope: string) =>
+      can(holding([{ role, scope, expiresAt: null }], 'person'), 'read', row, at);
+    expect(reads('admin', '30-39')).toBe(true);
+    expect(reads('admin', 'org')).toBe(true);
+    expect(reads('editor', '30-39')).toBe(false);
+    expect(reads('viewer', '30-39')).toBe(false);
+    expect(reads('admin', '40-49')).toBe(false);
+  });
 });
 
 describe('#155 can() reads a restricted row only by its declared rule', () => {

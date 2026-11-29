@@ -25,6 +25,9 @@ export const pageTypes = [
   'measure',
   'dashboard',
   'impact_story',
+  'meeting',
+  'transcript',
+  'intake',
 ] as const;
 
 export const collectionPageTypes = [

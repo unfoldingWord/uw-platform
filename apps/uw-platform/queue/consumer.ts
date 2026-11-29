@@ -42,32 +42,25 @@ export type ConsumerDeps = {
   readonly now: () => Date;
 };
 
+function notWired(source: IngestSource): IngestHandler {
+  return async (envelope, logger) => {
+    logger.info(`${source} delivery received`, {
+      outcome: 'not_wired',
+      event: envelope.event,
+      delivery_id: envelope.deliveryId,
+    });
+    return 'handled';
+  };
+}
+
 export const notWiredHandlers: ReadonlyMap<IngestSource, IngestHandler> = new Map<
   IngestSource,
   IngestHandler
 >([
-  [
-    'github',
-    async (envelope, logger) => {
-      logger.info('github delivery received', {
-        outcome: 'not_wired',
-        event: envelope.event,
-        delivery_id: envelope.deliveryId,
-      });
-      return 'handled';
-    },
-  ],
-  [
-    'zulip',
-    async (envelope, logger) => {
-      logger.info('zulip delivery received', {
-        outcome: 'not_wired',
-        event: envelope.event,
-        delivery_id: envelope.deliveryId,
-      });
-      return 'handled';
-    },
-  ],
+  ['github', notWired('github')],
+  ['zulip', notWired('zulip')],
+  ['zoom', notWired('zoom')],
+  ['google_calendar', notWired('google_calendar')],
 ]);
 
 function unattributedLogger(deps: ConsumerDeps): Logger {

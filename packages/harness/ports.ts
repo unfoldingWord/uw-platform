@@ -17,11 +17,17 @@ import type {
   VerbName,
   WakeReason,
 } from '@uw/contracts';
-import type { GrantHolder, WakeDelivery } from './notify/types.ts';
+import type { ChannelNotice, GrantHolder, WakeDelivery, ZulipDecision } from './notify/types.ts';
 import type { StoreTransaction } from './store-ports.ts';
 
 export type { DeepLink, LiveScreen, WakeReason } from '@uw/contracts';
-export type { GrantHolder, PushDecision, WakeDelivery, ZulipDecision } from './notify/types.ts';
+export type {
+  ChannelNotice,
+  GrantHolder,
+  PushDecision,
+  WakeDelivery,
+  ZulipDecision,
+} from './notify/types.ts';
 export type * from './store-ports.ts';
 
 export type Clock = { now(): Date };
@@ -243,7 +249,10 @@ export type Wake = {
   readonly at: Date;
   readonly traceId: string;
 };
-export type Notifier = { notify(wake: Wake): Promise<WakeDelivery> };
+export type Notifier = {
+  notify(wake: Wake): Promise<WakeDelivery>;
+  announce(notice: ChannelNotice): Promise<ZulipDecision>;
+};
 
 export type RunState = 'running' | 'hibernated' | 'stopped' | 'completed' | 'failed';
 export type RunAction = 'start' | 'hibernate' | 'resume' | 'stop';

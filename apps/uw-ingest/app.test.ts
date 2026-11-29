@@ -2,6 +2,7 @@ import { sign } from '@octokit/webhooks-methods';
 import { describe, expect, it } from 'vitest';
 import { ingestEnvelopeSchema } from '@uw/contracts';
 import fixture from './fixtures/github/pull_request.opened.json' with { type: 'json' };
+import mention from './fixtures/zulip/outgoing-mention.json' with { type: 'json' };
 import { envelopesIn, FIXED_NOW, FIXTURE_SECRET, harness, post } from './testing/deliver.ts';
 
 const body = JSON.stringify(fixture);
@@ -36,6 +37,24 @@ describe('FD-10 an accepted delivery', () => {
       outcome: 'accepted',
       level: 'info',
     });
+  });
+});
+
+describe('#254 the comms sources leave the existing ones as they were', () => {
+  it('github and zulip deliveries still answer 202', async () => {
+    const h = harness();
+    const github = await post(h, { body });
+    expect(await refusal(github)).toEqual({ status: 202, json: { status: 'accepted' } });
+    const zulip = await h.app.request(
+      '/webhooks/zulip',
+      { method: 'POST', body: JSON.stringify(mention) },
+      { ...h.env, ZULIP_WEBHOOK_TOKEN: mention.token },
+    );
+    expect(await refusal(zulip)).toEqual({
+      status: 202,
+      json: { response_not_required: true, status: 'accepted' },
+    });
+    expect(envelopesIn(h).map((envelope) => envelope.source)).toEqual(['github', 'zulip']);
   });
 });
 

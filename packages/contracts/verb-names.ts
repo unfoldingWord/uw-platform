@@ -32,6 +32,14 @@ export const verbNames = [
   'update_story_expression',
   'read_story',
   'list_stories',
+  'list_meetings',
+  'read_meeting',
+  'read_transcript',
+  'suggest_meeting_link',
+  'suggest_meeting_task',
+  'file_intake',
+  'read_conversation',
+  'add_to_conversation',
 ] as const;
 
 export const FORBIDDEN_VERBS = ['approve', 'merge', 'deploy', 'publish', 'advance'] as const;

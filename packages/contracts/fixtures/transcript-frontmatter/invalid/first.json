@@ -1,0 +1,14 @@
+{
+  "meeting": "00000000-0000-4000-8000-000000254001",
+  "source": "teams",
+  "sourceId": "uuid-1==",
+  "recordedAt": "2026-11-20T15:00:00Z",
+  "durationSeconds": 1800,
+  "language": null,
+  "speakers": [
+    {
+      "label": "Ana",
+      "personId": null
+    }
+  ]
+}

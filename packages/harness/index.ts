@@ -69,7 +69,12 @@ export type { TemplateStage } from './templates/types.ts';
 export { software } from './templates/software.ts';
 export { bml } from './templates/bml.ts';
 export { checkOnly } from './templates/check-only.ts';
-export { personaPageDraft, personasOf, templatePersonas } from './templates/personas.ts';
+export {
+  correlatorPersona,
+  personaPageDraft,
+  personasOf,
+  templatePersonas,
+} from './templates/personas.ts';
 export { bypassesShip } from './templates/fixtures/bypasses-ship.ts';
 export type { Caller } from './caller.ts';
 export type { Accepted, Detail, KernelOutcome, Refused } from './outcome.ts';

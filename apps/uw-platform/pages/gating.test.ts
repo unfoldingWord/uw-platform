@@ -28,6 +28,9 @@ describe('AB-5 every page type is classified as gated or open', () => {
       ['measure', 'gated'],
       ['dashboard', 'gated'],
       ['impact_story', 'gated'],
+      ['meeting', 'open'],
+      ['transcript', 'gated'],
+      ['intake', 'open'],
     ]);
   });
 

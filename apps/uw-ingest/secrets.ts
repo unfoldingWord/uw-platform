@@ -4,6 +4,8 @@ import { commitOf, type IngestBindings } from './env.ts';
 
 export const ingestSecretNames = [
   'GITHUB_WEBHOOK_SECRET',
+  'GOOGLE_CALENDAR_CHANNEL_TOKEN',
+  'ZOOM_WEBHOOK_SECRET',
   'ZULIP_WEBHOOK_TOKEN',
 ] as const satisfies readonly (keyof IngestBindings)[];
 

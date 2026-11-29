@@ -1,5 +1,7 @@
+import { channelNoticeText } from '@uw/contracts';
 import {
   chooseInWindow,
+  type ChannelNotice,
   POSTING_REASONS,
   type CooldownWindow,
   type Notifier,
@@ -21,7 +23,12 @@ type SimPost = {
   readonly traceId: string;
 };
 
+type SimAnnouncement = { readonly topic: string; readonly content: string };
+
+export const simAppOrigin = 'https://uw-platform.sim';
+
 export type SimNotifier = Notifier & {
+  announcements(): readonly SimAnnouncement[];
   delivered(): readonly Wake[];
   failNext(): void;
   failZulipNext(): void;
@@ -37,6 +44,7 @@ type SimState = {
   readonly windows: Map<string, CooldownWindow>;
   readonly decisions: SimDecision[];
   readonly posts: SimPost[];
+  readonly announcements: SimAnnouncement[];
   failing: boolean;
   zulipFailing: boolean;
   zulip: boolean;
@@ -83,6 +91,19 @@ function notifyIn(state: SimState): Notifier['notify'] {
   };
 }
 
+function announceIn(state: SimState): Notifier['announce'] {
+  return async (notice: ChannelNotice) => {
+    const { failing, zulipFailing } = state;
+    state.failing = false;
+    state.zulipFailing = false;
+    if (!state.zulip) return 'not_configured';
+    if (failing || zulipFailing) return 'dropped';
+    const content = channelNoticeText(notice.sentence, simAppOrigin, notice.path);
+    state.announcements.push({ topic: notice.topic, content });
+    return 'posted';
+  };
+}
+
 export function createSimNotifier(): SimNotifier {
   const state: SimState = {
     delivered: [],
@@ -90,12 +111,15 @@ export function createSimNotifier(): SimNotifier {
     windows: new Map(),
     decisions: [],
     posts: [],
+    announcements: [],
     failing: false,
     zulipFailing: false,
     zulip: false,
   };
   return {
     notify: notifyIn(state),
+    announce: announceIn(state),
+    announcements: () => [...state.announcements],
     delivered: () => state.delivered.map((wake) => structuredClone(wake)),
     failNext: () => {
       state.failing = true;

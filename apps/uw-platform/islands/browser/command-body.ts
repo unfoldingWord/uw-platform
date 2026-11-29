@@ -20,6 +20,7 @@ import {
 } from '@uw/contracts';
 import type { ZodType } from 'zod';
 import { collectionSchemas, collectionShapes } from './collection-body.ts';
+import { commsSchemas, commsShapes } from './comms-body.ts';
 import { measureSchemas, measureShapes } from './measure-body.ts';
 import { storySchemas, storyShapes } from './story-body.ts';
 import { teamSchemas, teamShapes } from './team-body.ts';
@@ -29,6 +30,7 @@ export type CommandFields = Readonly<Record<string, string>>;
 const schemas = new Map<string, ZodType>([
   ...Object.entries(harnessCommandSchemas),
   ...collectionSchemas,
+  ...commsSchemas,
   ...measureSchemas,
   ...storySchemas,
   ...teamSchemas,
@@ -181,6 +183,7 @@ function stageRuleOf(row: ReadonlyMap<string, string>): Readonly<Record<string, 
 
 const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   ...collectionShapes,
+  ...commsShapes,
   ...measureShapes,
   ...storyShapes,
   ...teamShapes,

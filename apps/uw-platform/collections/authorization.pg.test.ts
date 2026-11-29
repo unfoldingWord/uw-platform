@@ -233,6 +233,11 @@ async function provesAgentsSuggest(db: Database, { editor }: Rig) {
   expect(
     await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(agent)),
   ).toMatchObject({ reason: 'not_permitted' });
+  expect(
+    await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(editor)),
+  ).toMatchObject({ reason: 'not_task_confirmer' });
+  const self = [editor.personId];
+  accepted(await setProperty(db, set('tasks', rowId, 'assignees', self), requestOf(editor)));
   accepted(await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(editor)));
 }
 
@@ -255,6 +260,6 @@ describe.skipIf(!testServer)('#206 writes stay inside the caller grants', () => 
 describe.skipIf(!testServer)('#206 conflicts and agents', () => {
   it('answers a taken page type and a taken row id with closed reasons', () =>
     withRig(provesClosedReasons));
-  it('lands an agent task suggested, replays its retry and keeps confirming to a person', () =>
+  it('lands an agent task suggested, replays its retry and keeps confirming to a named person', () =>
     withRig(provesAgentsSuggest));
 });

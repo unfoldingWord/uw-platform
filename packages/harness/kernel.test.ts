@@ -34,7 +34,10 @@ function notWiredPorts(): Ports {
       spend: () => notWiredCall('modelEngine', 'spend'),
     },
     hub: { wake: () => notWiredCall('hub', 'wake'), present: () => notWiredCall('hub', 'present') },
-    notifier: { notify: () => notWiredCall('notifier', 'notify') },
+    notifier: {
+      notify: () => notWiredCall('notifier', 'notify'),
+      announce: () => notWiredCall('notifier', 'announce'),
+    },
     runs: {
       start: () => notWiredCall('runs', 'start'),
       hibernate: () => notWiredCall('runs', 'hibernate'),
@@ -64,7 +67,7 @@ function throwingPorts(): Ports {
     connectors: { run: refuse, outcomeOf: refuse, review: refuse },
     modelEngine: { turn: refuse, spend: refuse },
     hub: { wake: refuse, present: refuse },
-    notifier: { notify: refuse },
+    notifier: { notify: refuse, announce: refuse },
     runs: { start: refuse, hibernate: refuse, resume: refuse, stop: refuse, status: refuse },
   };
 }

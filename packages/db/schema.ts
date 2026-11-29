@@ -66,6 +66,8 @@ export * from './schema-suggestions.ts';
 export * from './schema-review-sets.ts';
 export * from './schema-measures.ts';
 export * from './schema-stories.ts';
+export * from './schema-comms.ts';
+export * from './schema-meetings.ts';
 
 const internalSync = { classification: 'internal', offlineEligibility: 'sync' } as const;
 const restrictedNever = { classification: 'restricted', offlineEligibility: 'never' } as const;

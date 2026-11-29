@@ -39,6 +39,7 @@ export type TaskRecord = {
   readonly id: string;
   readonly jdArea: JdArea;
   readonly status: TaskStatus;
+  readonly assignees: readonly string[];
 };
 
 export type TaskWrite = {
@@ -49,12 +50,17 @@ export type TaskWrite = {
 
 export async function lockedTask(tx: Transaction, taskId: string): Promise<TaskRecord | null> {
   const [row] = await tx
-    .select({ id: tasks.id, jdArea: tasks.jdArea, status: tasks.status })
+    .select({
+      id: tasks.id,
+      jdArea: tasks.jdArea,
+      status: tasks.status,
+      assignees: tasks.assignees,
+    })
     .from(tasks)
     .where(eq(tasks.id, taskId))
     .for('update');
   if (!row) return null;
-  return { id: row.id, jdArea: row.jdArea, status: taskStatusSchema.parse(row.status) };
+  return { ...row, status: taskStatusSchema.parse(row.status) };
 }
 
 function completedAt(stored: TaskRecord, column: TaskColumn, value: unknown, at: Date) {

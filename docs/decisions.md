@@ -361,7 +361,7 @@ This number was used and withdrawn. It is not reused.
 
 **Consequences.** An area admin may give themselves a reveal grant; the other admins are told at the reveal, not at the grant. An area with one admin has nobody to tell, and the access log is then the only record. A value shown in the browser can be copied by the person who sees it.
 
-**Changes / changed by.** Builds on 0018, 0019 and 0020.
+**Changes / changed by.** Builds on 0018, 0019 and 0020. 0043 adds `announce` to the Notifier port for channel notices; a reveal is still not posted.
 
 ## 0022 Platform secrets are read at the Worker's entry, from the Secrets Store first
 
@@ -920,6 +920,131 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Changes / changed by.** Extends 0040 (the record's fields, the expressions table, the flags, the withdrawal report and the place precision on wider channels). Amended 2026-11-27: the effective interval, the consent history, the photo release at render time, an export's channel and stories rechecked at download, and the page's Print as PDF through the exporter.
 
+## 0042 The bot files suggestions; nothing is decided from chat
+
+*2026-11-29. Builds on 0002 and 0017. Changes P25 and PRD NT-3. Part of #254.*
+
+**Decision.** Seven rulings, each with what it costs if wrong.
+- **The bot knows six words, and they are a registry.** `task`, `intake`, `idea`, `decision`, `action` and `help` (`chatCommandWords` in `packages/contracts/comms.ts`; one row each in `chatCommands`, `apps/uw-platform/comms/chat/commands.ts`). A word counts only as the first word after a mention of the bot, because Zulip's outgoing webhook fires only on a mention. `task` and `action` file a `suggested` task; `intake` and `idea` file a `suggested` intake page (`kind` `request` or `idea`); `decision` and `action` capture the line to the linked page. `help`, and a word with nothing after it, answer with the word list and file nothing. *If wrong:* a new word is one contract value and one registry row.
+- **Words act only on a topic linked to a page.** A topic resolves first as a workflow item topic, then as a page topic (`comms/chat/targets.ts`). On an item topic every message, a word included, stays a comment event exactly as before, so `approve` addressed to the bot is a comment and moves no gate. A message with no word on a page topic is a turn of that page's conversation (0044). Direct messages are ignored. *If wrong:* a word on an item topic that should file something is one more resolver row; it must never reach a gate.
+- **The sender is re-minted from the Zulip address.** The edge principal of a chat delivery is `agent:ingest`. `senderActing` (`comms/chat/sender.ts`) looks the sender's `sender_email` up in the directory and mints that person's principal from their live grants (`personActing`, never interactive); the Zulip realm is the trust boundary. An address with no person gets no principal and files nothing. Recorded in `docs/exceptions.md`. *If wrong:* a compromised Zulip account can file suggestions and captures in its owner's areas, never a decision.
+- **Filing needs write on the area.** The PRD's "anyone can file" is narrowed to a person who may edit the area, because the task and page writers already require `write`. A reader is answered `refused_not_editor`. *If wrong:* relaxing it is one check in `tasks/suggest.ts` and a line here.
+- **Replies are fixed sentences.** Every answer goes through `Notifier.announce` (0043) to the message's own channel and topic: filed, captured, suggested capture, help or a refusal sentence; it never echoes the message. A DM and a message whose channel does not match its area get no reply, since there is nowhere right to answer.
+- **A filing stores no text.** `chat_filings` records the message id, channel, topic, sender, word, outcome (`filed`, `captured`, `review_set`, `refused`), the refusal reason from the narrow `chatRefusalReasons` set and what was made; never the message. The database refuses an update, delete or truncate. Ids made from a message are derived from its id (`comms/chat/ids.ts`), so a retried delivery replays its filing and writes nothing twice. `help`, and a writer refusal outside the narrow set (logged `chat_filing_failed`), write no row. Zulip stays the record of conversation.
+- **A capture follows the page's gate.** On an open page the line is appended under `## Decisions` or `## Action items` (`updatePage`); on a gated page it is proposed as a one-insertion review set (0037) as the sender. A page with no anchor answers `refused_no_anchor`.
+
+**Why.**
+- **A chat path that moves state is a governance hole.** Zulip accounts are many and chat is fast; a suggestion is cheap to dismiss, a decision is not.
+- **Write is already the rule.** Every writer the bot calls requires it; letting readers file would mean a second, weaker path to the same tables.
+- **A second copy of conversation is a second thing to keep consented and current.**
+
+**Rejected.**
+- A slash-command or DM bot. Outgoing webhooks fire on mentions, and a DM has no channel or topic to link.
+- `approve` or `confirm` as bot words. Confirming is 0045's, and only on the platform.
+- Storing the message text in `chat_filings` for audit. The message id points back to Zulip, which holds it.
+- An interactive principal for the sender. A chat message is not a signed-in session.
+
+**Consequences.** The NT-3 scenario (`NT-3.a-reply-saying-approve-is-a-comment`) and `CM-4 approve addressed to the bot on an item topic is a comment and changes no gate` guard the boundary. Two deliveries of one message at once can both post a reply, though only one filing lands. A page topic equal to a workflow key would be answered as a workflow topic, since that resolver runs first; `link_topic` refuses a slash but does not read the workflows table.
+
+**Changes / changed by.** Changes P25 (replies on item topics stay comments; bot words on page topics file suggestions) and PRD NT-3. Narrows the PRD Comms bullet "anyone can file".
+
+## 0043 Channels are compared, not managed; a platform post is a sentence and a link
+
+*2026-11-29. Builds on 0017 and 0021. Part of #254.*
+
+**Decision.**
+- **The Notifier port gains `announce`.** `Notifier.announce(notice: ChannelNotice)` (`packages/harness/ports.ts`) posts to an area's channel and a topic. `ChannelNotice` is `{jdArea, topic, sentence, path, traceId}`, where `sentence` is a closed key (`channelSentenceKeys`, `packages/contracts/comms-posts.ts`) whose text is fixed in `channelSentences`, and `path` is a platform-relative path (`platformPathSchema`). `channelNoticeText` renders the sentence, a space and the link on `APP_ORIGIN`. No title, body, name or credential can reach a channel through the type. The platform adapter is `apps/uw-platform/notify/zulip/announce.ts`; the sim adapter records announcements; one contract suite (`describeAnnounce`) runs on both. An unconfigured or failed post answers `not_configured` or `dropped` and never fails the caller.
+- **Membership is detected, never changed.** The Zulip directory client (`comms/chat/directory.ts`) has three reads, `streamId`, `members` and `users`, and no write; its contract suite asserts the method set. `checkChannel` (`comms/chat/drift.ts`) compares a mapped channel's members with the people who may read its area and writes one `channel_checks` row: `in_step`, `drift`, `not_mapped`, `channel_unreadable`, `zulip_unreachable` or `not_wired`, with the readers missing and the members without read. It runs for every mapped area nightly and for one area on an area admin's `check_channel_now`.
+- **Drift detail is restricted.** `channel_checks` is `restricted` with the rule `admin` on its area or org admin (ADR 0017); `channelChecksFor` applies it. The Channels screen shows names only to that reader; everyone else, and the `zulip_channels` health indicator, gets counts (`comms/lists/channel-status.ts`, listed as a platform read). The table is append-only.
+
+**Why.**
+- **AGENTS Rule 2 names a notifier.** Application code reaches a notifier only through a port, and a post is a notification. ADR 0019 and 0033 decline ports the kernel never calls, but here the rule names the thing; the rule wins, and the port carries a method the kernel itself does not call yet.
+- **Changing membership is an access decision.** Adding or removing someone from a channel decides who reads an area's conversation; detecting the difference and letting an admin act keeps that decision with a person and needs no Zulip admin key.
+- **Member emails are personal data.** A drift row names people who should not be in a channel; it is shown only to whoever administers the area.
+
+**Rejected.**
+- An app-side poster with a recorded exception. It would be the second notifier path beside the port, which Rule 2 forbids.
+- Free text in a notice. A title can carry a name or a credential's existence into a channel whose members include people without read.
+- Fixing drift automatically. It needs an admin key and decides access without a person.
+
+**Consequences.** The exceptions row of 2026-11-20 is revisited: a credential reveal is still never posted, because a channel's members include people with no `see`. A Zulip turn, a web turn and an MCP turn do not yet announce `conversation_reply`; the assist run announces `links_to_review` and `tasks_waiting`, the artifacts run `meeting_page_ready` and `transcript_ready`, and `link_topic` `topic_linked`. Reading members of a private channel needs the bot subscribed to it; if Zulip requires an admin key instead, that is a new secret and a line here.
+
+**Changes / changed by.** Builds on 0017 (a new restricted table and its rule) and leaves 0021 in force (a reveal is not posted).
+
+## 0044 Meetings and correlation: certain joins run unattended, model steps only on a person's request
+
+*2026-11-29. Builds on 0002, 0005, 0033 and 0037. Part of #254.*
+
+**Decision.** Nine rulings, each with what it costs if wrong.
+- **Zoom, Google Calendar and the Zulip directory are app seams, not ports.** The kernel never calls them. Each is a client under `apps/uw-platform/comms/` (`zoom/client.ts`, `calendar/client.ts`, `chat/directory.ts`) with a memory adapter and a fake HTTP API under `comms/testing/`, one contract suite run on both, and a 10 s bound on every call (`comms/outbound/bounded.ts`). Results are closed unions; nothing throws. Credentials are org-level platform secrets read by `zoomConfigOf` and `calendarConfigOf`, which answer null, shown as `not_wired`, when unset. *If wrong:* lifting a seam to a port is a file move; the contract suites exist.
+- **Ingest is verified at the edge.** `uw-ingest` checks Zoom's `v0` HMAC over the timestamp and raw body, refuses a delivery more than 300 s from now (`stale_delivery`), answers the URL-validation challenge only after the signature verifies, and removes every `download_token` and `download_url` before the queue. A Google push is checked against the channel token in constant time and queued from its headers. The handler re-reads Zoom for the files.
+- **Calendars are a read model.** A watched calendar (`watch_calendar`, an area admin) is mirrored by event id into `calendar_events` and `calendar_event_attendees` by incremental sync (`syncToken`; a 410 clears it and triggers a full pass). A push sets `dirty_since`; the minute cron syncs dirty sources, at most 5 pages a pass, and the nightly job renews channels and runs a full pass at most 40 pages. A private event is never stored, and one that turns private has its stored details blanked. *If wrong* (a calendar larger than the cap): there is no column for a page token, so such a calendar never finishes an incremental pass; adding one is one column.
+- **Ingest-made pages are written under the watcher.** A meeting page made by sync is written by the calendar's watcher, re-read at that instant (`watcherActing`, `comms/meetings/authority.ts`); a watcher who lost write pauses the source (`watch_paused`), shown on Settings. Sync makes a page only for a timed, non-cancelled event starting between 14 days before and 60 days after now; every event is still mirrored. A Zoom recording makes its meeting page whatever the date. *If wrong:* a departed watcher stops ingest until someone re-watches.
+- **Certain joins need no model.** `comms/meetings/joins.ts` is pure: a Zoom recording joins the one event within two hours that carries its meeting id (none when two match); a meeting's entity comes from an agenda link to a platform page, then its series, then the calendar's default entity, and an entity a person set is never replaced. The `topic_link` slot exists in the precedence but nothing fills it yet, because what a meeting's topic link points at is not decided.
+- **Model steps run only on a person's request.** Assisted linking and action-item extraction run only in `MeetingAssistRun` (`comms/assist/workflow.ts`), which only `request_meeting_assist` starts, a person with write on the meeting's area. Each step re-mints the requester and re-checks read on the meeting and write on its area. The engine is `platformModelEngine` and the persona the active `agent:correlator` persona page. Dependency-cruiser holds it: no cron, queue, ingest, Zoom, calendar, chat or recordings file imports `comms/assist`.
+- **Assisted links apply at 85 %, wait from 50 %, and drop below.** At `ASSISTED_LINK_APPLY_BP` (8500) or more a link is applied with its why, engine and model and an Undo; from `ASSISTED_LINK_FLOOR_BP` (5000) it waits as `pending` for a person on the Links screen; below, it is dropped. Only candidates the run offered can be linked. An agent's own `suggest_meeting_link` is always `pending`, whatever it claims: the verb takes no confidence. The states are terminal once settled, and the database refuses a decision by an agent. *If wrong:* the thresholds are two constants.
+- **Action items are copied, not written by the model.** An extracted item keeps the transcript line's text as its excerpt, its owner only when the name matches one attendee, and its due date only when one was stated; it lands as a `suggested` task with a `task_origins` row naming the meeting and line.
+- **The meeting page is assembled at read time.** Its body is the person's agenda; calendar facts, attendees, recording, transcript, decisions and tasks are joined when the page is read (`comms/meetings/reads.ts`). *If wrong:* the Markdown export and offline sync see only the agenda.
+
+**Why.**
+- **The common case is certain.** Most meetings carry their event, Zoom id and series; a model is needed only for what is left.
+- **A model call costs money and reads outside text.** ADR 0005 runs unattended work only on a delegation, and a delegation needs a workflow (`delegations.harness_id` is NOT NULL); Comms has none. So delegated assist is deferred (PRD CM-24) rather than given a parallel mechanism.
+- **Org secrets match the Zulip bot.** The same path as `ZULIP_BOT_API_KEY`; moving to the credentials store is local to the two config files.
+
+**Rejected.**
+- Running assist on every recording. It is unattended model work without a delegation.
+- An "area assist" setting as a delegation substitute. It would be a second delegation mechanism outside ADR 0005.
+- Trusting an agent's stated confidence. An agent could apply its own links.
+- Writing the meeting page body from calendar data. Every sync would rewrite a person's agenda.
+- Domain-wide delegation for the service account. It reads every calendar in the domain; sharing a calendar with the account is explicit.
+
+**Consequences.** Assist spend goes through the AI Gateway and counts toward the gateway-wide total; it is not attributed to the correlator, and the run does not check the spend breaker first. Event-to-page by a private extended property is read but not written, because the calendar insert draft carries none; `create_meeting` mirrors the inserted event at once instead. A synced meeting takes the calendar's area. Verbs do not announce.
+
+**Changes / changed by.** Builds on 0005 (assist under a delegation is deferred, not built) and 0037 (a capture to a gated page is a review set).
+
+## 0045 Only a person who holds edit and is an assignee or the organizer confirms a suggested task
+
+*2026-11-29. Part of #254.*
+
+**Decision.**
+- **A grant plus a name.** Confirming a suggested task needs a person (never an agent) holding `write` on the task's area who is also one of its assignees or the organizer of the meeting it came from. The organizer is `meetings.organizer_person_id`, set from the calendar organizer's address or from the person who ran `create_meeting`, never from frontmatter, and is found by joining the task's `task_origins` row to its meeting.
+- **One choke point.** `mayConfirm` in `apps/uw-platform/tasks/confirm.ts` decides, for the `confirm_task` command and for `setOnTask` in `collections/rows.ts` whenever the status cell moves a task out of `suggested` to anything but `dismissed` (`taskChangeRefusal`). A refusal is `not_task_confirmer`.
+- **Assign yourself first.** A suggested task with no assignee is confirmed by an area editor assigning themselves and then confirming. On a suggested task that already has assignees, changing the assignees also needs `mayConfirm`, so an editor cannot add themselves to someone else's suggestion and then confirm it.
+- **Dismissing.** The `dismiss_task` command needs an assignee or the organizer; moving a task from `suggested` to `dismissed` through the status cell stays open to any editor.
+
+**Why.** An action item extracted from a meeting names someone; that person, or whoever ran the meeting, is who can say it is theirs. A grant alone would let any editor confirm work for a colleague; a name alone would let someone without edit confirm.
+
+**Rejected.**
+- Scoping the rule to tasks with a `task_origins` row. Two rules for one status would confuse people, and a person-made suggestion is still someone's.
+- The organizer from the meeting page's frontmatter. Anyone who can edit the page could write themselves into authority.
+- A `confirm_task` verb. Confirming is a decision (0002).
+
+**Consequences.** Every suggested task, including those made by people, now needs an assignee or the organizer to confirm; an unassigned one needs "assign yourself" first, which changes existing behaviour (the collections authorization test changed with it). *If wrong:* scoping to `task_origins` rows is one line in `mayConfirm`.
+
+**Changes / changed by.** None.
+
+## 0046 A transcript is fixed and referenced by line; a recording is streamed under a cap
+
+*2026-11-29. Builds on 0028. Part of #254.*
+
+**Decision.**
+- **Three locks on a transcript.** The `transcript` page type is gated; the ordinary create path (`reservedType`) and the ordinary edit path refuse it with `transcript_fixed`; and a trigger (`pages_transcript_body_fixed`, migration `0083`) refuses any change to a transcript row's `body_md` or `type`. Only `createTranscriptPage` (`pages/transcript-pages.ts`) writes one, once per meeting and Zoom source, from the parsed VTT (`comms/zoom/vtt.ts`). The speaker mapping lives in frontmatter and may change; a label is mapped only to an attendee whose full name matches, never guessed.
+- **A line number is the reference.** Line N of the body is a stable source reference, so there is no lines table: `read_transcript` slices the body, a suggested task and a captured decision cite the line, and the transcript page links each line as `#line-N`.
+- **Recordings stream to R2.** A recording is copied by the `MeetingArtifactsRun` Workflow (`comms/meetings/artifacts-workflow.ts`) from Zoom to `env.FILES` under `recordings/<meeting>/<recording>`, piped through a SHA-256 digest stream into a `FixedLengthStream`, never buffered. The cap is `MAX_RECORDING_BYTES`, 4 GiB, under R2's single-put ceiling. A file over it is `too_large`; a short or long stream is `failed` and nothing is kept; no `FILES` binding or no Zoom configuration is `not_wired`. A stored row cannot change (`meeting_recordings_stored`). The recording route serves it with `can()` for read and byte ranges.
+
+**Why.**
+- **A transcript is evidence.** Tasks and decisions cite its lines; an edited line would make every citation wrong.
+- **Recordings are large.** A Worker cannot hold one in memory, and a digest computed while streaming costs no second read.
+
+**Rejected.**
+- A transcript lines table. The body already is one, and a second copy could drift.
+- Recordings as `page_files`. Those are uploads a person manages; a recording belongs to the meeting and its states.
+- Multipart upload past 4 GiB. More moving parts for files that are rare; a larger file shows as kept in Zoom.
+
+**Consequences.** A very long transcript makes `read_transcript` slice a large text, bounded by the 10 MiB VTT cap. Workflow step limits for multi-GB copies are not measured; `retry_recording_copy` re-runs a failed copy. Retention and consent for recordings have no rule yet.
+
+**Changes / changed by.** None.
+
 ---
 
 # Part 2. Workflow design decisions
@@ -983,7 +1108,7 @@ Also settled in the first design's review: the scout pass is the first step insi
 | P22 | The workflow's merge method is squash and the tag is `harness/<item>`. A redelivered `requestId` replays the first outcome. Commands are `POST /api/harness/:harness/commands/:name`. |
 | P23 | The live hub uses WebSockets with backoff, with polling as the fallback. A wake carries no position, and wakes in one tick coalesce to one. |
 | P24 | Web push has a per-person cooldown. Stage-advanced wakes go to the item's holder only. Presence comes from the live hub. A failed send is not retried. The payload carries no delegation id. |
-| P25 | Zulip topics are named `<workflow>/<item ref>`. Only waiting-on-you and run-failed reasons post. A post uses no cooldown and mentions no one. Replies become comment events; a reply from an unmapped author is recorded with the email and no person. |
+| P25 | Zulip topics are named `<workflow>/<item ref>`. Only waiting-on-you and run-failed reasons post. A post uses no cooldown and mentions no one. Replies on an item topic become comment events, a bot word included; a reply from an unmapped author is recorded with the email and no person. A topic linked to a page is a page topic, where a bot word files a suggestion and nothing else (changed by 0042). |
 | P26 | A failed run is a Cloudflare Workflow that has exhausted its retries or been aborted. A failed hosted run under a delegation wakes the delegating person. |
 | P27 | The spend breaker stops; it does not fail over to a cheaper model. This withdrew the fail-over in D17's first wording. |
 | P28 | The persona dry run is one turn against a fixture item on test adapters that writes nothing durable. A persona whose missing verb later ships needs the person to press Activate again. |

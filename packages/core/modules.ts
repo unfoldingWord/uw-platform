@@ -230,6 +230,42 @@ export const modules = [
     offline_eligibility: 'never',
     status: 'standard',
   },
+  {
+    ...unclaimed,
+    key: 'comms',
+    tables: [
+      'page_topic_links',
+      'chat_filings',
+      'channel_checks',
+      'calendar_sources',
+      'calendar_events',
+      'calendar_event_attendees',
+      'meeting_series',
+      'meetings',
+      'meeting_recordings',
+      'meeting_link_suggestions',
+      'task_origins',
+    ],
+    page_types: ['meeting', 'transcript', 'intake'],
+    routes: ['/api/comms/commands/:name', '/meetings'],
+    mcp_tools: [
+      'list_meetings',
+      'read_meeting',
+      'read_transcript',
+      'suggest_meeting_link',
+      'suggest_meeting_task',
+      'file_intake',
+      'read_conversation',
+      'add_to_conversation',
+    ],
+    name: 'Comms',
+    summary:
+      'Meetings with their calendar facts, recordings and fixed transcripts, Zulip topics linked to pages, suggestions filed from chat, links from meetings to the work they serve, and channel membership compared with area readers.',
+    depends_on: ['core', 'strategy'],
+    data_classification: 'restricted',
+    offline_eligibility: 'never',
+    status: 'optional',
+  },
 ] as const satisfies readonly Module[];
 
 export type ModuleKey = (typeof modules)[number]['key'];

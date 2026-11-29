@@ -130,6 +130,28 @@ function storyArguments() {
   };
 }
 
+function commsArguments() {
+  const page = { pageId: credentialId };
+  return {
+    list_meetings: [{ from: '2026-01-01T00:00:00Z', to: '2027-01-01T00:00:00Z' }],
+    read_meeting: [page],
+    read_transcript: [page],
+    suggest_meeting_link: [{ meetingPageId: credentialId, entityPageId: credentialId, why: name }],
+    suggest_meeting_task: [
+      { meetingPageId: credentialId, title: name, ownerPersonId: null, line: null, due: null },
+    ],
+    file_intake: [
+      { jdArea: '80-89', kind: 'request', title: name, bodyMd: name, entityPageId: null },
+    ],
+    read_conversation: [page],
+    add_to_conversation: [{ pageId: credentialId, bodyMd: name }],
+  };
+}
+
+function moduleArguments() {
+  return { ...storyArguments(), ...commsArguments() };
+}
+
 function argumentsOf(): Readonly<Record<VerbName, readonly unknown[]>> {
   const ids = { credentialId, credential_ref: credentialId, itemId: credentialId };
   const page = { pageId: credentialId };
@@ -177,7 +199,7 @@ function argumentsOf(): Readonly<Record<VerbName, readonly unknown[]>> {
       { chart: 'burndown', params: { harnessId }, spec: null },
       { chart: 'cumulative_flow', params: { harnessId: credentialId }, spec: null },
     ],
-    ...storyArguments(),
+    ...moduleArguments(),
   };
 }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { gateLink, homeLink } from '@uw/contracts';
 import type { Wake } from '@uw/harness';
-import { reasonSentence, zulipContent } from './message.ts';
+import { zulipContent } from './message.ts';
+import { reasonSentence } from './sentences.ts';
 
 const harnessId = 'c7000000-0000-4000-8000-000000000001';
 const itemId = 'c7000000-0000-4000-8000-000000000002';
@@ -50,6 +51,7 @@ describe('the Zulip post', () => {
       gate_waiting: 'A gate is waiting on a person',
       delegation_lapsed: 'A delegation lapsed',
       run_failed: 'A run failed',
+      handed_to_person: 'An item was handed to a person',
     });
   });
 });

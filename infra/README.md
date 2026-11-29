@@ -291,9 +291,17 @@ The Zulip bot is an outgoing-webhook bot. Its endpoint URL is `https://<uw-inges
 
 A post reaches everyone in its channel, and the platform does not check who that is. Every channel in `ZULIP_CHANNELS` must therefore be a private channel (never public or web-public) whose members are exactly the people who can read that area: anyone with a live grant on the area or a live org grant, and no one else (ADR 0015: a grant on another area reads nothing here). Whoever configures the realm keeps membership in step with grants: a person granted read on an area joins its channel, and a person whose grant is revoked or expires leaves it. Otherwise a person who cannot read the area sees its harness key, its repository names and issue numbers, and that a gate, a lapse or a failed run is waiting. The post carries only the harness key, the item ref, one fixed sentence and the link, never an item's title or body.
 
+## Comms: Zoom, Google Calendar and Zulip channels (#254)
+
+Comms reads three outside services, each with organization-level credentials, and shows `not_wired` until they are set; no test needs any of them.
+
+- **Zoom.** A server-to-server OAuth app reads recordings and transcripts: set the Worker settings `ZOOM_ACCOUNT_ID` and `ZOOM_CLIENT_ID` on `uw-platform`, and the secret `ZOOM_CLIENT_SECRET`. The app's event subscription sends `recording.completed` and `recording.transcript_completed` to `https://<uw-ingest host>/webhooks/zoom`, signed with `ZOOM_WEBHOOK_SECRET` on `uw-ingest`.
+- **Google Calendar.** A service account with the calendar scope only, and no domain-wide delegation, reads each watched calendar and creates meeting events: its key is `GOOGLE_SERVICE_ACCOUNT_KEY` on `uw-platform`. Share each watched calendar with the service account's address. Pushes arrive at `https://<uw-ingest host>/webhooks/google_calendar`. The platform sets `GOOGLE_CALENDAR_WATCH_TOKEN` on every watch channel, and `uw-ingest` compares each push with `GOOGLE_CALENDAR_CHANNEL_TOKEN`: the two are different names, because the two Workers never share a secret, and they must hold the same value. If they drift, pushes are refused and calendars still sync on the nightly full pass; the `calendar_sync` indicator shows it. The Worker setting `GOOGLE_CALENDAR_PUSH_URL` on `uw-platform` is the address Google pushes to, `https://<uw-ingest host>/webhooks/google_calendar`; it is not in either wrangler file yet, and while it is unset a calendar is watched with no push channel and stays current through the nightly full pass.
+- **Zulip channels.** Subscribe the bot (`ZULIP_BOT_EMAIL`) to every private area channel in `ZULIP_CHANNELS`, so the nightly channel check can read its members. The check only reports drift between members and area readers; it never changes membership.
+
 ## Platform secrets in Cloudflare Secrets Store (#160)
 
-The secrets the platform itself runs on live in the account's Cloudflare Secrets Store, and each Worker binds only the ones it reads. `uw-ingest` binds its two; `uw-platform` binds the rest; a per-PR Worker (`preview`) binds none. The list is `infra/secrets-store.json`, under 30-39 Infrastructure: each secret with what it is, who issues it, its owner and the date to rotate it by, per environment. `tools/infra/secrets-store.test.ts` keeps the list, the wrangler files and the code naming the same secrets, and fails when a binding named like a credential is added to a Worker without a row.
+The secrets the platform itself runs on live in the account's Cloudflare Secrets Store, and each Worker binds only the ones it reads. `uw-ingest` binds its four; `uw-platform` binds the rest; a per-PR Worker (`preview`) binds none. The list is `infra/secrets-store.json`, under 30-39 Infrastructure: each secret with what it is, who issues it, its owner and the date to rotate it by, per environment. `tools/infra/secrets-store.test.ts` keeps the list, the wrangler files and the code naming the same secrets, and fails when a binding named like a credential is added to a Worker without a row.
 
 | Secret | Worker | Binding | Name in the store |
 |---|---|---|---|
@@ -305,16 +313,21 @@ The secrets the platform itself runs on live in the account's Cloudflare Secrets
 | `CREDENTIALS_KMS_ACCESS_KEY_ID` | uw-platform | `STORE_CREDENTIALS_KMS_ACCESS_KEY_ID` | `UW_<ENV>_CREDENTIALS_KMS_ACCESS_KEY_ID` |
 | `CREDENTIALS_KMS_SECRET_ACCESS_KEY` | uw-platform | `STORE_CREDENTIALS_KMS_SECRET_ACCESS_KEY` | `UW_<ENV>_CREDENTIALS_KMS_SECRET_ACCESS_KEY` |
 | `GITHUB_APP_PRIVATE_KEY` | uw-platform | `STORE_GITHUB_APP_PRIVATE_KEY` | `UW_<ENV>_GITHUB_APP_PRIVATE_KEY` |
+| `GOOGLE_CALENDAR_WATCH_TOKEN` | uw-platform | `STORE_GOOGLE_CALENDAR_WATCH_TOKEN` | `UW_<ENV>_GOOGLE_CALENDAR_WATCH_TOKEN` |
+| `GOOGLE_SERVICE_ACCOUNT_KEY` | uw-platform | `STORE_GOOGLE_SERVICE_ACCOUNT_KEY` | `UW_<ENV>_GOOGLE_SERVICE_ACCOUNT_KEY` |
 | `OPENAI_API_KEY` | uw-platform | `STORE_OPENAI_API_KEY` | `UW_<ENV>_OPENAI_API_KEY` |
 | `OPENROUTER_API_KEY` | uw-platform | `STORE_OPENROUTER_API_KEY` | `UW_<ENV>_OPENROUTER_API_KEY` |
 | `REVIEWER_CODEX_GITHUB_APP_PRIVATE_KEY` | uw-platform | `STORE_REVIEWER_CODEX_GITHUB_APP_PRIVATE_KEY` | `UW_<ENV>_REVIEWER_CODEX_GITHUB_APP_PRIVATE_KEY` |
 | `REVIEWER_GITHUB_APP_PRIVATE_KEY` | uw-platform | `STORE_REVIEWER_GITHUB_APP_PRIVATE_KEY` | `UW_<ENV>_REVIEWER_GITHUB_APP_PRIVATE_KEY` |
 | `VAPID_PRIVATE_JWK` | uw-platform | `STORE_VAPID_PRIVATE_JWK` | `UW_<ENV>_VAPID_PRIVATE_JWK` |
+| `ZOOM_CLIENT_SECRET` | uw-platform | `STORE_ZOOM_CLIENT_SECRET` | `UW_<ENV>_ZOOM_CLIENT_SECRET` |
 | `ZULIP_BOT_API_KEY` | uw-platform | `STORE_ZULIP_BOT_API_KEY` | `UW_<ENV>_ZULIP_BOT_API_KEY` |
 | `GITHUB_WEBHOOK_SECRET` | uw-ingest | `STORE_GITHUB_WEBHOOK_SECRET` | `UW_<ENV>_GITHUB_WEBHOOK_SECRET` |
+| `GOOGLE_CALENDAR_CHANNEL_TOKEN` | uw-ingest | `STORE_GOOGLE_CALENDAR_CHANNEL_TOKEN` | `UW_<ENV>_GOOGLE_CALENDAR_CHANNEL_TOKEN` |
+| `ZOOM_WEBHOOK_SECRET` | uw-ingest | `STORE_ZOOM_WEBHOOK_SECRET` | `UW_<ENV>_ZOOM_WEBHOOK_SECRET` |
 | `ZULIP_WEBHOOK_TOKEN` | uw-ingest | `STORE_ZULIP_WEBHOOK_TOKEN` | `UW_<ENV>_ZULIP_WEBHOOK_TOKEN` |
 
-`<ENV>` is `STAGING` or `PRODUCTION`. An account has one store, and a name is unique in it, so the environment is part of the name: 32 secrets of the 100 an account may hold. The GitHub App ids and installation ids (`*_GITHUB_APP_ID`, `*_GITHUB_APP_INSTALLATION_ID`) are not secrets; they stay Worker settings and are not in the store.
+`<ENV>` is `STAGING` or `PRODUCTION`. An account has one store, and a name is unique in it, so the environment is part of the name: 42 secrets of the 100 an account may hold. The GitHub App ids and installation ids (`*_GITHUB_APP_ID`, `*_GITHUB_APP_INSTALLATION_ID`) are not secrets; they stay Worker settings and are not in the store.
 
 ### How a secret is read
 

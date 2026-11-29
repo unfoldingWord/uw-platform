@@ -211,6 +211,9 @@ describe('closed sets added for v0.2.0', () => {
       'review_comment',
       'page_from_agent',
       'pr_title',
+      'transcript',
+      'chat_message',
+      'calendar_text',
     ]);
   });
 

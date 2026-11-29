@@ -36,6 +36,7 @@ import {
   writeTaskColumn,
   type TaskColumn,
 } from '../tasks/columns.ts';
+import { taskChangeRefusal } from '../tasks/confirm.ts';
 import type { Request } from './definition-commands.ts';
 import { loadCollection, type StoredCollection } from './definitions.ts';
 import { refusal, type CollectionOutcome, type Done } from './outcome.ts';
@@ -370,7 +371,10 @@ async function setOnTask(
   if (typeof column !== 'string') return column;
   const refused = await targetsRefusal(tx, scope, checked);
   if (refused !== null) return refused;
-  await writeTaskColumn(tx, task, { column, value: taskValue(checked, column) ?? null }, request);
+  const change = { column, value: taskValue(checked, column) ?? null };
+  const unconfirmed = await taskChangeRefusal(tx, request.actor, task, change, request.at);
+  if (unconfirmed !== null) return refusal(unconfirmed);
+  await writeTaskColumn(tx, task, change, request);
   return { ok: true, collection: scope.definition.key, version: 1, rowId: task.id };
 }
 

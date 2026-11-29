@@ -11,7 +11,7 @@ import {
 import { ingestPrincipal } from '@uw/core/principal';
 import type { IngestDeps, IngestEnv } from './deps.ts';
 import type { DeliveryLedger } from './deliveries/ledger.ts';
-import type { VerifiedDelivery } from './env.ts';
+import type { VerifiedDelivery, WebhookSource } from './env.ts';
 import { webhookSources } from './sources/registry.ts';
 
 const refusalStatus = new Map<IngestRefusal, ContentfulStatusCode>([
@@ -26,6 +26,7 @@ const refusalStatus = new Map<IngestRefusal, ContentfulStatusCode>([
   ['queue_not_configured', 503],
   ['enqueue_failed', 503],
   ['payload_too_large', 413],
+  ['stale_delivery', 401],
 ]);
 
 const WEBHOOK_BODY_LIMIT_BYTES = 25 * 1024 * 1024;
@@ -83,12 +84,29 @@ async function enqueue(
   }
 }
 
+type Answer = { readonly answer: Readonly<Record<string, string>> };
+
 type Verified = {
   readonly source: IngestSource;
   readonly delivery: VerifiedDelivery;
   readonly rawBody: string;
   readonly payload: unknown;
+  readonly answer: Answer | null;
 };
+
+function payloadFrom(source: WebhookSource, headers: Headers, rawBody: string) {
+  return source.payloadOf ? { value: source.payloadOf(headers) } : parseJson(rawBody);
+}
+
+async function challengeAnswer(
+  source: WebhookSource,
+  headers: Headers,
+  arrival: { readonly rawBody: string; readonly payload: unknown; readonly secret: string },
+): Promise<Answer | null> {
+  if (!source.challenge) return null;
+  const answer = await source.challenge(headers, arrival.rawBody, arrival.payload, arrival.secret);
+  return answer === null ? null : { answer };
+}
 
 async function verifiedDelivery(c: Context<IngestEnv>): Promise<Verified | IngestRefusal> {
   const name = ingestSourceSchema.safeParse(c.req.param('source'));
@@ -98,21 +116,24 @@ async function verifiedDelivery(c: Context<IngestEnv>): Promise<Verified | Inges
   if (!secret) return 'source_not_configured';
   if (declaredTooLarge(c.req.raw.headers)) return 'payload_too_large';
   const rawBody = await c.req.text();
-  const delivery = await source.verify(c.req.raw.headers, rawBody, secret);
+  const headers = c.req.raw.headers;
+  const delivery = await source.verify(headers, rawBody, secret);
   if (typeof delivery === 'string') return delivery;
-  const parsed = parseJson(rawBody);
+  const parsed = payloadFrom(source, headers, rawBody);
   if (!parsed) return 'malformed_payload';
   const payload = source.redact ? source.redact(parsed.value) : parsed.value;
-  return { source: name.data, delivery, rawBody, payload };
+  const answer = await challengeAnswer(source, headers, { rawBody, payload, secret });
+  return { source: name.data, delivery, rawBody, payload, answer };
 }
 
 async function admit(
   c: Context<IngestEnv>,
   deps: IngestDeps,
   ledger: DeliveryLedger | undefined,
-): Promise<IngestRefusal | null> {
+): Promise<IngestRefusal | Answer | null> {
   const verified = await verifiedDelivery(c);
   if (typeof verified === 'string') return verified;
+  if (verified.answer) return verified.answer;
   if (!ledger) return 'replay_store_not_configured';
   const queue = c.env.INGEST_QUEUE;
   if (!queue) return 'queue_not_configured';
@@ -141,6 +162,10 @@ export function receive(deps: IngestDeps) {
       if (reason === null) {
         c.set('outcome', 'accepted');
         return c.json({ ...acceptedFields(c), status: 'accepted' }, 202);
+      }
+      if (typeof reason === 'object') {
+        c.set('outcome', 'answered');
+        return c.json(reason.answer, 200);
       }
       c.set('outcome', reason);
       return c.json({ status: 'error', reason }, refusalStatus.get(reason) ?? 503);

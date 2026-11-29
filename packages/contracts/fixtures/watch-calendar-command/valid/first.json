@@ -1,0 +1,8 @@
+{
+  "command": "watch_calendar",
+  "requestId": "00000000-0000-4000-8000-000000254900",
+  "googleCalendarId": "team@example.org",
+  "jdArea": "30-39",
+  "entityPageId": null,
+  "label": "Team calendar"
+}

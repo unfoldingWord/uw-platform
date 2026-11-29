@@ -11,6 +11,7 @@ import { notifierOf } from '../ports/notifier.ts';
 import { spendOnlyEngine } from '../ports/model-engine.ts';
 import { runsOf } from '../ports/runs.ts';
 import { unitHub } from '../unit-hub.ts';
+import { syncCalendarsStep } from './comms.ts';
 import { runDelegatedExits } from './delegated-exits.ts';
 import { startDueMeasures } from './measures.ts';
 import { cronLogger, type CronDeps, type CronJob } from './job.ts';
@@ -148,6 +149,9 @@ async function minuteWith(
     await guarded(minute, 'silence', silence);
     await guarded(minute, 'measures', (each) =>
       startDueMeasures(database, env, each.deps, each.logger),
+    );
+    await guarded(minute, 'calendars', (each) =>
+      syncCalendarsStep(database, env, each.deps, each.logger),
     );
     await runDelegatedExits({
       database,
