@@ -20,7 +20,6 @@ export function TaskCheck(props: {
     <button
       type={refused ? 'button' : 'submit'}
       aria-label={props.label}
-      aria-pressed={props.done ? 'true' : 'false'}
       aria-disabled={refused ? 'true' : undefined}
       title={refused ? (props.disabledReason ?? undefined) : props.label}
       class={`${ring} ${box} ${props.done ? looks.done : looks.open}`}
