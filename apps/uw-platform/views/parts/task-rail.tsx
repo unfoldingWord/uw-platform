@@ -19,7 +19,6 @@ const PROPERTIES = [
   'project',
   'tags',
   'related',
-  'files',
   'source',
 ];
 const HISTORY = ['created_by', 'created_time', 'edited_time', 'completed_time'];

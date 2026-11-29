@@ -14,7 +14,6 @@ export type TaskColumn =
   | 'priority'
   | 'tags'
   | 'description'
-  | 'files'
   | 'source'
   | 'page_id'
   | 'related'
@@ -28,7 +27,6 @@ const fieldByColumn = {
   priority: 'priority',
   tags: 'tags',
   description: 'description',
-  files: 'files',
   source: 'source',
   page_id: 'pageId',
   related: 'related',

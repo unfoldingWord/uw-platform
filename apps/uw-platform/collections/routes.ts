@@ -37,6 +37,7 @@ import { exportView, listCollections, readCollection, readViewRows } from './rea
 import type { CollectionOutcome } from './outcome.ts';
 import { createRow, setProperty } from './rows.ts';
 import { checkItem, commentTask } from './task-commands.ts';
+import { deleteTaskFile, downloadTaskFile, uploadTaskFile } from './task-file-handlers.ts';
 import { deleteView, moveCard, saveTemplate, saveView } from './view-commands.ts';
 
 type Run = (db: Database, body: never, request: Request) => Promise<CollectionOutcome>;
@@ -105,6 +106,9 @@ async function handleCommand(c: Context<AppEnv>): Promise<Response> {
 function collectionApiRoutes(): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   routes.post('/commands/:name', handleCommand);
+  routes.put('/tasks/rows/:rowId/files/:fileId', uploadTaskFile);
+  routes.delete('/tasks/rows/:rowId/files/:fileId', deleteTaskFile);
+  routes.get('/tasks/files/:fileId', downloadTaskFile);
   routes.get('/', listCollections);
   routes.get('/:key', readCollection);
   routes.get('/:key/views/:viewId/rows', readViewRows);

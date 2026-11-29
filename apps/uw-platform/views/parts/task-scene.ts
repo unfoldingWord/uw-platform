@@ -1,4 +1,9 @@
-import { isWritableProperty, type CollectionRow, type PropertyDefinition } from '@uw/contracts';
+import {
+  isWritableProperty,
+  type CollectionRow,
+  type PropertyDefinition,
+  type TaskFile,
+} from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Executor } from '@uw/db/client';
 import { allCollections, type StoredCollection } from '../../collections/definitions.ts';
@@ -7,6 +12,7 @@ import { renderMarkdown } from '../../markdown/render.ts';
 import { activePeople } from '../../people/directory.ts';
 import { checklistItems, checklistOf, type Checklist } from '../../tasks/checklist.ts';
 import { taskCommentsOf } from '../../tasks/comments.ts';
+import { filesOfTask } from '../../tasks/files.ts';
 import { areaChoices } from './area-choices.ts';
 import type { Choice } from './collection-edit.tsx';
 import type { ScreenKernel } from './frame.tsx';
@@ -39,6 +45,7 @@ export type TaskScene = {
   readonly descriptionHtml: string;
   readonly checklist: Checklist;
   readonly comments: readonly ShownComment[];
+  readonly files: readonly TaskFile[];
 };
 
 const CHECKBOX = /<input type="checkbox"/g;
@@ -125,5 +132,6 @@ export async function taskScene(
     descriptionHtml: numberedChecks(renderMarkdown(description).html, checklistItems(description)),
     checklist: checklistOf(description),
     comments: await commentsShown(db, screen, row.id),
+    files: await filesOfTask(db, { actor, at: screen.at }, row.id),
   };
 }

@@ -8,7 +8,7 @@ import { tasks } from '@uw/db/schema';
 import { readPage } from '../pages/store.ts';
 import { creatorAssigned } from './columns.ts';
 
-export const owns = ['tasks', 'task_comments'] as const;
+export const owns = ['tasks', 'task_comments', 'task_files'] as const;
 
 const OPEN_TASK_LIMIT = 50;
 const FOREIGN_KEY_VIOLATION = '23503';

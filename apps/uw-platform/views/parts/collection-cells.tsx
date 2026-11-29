@@ -95,6 +95,9 @@ const listShown: Special = (property, value) => {
   if (!Array.isArray(value)) return undefined;
   if (property.config.type === 'relation') return <Relations property={property} value={value} />;
   if (property.config.type === 'multi_select') return <Choices property={property} value={value} />;
+  if (property.config.type === 'files') {
+    return <span>{value.length === 1 ? '1 file' : `${String(value.length)} files`}</span>;
+  }
   return undefined;
 };
 

@@ -12,6 +12,7 @@ import { collectionPath, collectionRowPath, collectionsPath } from './paths.ts';
 import type { Reading } from './person.tsx';
 import { findingOf } from './relation-picker.tsx';
 import { Comments, Description } from './task-body.tsx';
+import { TaskFiles } from './task-files.tsx';
 import { CompleteForm, StatusSwitch } from './task-controls.tsx';
 import { TaskHistory, TaskProperties } from './task-rail.tsx';
 import { mayChange, propertyNamed, taskScene, type TaskScene } from './task-scene.ts';
@@ -103,6 +104,7 @@ export async function taskRowScreen(
     >
       <StatusSwitch scene={scene} />
       <Description scene={scene} />
+      <TaskFiles scene={scene} />
       <Comments scene={scene} reading={readingOf(screen)} />
     </DocumentShape>,
   );
@@ -133,6 +135,7 @@ export async function TaskPanel(props: {
       </div>
       <TaskProperties scene={scene} only={PANEL_FACTS} place="panel-" />
       <Description scene={scene} />
+      <TaskFiles scene={scene} place="panel-" />
       <Comments scene={scene} reading={readingOf(props.screen)} />
     </SidePanel>
   );

@@ -20,6 +20,7 @@ import { wireQuickSwitcher } from './quick-switcher.ts';
 import { createRefresher } from './refresh.ts';
 import { wireReveal } from './reveal.ts';
 import { wireTaskChecklist } from './task-checklist.ts';
+import { wireTaskFiles } from './task-files.ts';
 import { registerWorker } from './register.ts';
 
 const timers: LiveTimers = {
@@ -38,6 +39,7 @@ function wireKeys(page: Document): void {
 
 function wireTasks(page: Document, deps: Parameters<typeof wireTaskChecklist>[1]): void {
   wireTaskChecklist(page, deps);
+  wireTaskFiles(page, { ...deps, confirm: (question) => window.confirm(question) });
   wirePickFilter(page);
 }
 

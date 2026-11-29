@@ -82,6 +82,8 @@ import {
   checkTaskItemCommandSchema,
   commentTaskCommandSchema,
   taskCommentSchema,
+  taskFileReplySchema,
+  taskFileSchema,
 } from './task-commands.ts';
 
 export const collectionSchemaRegistry: Record<string, ZodType> = {
@@ -141,6 +143,8 @@ export const collectionSchemaRegistry: Record<string, ZodType> = {
   'comment-task-command': commentTaskCommandSchema,
   'check-task-item-command': checkTaskItemCommandSchema,
   'task-comment': taskCommentSchema,
+  'task-file': taskFileSchema,
+  'task-file-reply': taskFileReplySchema,
   'collection-command': collectionCommandSchema,
   'collection-command-name': collectionCommandNameSchema,
   'collection-command-accepted': collectionCommandAcceptedSchema,

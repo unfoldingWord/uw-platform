@@ -22,7 +22,11 @@ const taskColumns: Readonly<Record<string, AliasedColumn>> = {
   priority: { of: (a) => sql`${a}.priority`, kind: 'text' },
   tags: { of: (a) => sql`${a}.tags`, kind: 'list' },
   description: { of: (a) => sql`${a}.description`, kind: 'text' },
-  files: { of: (a) => sql`${a}.files::text[]`, kind: 'list' },
+  files: {
+    of: (a) =>
+      sql`ARRAY(SELECT f.id::text FROM task_files f WHERE f.task_id = ${a}.id ORDER BY f.created_at, f.id)`,
+    kind: 'list',
+  },
   source: { of: (a) => sql`${a}.source`, kind: 'text' },
   page_id: {
     of: (a) =>
