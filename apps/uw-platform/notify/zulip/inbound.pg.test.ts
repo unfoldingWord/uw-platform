@@ -44,6 +44,7 @@ function envelopeOf(message: Message): IngestEnvelope {
     payload: {
       trigger: 'mention',
       bot_email: 'harness-bot@chat.example.org',
+      bot_full_name: 'Platform Bot',
       message: {
         id: messages,
         type: 'stream',

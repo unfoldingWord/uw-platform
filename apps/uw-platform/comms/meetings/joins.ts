@@ -215,3 +215,7 @@ export function entityDecision(
   const same = best.join === current.join && best.entityPageId === current.entityPageId;
   return same ? null : best;
 }
+
+export function meetingEventIdOf(pageId: string): string {
+  return pageId.replaceAll('-', '').toLowerCase();
+}

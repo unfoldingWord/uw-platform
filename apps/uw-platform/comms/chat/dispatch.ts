@@ -15,7 +15,7 @@ import { personByEmail } from '../../people/directory.ts';
 import { pagePathOf } from './commands.ts';
 import type { FiledMessage } from './filings.ts';
 import { messageUuid } from './ids.ts';
-import { chatCommandOf, type ChatCommandText } from './parse.ts';
+import { chatCommandOf, withoutBotMention, type ChatBot, type ChatCommandText } from './parse.ts';
 import { refuseUnlinked, runChatCommand, type ChatRun, type Reply } from './run.ts';
 import { senderActing } from './sender.ts';
 import { chatTargetOf, type HarnessTarget, type PageTarget } from './targets.ts';
@@ -36,12 +36,11 @@ type Incoming = {
   readonly deps: ChatDeps;
   readonly envelope: IngestEnvelope;
   readonly message: Message;
+  readonly bot: ChatBot;
   readonly channel: string;
   readonly logger: Logger;
   readonly at: Date;
 };
-
-const botMention = /^@_?\*\*[^*]+\*\*\s*/;
 
 function fieldsOf(incoming: Incoming) {
   return { delivery_id: incoming.envelope.deliveryId, message_id: incoming.message.id };
@@ -124,13 +123,13 @@ async function harnessComment(incoming: Incoming, target: HarnessTarget): Promis
 }
 
 async function turnCommand(incoming: Incoming, target: PageTarget) {
-  const { message } = incoming;
+  const { message, bot } = incoming;
   return commentPageCommandSchema.safeParse({
     command: 'comment_page',
     requestId: await messageUuid(message.id, 'turn-request'),
     commentId: await messageUuid(message.id, 'turn'),
     pageId: target.pageId,
-    bodyMd: message.content.replace(botMention, '').trim().slice(0, ZULIP_TEXT_LIMIT),
+    bodyMd: withoutBotMention(message.content, bot).slice(0, ZULIP_TEXT_LIMIT),
     quote: null,
   });
 }
@@ -159,23 +158,29 @@ async function pageTurn(incoming: Incoming, target: PageTarget): Promise<void> {
 }
 
 async function dispatchTo(incoming: Incoming, target: HarnessTarget | PageTarget): Promise<void> {
-  const command = chatCommandOf(incoming.message.content);
+  const command = chatCommandOf(incoming.message.content, incoming.bot);
   if (target.kind === 'harness') return harnessComment(incoming, target);
   if (command === null) return pageTurn(incoming, target);
   return runChatCommand(runOf(incoming, command, target.jdArea), target);
 }
 
+function botOf(deps: ChatDeps, payload: ZulipMessage): ChatBot {
+  return { userId: deps.config?.botUserId ?? null, fullName: payload.bot_full_name ?? null };
+}
+
 export async function handleChatMessage(
   deps: ChatDeps,
   envelope: IngestEnvelope,
-  message: Message,
+  payload: ZulipMessage,
   logger: Logger,
 ): Promise<void> {
+  const { message } = payload;
+  const bot = botOf(deps, payload);
   const channel = typeof message.display_recipient === 'string' ? message.display_recipient : '';
-  const incoming = { deps, envelope, message, channel, logger, at: deps.now() };
+  const incoming = { deps, envelope, message, bot, channel, logger, at: deps.now() };
   const lookup = { caller: callerOf(envelope), channel, topic: message.subject };
   const target = await chatTargetOf({ db: deps.db, kernel: deps.kernel }, lookup);
-  if (target === null) return unknownTopic(incoming, chatCommandOf(message.content));
+  if (target === null) return unknownTopic(incoming, chatCommandOf(message.content, bot));
   if (deps.config === null) {
     logger.warn('zulip not configured', { outcome: 'zulip_not_configured', ...fieldsOf(incoming) });
     return;

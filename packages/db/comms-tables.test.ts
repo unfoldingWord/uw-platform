@@ -265,6 +265,59 @@ function calendarRules(db: () => Db): void {
   });
 }
 
+function reviewTwoRules(db: () => Db): void {
+  it('a meeting create keeps a SHA-256 digest and at most 200 attendees', async () => {
+    await db().execute(sql`INSERT INTO meetings (page_id, jd_area, starts_at, ends_at,
+        created_by, created_at)
+      VALUES (${otherMeeting}, '30-39', now(), now() + interval '1 hour', ${person}, now())`);
+    const create = (digest: string, attendees: number) =>
+      db().execute(sql`INSERT INTO meeting_creates (page_id, request_digest, calendar_source_id,
+          attendees)
+        VALUES (${otherMeeting}, ${digest}, ${source},
+          array_fill('guest@example.org'::text, ARRAY[${attendees}::int]))`);
+    expect(await refusal(create('AB'.repeat(32), 1))).toEqual(
+      guard('meeting_creates_request_digest_form'),
+    );
+    expect(await refusal(create('ab'.repeat(32), 201))).toEqual(
+      guard('meeting_creates_attendees_bounded'),
+    );
+    await create('ab'.repeat(32), 200);
+  });
+
+  it('a meeting names the suggestion behind its link only while the link is assisted', async () => {
+    const point = sql`UPDATE meetings SET entity_suggestion_id = ${applied}
+      WHERE page_id = ${otherMeeting}`;
+    expect(await refusal(db().execute(point))).toEqual(
+      guard('meetings_entity_suggestion_assisted'),
+    );
+    await db().execute(sql`UPDATE meetings SET entity_join = 'assisted',
+      entity_suggestion_id = ${applied} WHERE page_id = ${otherMeeting}`);
+  });
+
+  it('a calendar keeps its previous watch channel and resource together', async () => {
+    const half = sql`UPDATE calendar_sources SET previous_watch_channel_id = 'chan-old'
+      WHERE id = ${source}`;
+    expect(await refusal(db().execute(half))).toEqual(
+      guard('calendar_sources_previous_watch_paired'),
+    );
+    await db().execute(sql`UPDATE calendar_sources SET previous_watch_channel_id = 'chan-old',
+      previous_watch_resource_id = 'res-old' WHERE id = ${source}`);
+  });
+
+  it('only a dismissed task is marked as a dismissed suggestion', async () => {
+    const marked = sql`UPDATE tasks SET suggestion_dismissed = true WHERE id = ${task}`;
+    expect(await refusal(db().execute(marked))).toEqual(
+      guard('tasks_suggestion_dismissed_only_dismissed'),
+    );
+    await db().execute(sql`UPDATE tasks SET status = 'dismissed', suggestion_dismissed = true
+      WHERE id = ${task}`);
+    const reopened = sql`UPDATE tasks SET status = 'open' WHERE id = ${task}`;
+    expect(await refusal(db().execute(reopened))).toEqual(
+      guard('tasks_suggestion_dismissed_only_dismissed'),
+    );
+  });
+}
+
 function topicRules(db: () => Db): void {
   it('CM-1 a page topic is unique per channel ignoring case, and never holds a slash', async () => {
     const link = (page: string, topic: string) =>
@@ -294,6 +347,7 @@ describe('#254 the comms tables keep what the database must keep', () => {
       attachRules(db);
       leaseRules(db);
       calendarRules(db);
+      reviewTwoRules(db);
     },
   );
 });

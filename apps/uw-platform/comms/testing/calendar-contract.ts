@@ -10,7 +10,7 @@ export type CalendarWorld = {
   }[];
 };
 
-export type CalendarFailure = 'unreachable' | 'garbage' | 'stall';
+export type CalendarFailure = 'unreachable' | 'garbage' | 'stall' | 'lost';
 
 export type CalendarSubject = {
   readonly calendar: CalendarApi;
@@ -124,6 +124,37 @@ function watching(open: () => Promise<CalendarSubject>): void {
   });
 }
 
+const lostPageId = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+const lostEventId = '6f1c2a3b4d5e4f608a7b9c0d1e2f3a4b';
+
+function reconciling(open: () => Promise<CalendarSubject>): void {
+  it('an insert whose answer is lost is found by its id and is never inserted twice', async () => {
+    const subject = await open();
+    const draft = { ...meetingDraft, eventId: lostEventId, meetingPageId: lostPageId };
+    subject.failNext('lost');
+    expect(await subject.calendar.insert(calendarId, draft)).toEqual({
+      ok: false,
+      reason: 'unreachable',
+    });
+    const found = await subject.calendar.event(calendarId, lostEventId);
+    if (!found.ok) throw new Error(`refused: ${found.reason}`);
+    expect([found.value.id, found.value.extendedProperties?.private]).toEqual([
+      lostEventId,
+      { uwMeetingPageId: lostPageId },
+    ]);
+    expect(await subject.calendar.insert(calendarId, draft)).toEqual({
+      ok: false,
+      reason: 'refused',
+    });
+    const { ids } = await fullSync(subject.calendar);
+    expect(ids.filter((id) => id === lostEventId)).toEqual([lostEventId]);
+    expect(await subject.calendar.event(calendarId, 'evtmissing0')).toEqual({
+      ok: false,
+      reason: 'refused',
+    });
+  });
+}
+
 function failing(open: () => Promise<CalendarSubject>): void {
   it.each([
     ['unreachable', 'unreachable'],
@@ -154,6 +185,7 @@ export function describeCalendarContract(
   describe(`CM-11 calendar contract on ${adapter}`, () => {
     syncing(open);
     watching(open);
+    reconciling(open);
     failing(open);
   });
 }

@@ -4,6 +4,7 @@ type Hook = () => Promise<void>;
 
 export type DatabaseHooks = {
   readonly beforeTransaction?: Hook;
+  readonly beforeEachTransaction?: (index: number) => Promise<void>;
   readonly beforeInsert?: { readonly table: object; readonly run: Hook };
 };
 
@@ -57,12 +58,24 @@ function insertHooked(db: Database, hook: DatabaseHooks['beforeInsert']): Databa
   };
 }
 
+function everyTransaction(hooks: DatabaseHooks): Hook | null {
+  const each = hooks.beforeEachTransaction;
+  if (each === undefined) return null;
+  let index = 0;
+  return () => {
+    index += 1;
+    return each(index - 1);
+  };
+}
+
 export function hookedDatabase(db: Database, hooks: DatabaseHooks): Database {
   let beforeTransaction: Hook | null =
     hooks.beforeTransaction === undefined ? null : hooks.beforeTransaction;
-  const transaction: Database['transaction'] = (work, config) => {
+  const each = everyTransaction(hooks);
+  const transaction: Database['transaction'] = async (work, config) => {
     const hook = beforeTransaction;
     beforeTransaction = null;
+    if (each !== null) await each();
     return transactionHooked(db, hook)(work, config);
   };
   const insert = insertHooked(db, hooks.beforeInsert);

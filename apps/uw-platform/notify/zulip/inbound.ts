@@ -22,7 +22,7 @@ export function zulipIngestHandler(deps: ChatDeps): IngestHandler {
       });
       return 'handled';
     }
-    await handleChatMessage(deps, envelope, message, logger);
+    await handleChatMessage(deps, envelope, parsed.data, logger);
     return 'handled';
   };
 }

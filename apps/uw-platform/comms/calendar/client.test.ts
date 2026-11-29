@@ -113,3 +113,24 @@ describe('the Google Calendar API client writes', () => {
     expect(api.calls).toEqual([]);
   });
 });
+
+describe('the Google Calendar API client reconciles a meeting event', () => {
+  it('sends the client event id and the meeting page as a private property, and reads one event by its encoded id', async () => {
+    const { api, calendar } = await opened();
+    const pageId = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+    const eventId = '6f1c2a3b4d5e4f608a7b9c0d1e2f3a4b';
+    await calendar.insert(calendarId, { ...meetingDraft, eventId, meetingPageId: pageId });
+    const insert = api.calls.find((call) => call.method === 'POST' && call.body.startsWith('{'));
+    expect(JSON.parse(insert?.body ?? '{}')).toMatchObject({
+      id: eventId,
+      extendedProperties: { private: { uwMeetingPageId: pageId } },
+    });
+    const found = await calendar.event(calendarId, eventId);
+    expect(found.ok && found.value.id).toBe(eventId);
+    const read = api.calls.at(-1);
+    expect([read?.method, read?.url.href]).toEqual([
+      'GET',
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
+    ]);
+  });
+});

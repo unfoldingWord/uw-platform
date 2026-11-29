@@ -8,7 +8,7 @@ import { seedPage } from '@uw/db/test-seed';
 import { ensureBuiltIns } from '../collections/builtins/seed.ts';
 import { setProperty } from '../collections/rows.ts';
 import { agentOf } from '../testing/kernel.ts';
-import { collectionsAt, personWith, requestOf } from '../testing/collections.ts';
+import { collectionsAt, personWith, requestOf, rowIn } from '../testing/collections.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import { confirmTask, dismissTask } from './confirm.ts';
 import { suggestTask } from './suggest.ts';
@@ -209,6 +209,77 @@ async function provesDismissRule(db: Database, { ana, ben, olu }: Rig) {
   });
 }
 
+async function provesCellDismissNeedsConfirmer(db: Database, { ana, ben }: Rig) {
+  const taskId = await suggested(db, ana, [idOf(ana)]);
+  expect(await setProperty(db, cell(taskId, 'status', 'dismissed'), requestOf(ben))).toMatchObject({
+    reason: 'not_task_confirmer',
+  });
+  expect(await statusOf(db, taskId)).toBe('suggested');
+  expect(await setProperty(db, cell(taskId, 'status', 'dismissed'), requestOf(ana))).toMatchObject({
+    status: 'accepted',
+  });
+  expect(await statusOf(db, taskId)).toBe('dismissed');
+}
+
+type Dismissal = (db: Database, rig: Rig, taskId: string) => Promise<void>;
+
+const dismissedByCommand: Dismissal = async (db, { ana }, taskId) => {
+  expect(await dismissTask(db, ana, command('dismiss_task', taskId), write())).toMatchObject({
+    ok: true,
+  });
+};
+
+const dismissedByCell: Dismissal = async (db, { ana }, taskId) => {
+  expect(await setProperty(db, cell(taskId, 'status', 'dismissed'), requestOf(ana))).toMatchObject({
+    status: 'accepted',
+  });
+};
+
+async function strangerCannotRevive(db: Database, { ana, ben }: Rig, taskId: string) {
+  for (const status of ['open', 'suggested', 'in_progress']) {
+    expect(await setProperty(db, cell(taskId, 'status', status), requestOf(ben))).toMatchObject({
+      reason: 'not_task_confirmer',
+    });
+  }
+  const joined = [idOf(ana), idOf(ben)];
+  expect(await setProperty(db, cell(taskId, 'assignees', joined), requestOf(ben))).toMatchObject({
+    reason: 'not_task_confirmer',
+  });
+  const agent = agentOf(ana, 'laptop');
+  expect(await setProperty(db, cell(taskId, 'status', 'open'), requestOf(agent))).toMatchObject({
+    reason: 'not_permitted',
+  });
+  expect(await statusOf(db, taskId)).toBe('dismissed');
+}
+
+function provesNoReviveWithoutConfirmer(dismissal: Dismissal) {
+  return async (db: Database, rig: Rig) => {
+    const taskId = await suggested(db, rig.ana, [idOf(rig.ana)]);
+    await dismissal(db, rig, taskId);
+    await strangerCannotRevive(db, rig, taskId);
+    expect(await setProperty(db, cell(taskId, 'status', 'open'), requestOf(rig.ana))).toMatchObject(
+      { status: 'accepted' },
+    );
+    expect(await statusOf(db, taskId)).toBe('open');
+    expect(
+      await setProperty(db, cell(taskId, 'status', 'dismissed'), requestOf(rig.ben)),
+    ).toMatchObject({ status: 'accepted' });
+  };
+}
+
+async function provesOrdinaryDismissedReopens(db: Database, { ben }: Rig) {
+  const title = 'Book the venue';
+  const taskId = await rowIn(db, ben, { collection: 'tasks', jdArea: AREA, title });
+  expect(await statusOf(db, taskId)).toBe('open');
+  expect(await setProperty(db, cell(taskId, 'status', 'dismissed'), requestOf(ben))).toMatchObject({
+    status: 'accepted',
+  });
+  expect(await setProperty(db, cell(taskId, 'status', 'open'), requestOf(ben))).toMatchObject({
+    status: 'accepted',
+  });
+  expect(await statusOf(db, taskId)).toBe('open');
+}
+
 describe.skipIf(!testServer)('ADR 0059 only a person named on the task confirms it', () => {
   it('CM-17 an editor who is neither assignee nor organizer cannot confirm, by command or by status cell', () =>
     withRig(provesStrangerRefused));
@@ -221,4 +292,12 @@ describe.skipIf(!testServer)('ADR 0059 only a person named on the task confirms 
   it('an editor cannot add themselves to a suggested task someone else holds', () =>
     withRig(provesNoJoiningAnAssignedTask));
   it('dismiss stays allowed to an assignee or the organizer', () => withRig(provesDismissRule));
+  it('dismissing a suggestion needs an assignee or the organizer by command and by status cell', () =>
+    withRig(provesCellDismissNeedsConfirmer));
+  it('a suggestion dismissed by command is not confirmed by a stranger reopening it', () =>
+    withRig(provesNoReviveWithoutConfirmer(dismissedByCommand)));
+  it('a suggestion dismissed by status cell is not confirmed by a stranger reopening it', () =>
+    withRig(provesNoReviveWithoutConfirmer(dismissedByCell)));
+  it('an ordinary dismissed task still reopens for any editor', () =>
+    withRig(provesOrdinaryDismissedReopens));
 });

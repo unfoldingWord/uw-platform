@@ -25,12 +25,13 @@ const recorded = {
 const kept = { ...message, timestamp: 1_790_000_000, sender_full_name: 'Ana' };
 
 describe('a Zulip outgoing payload parses with unknown fields kept out of the result', () => {
-  it('parses the recorded shape and drops the fields Zulip adds', () => {
+  it('parses the recorded shape, keeps the bot name and drops the other fields Zulip adds', () => {
     const parsed = zulipOutgoingSchema.parse(recorded);
     expect(parsed).toEqual({
       token: 'xyzzy',
       trigger: 'mention',
       bot_email: 'harness-bot@example.zulipchat.com',
+      bot_full_name: 'harness',
       message: kept,
     });
   });
@@ -40,6 +41,7 @@ describe('a Zulip outgoing payload parses with unknown fields kept out of the re
     expect(zulipMessageSchema.parse(rest)).toEqual({
       trigger: 'mention',
       bot_email: 'harness-bot@example.zulipchat.com',
+      bot_full_name: 'harness',
       message: kept,
     });
     expect(Object.keys(zulipMessageSchema.shape)).not.toContain('token');
@@ -52,6 +54,7 @@ describe('a Zulip outgoing payload parses with unknown fields kept out of the re
 
   it.each([
     { ...recorded, token: '' },
+    { ...recorded, bot_full_name: '' },
     { ...recorded, message: { ...message, id: 0 } },
     { ...recorded, message: { ...message, type: 'channel' } },
     { trigger: 'mention', message },

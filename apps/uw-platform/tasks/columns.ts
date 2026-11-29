@@ -40,6 +40,7 @@ export type TaskRecord = {
   readonly jdArea: JdArea;
   readonly status: TaskStatus;
   readonly assignees: readonly string[];
+  readonly suggestionDismissed: boolean;
 };
 
 export type TaskWrite = {
@@ -55,6 +56,7 @@ export async function lockedTask(tx: Transaction, taskId: string): Promise<TaskR
       jdArea: tasks.jdArea,
       status: tasks.status,
       assignees: tasks.assignees,
+      suggestionDismissed: tasks.suggestionDismissed,
     })
     .from(tasks)
     .where(eq(tasks.id, taskId))
@@ -72,6 +74,15 @@ function completedAt(stored: TaskRecord, column: TaskColumn, value: unknown, at:
   return {};
 }
 
+export function awaitingConfirmation(task: TaskRecord): boolean {
+  return task.status === 'suggested' || task.suggestionDismissed;
+}
+
+function dismissedSuggestion(stored: TaskRecord, column: TaskColumn, value: unknown) {
+  if (column !== 'status') return {};
+  return { suggestionDismissed: value === 'dismissed' && awaitingConfirmation(stored) };
+}
+
 export async function writeTaskColumn(
   tx: Transaction,
   stored: TaskRecord,
@@ -84,6 +95,7 @@ export async function writeTaskColumn(
     .set({
       [field]: change.value,
       ...completedAt(stored, change.column, change.value, write.at),
+      ...dismissedSuggestion(stored, change.column, change.value),
       updatedBy: write.actor.identity,
       updatedAt: write.at,
     })

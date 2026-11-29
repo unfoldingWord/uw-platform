@@ -9,7 +9,13 @@ import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Database, Executor, Transaction } from '@uw/db/client';
 import { meetings, taskOrigins } from '@uw/db/schema';
-import { lockedTask, writeTaskColumn, type TaskColumn, type TaskRecord } from './columns.ts';
+import {
+  awaitingConfirmation,
+  lockedTask,
+  writeTaskColumn,
+  type TaskColumn,
+  type TaskRecord,
+} from './columns.ts';
 
 type Write = { readonly traceId: string; readonly at: Date };
 
@@ -18,7 +24,6 @@ export type TaskDecision =
   | { readonly ok: false; readonly reason: ErrorReason };
 
 const SUGGESTED: TaskStatus = 'suggested';
-const LEAVES_WITHOUT_CONFIRMING: ReadonlySet<unknown> = new Set([SUGGESTED, 'dismissed']);
 
 async function organizerOf(db: Executor, taskId: string): Promise<string | null> {
   const [row] = await db
@@ -54,8 +59,8 @@ export function taskChangeRefusal(
   change: { readonly column: TaskColumn; readonly value: unknown },
   at: Date,
 ): Promise<ErrorReason | null> {
-  if (task.status !== SUGGESTED) return Promise.resolve(null);
-  if (change.column === 'status' && !LEAVES_WITHOUT_CONFIRMING.has(change.value)) {
+  if (!awaitingConfirmation(task)) return Promise.resolve(null);
+  if (change.column === 'status' && change.value !== task.status) {
     return mayConfirm(db, actor, task, at);
   }
   const joins = task.assignees.length > 0 && !sameAssignees(task, change.value);

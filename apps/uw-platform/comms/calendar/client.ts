@@ -21,6 +21,8 @@ export type CalendarEventDraft = {
   readonly endsAt: Date;
   readonly timeZone: string;
   readonly attendees: readonly string[];
+  readonly eventId?: string;
+  readonly meetingPageId?: string;
 };
 
 type CalendarWatch = {
@@ -46,6 +48,7 @@ export type CalendarApi = {
     calendarId: string,
     draft: CalendarEventDraft,
   ): Promise<CalendarOutcome<GoogleCalendarEvent>>;
+  event(calendarId: string, eventId: string): Promise<CalendarOutcome<GoogleCalendarEvent>>;
   watch(calendarId: string, watch: CalendarWatch): Promise<CalendarOutcome<CalendarChannel>>;
   stop(channel: Omit<CalendarChannel, 'expiresAt'>): Promise<CalendarOutcome<null>>;
 };
@@ -67,6 +70,10 @@ export function draftBody(draft: CalendarEventDraft): Record<string, unknown> {
     start: at(draft.startsAt),
     end: at(draft.endsAt),
     attendees: draft.attendees.map((email) => ({ email })),
+    ...(draft.eventId === undefined ? {} : { id: draft.eventId }),
+    ...(draft.meetingPageId === undefined
+      ? {}
+      : { extendedProperties: { private: { uwMeetingPageId: draft.meetingPageId } } }),
   };
 }
 
@@ -153,6 +160,11 @@ export function calendarApi(key: ServiceAccountKey, deps: CalendarDeps): Calenda
     insert: (calendarId, draft) =>
       call(
         { url: eventsUrl(calendarId), method: 'POST', body: draftBody(draft) },
+        googleCalendarEventSchema,
+      ),
+    event: (calendarId, eventId) =>
+      call(
+        { url: eventsUrl(calendarId, `/${encodeURIComponent(eventId)}`), method: 'GET' },
         googleCalendarEventSchema,
       ),
     watch: async (calendarId, watch) => {

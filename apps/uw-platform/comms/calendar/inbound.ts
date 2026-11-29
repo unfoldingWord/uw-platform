@@ -14,8 +14,8 @@ export function calendarIngestHandler(deps: CalendarIngestDeps): IngestHandler {
     if (!parsed.success) return 'malformed';
     const push = parsed.data;
     const fields = { delivery_id: envelope.deliveryId, resource_state: push.resourceState };
-    const source = await sourceByChannel(deps.db, push.channelId);
-    if (source === null || source.watchResourceId !== push.resourceId) {
+    const source = await sourceByChannel(deps.db, push.channelId, push.resourceId);
+    if (source === null) {
       logger.info('calendar push for no watched calendar', {
         outcome: 'calendar_source_not_found',
         ...fields,

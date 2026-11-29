@@ -37,6 +37,7 @@ export const zulipOutgoingSchema = z.object({
   token: z.string().min(1).max(200),
   trigger: z.string().min(1).max(50),
   bot_email: z.string().min(3).max(254).optional(),
+  bot_full_name: z.string().min(1).max(200).optional(),
   message,
 });
 export const zulipMessageSchema = zulipOutgoingSchema.omit({ token: true });

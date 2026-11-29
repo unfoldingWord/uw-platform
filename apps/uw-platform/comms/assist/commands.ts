@@ -104,7 +104,11 @@ async function decideWithin(
   const state = command.decision === 'accept' ? 'accepted' : 'rejected';
   await settleSuggestion(tx, row.id, { state, decidedBy: actor.identity, decidedAt: at });
   if (state === 'accepted') {
-    const entity = { entityPageId: row.entityPageId, join: 'assisted' } as const;
+    const entity = {
+      entityPageId: row.entityPageId,
+      join: 'assisted',
+      suggestionId: row.id,
+    } as const;
     await writeEntity(tx, row.meetingPageId, entity);
   }
   return { ok: true, id: row.id, detail: state };
@@ -128,11 +132,13 @@ async function undoWithin(
   const row = await decidable(tx, actor, command.suggestionId, at);
   if ('ok' in row) return row;
   if (row.state !== 'applied') return { ok: false, reason: 'link_suggestion_settled' };
+  const meeting = await lockedMeeting(tx, row.meetingPageId);
+  const current =
+    meeting?.entitySuggestionId === row.id &&
+    (await meetingEntity(tx, row.meetingPageId)) === row.entityPageId;
+  if (!current) return { ok: false, reason: 'link_suggestion_settled' };
   await settleSuggestion(tx, row.id, { state: 'undone', decidedBy: actor.identity, decidedAt: at });
-  await lockedMeeting(tx, row.meetingPageId);
-  if ((await meetingEntity(tx, row.meetingPageId)) === row.entityPageId) {
-    await writeEntity(tx, row.meetingPageId, { entityPageId: null, join: 'none' });
-  }
+  await writeEntity(tx, row.meetingPageId, { entityPageId: null, join: 'none' });
   return { ok: true, id: row.id, detail: 'undone' };
 }
 

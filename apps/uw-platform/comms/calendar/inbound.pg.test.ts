@@ -18,7 +18,12 @@ const logger = createLogger(
   () => undefined,
 );
 
-function push(channelId: string, resourceState: string, messageNumber: string): IngestEnvelope {
+function push(
+  channelId: string,
+  resourceState: string,
+  messageNumber: string,
+  resourceId = 'resource-1',
+): IngestEnvelope {
   return ingestEnvelopeSchema.parse({
     envelopeVersion: 1,
     traceId: randomUUID(),
@@ -27,7 +32,7 @@ function push(channelId: string, resourceState: string, messageNumber: string): 
     event: resourceState,
     receivedAt: NOW.toISOString(),
     principal: ingestPrincipal(),
-    payload: { channelId, resourceId: 'resource-1', resourceState, messageNumber },
+    payload: { channelId, resourceId, resourceState, messageNumber },
     payloadTruncated: false,
   });
 }
@@ -95,9 +100,31 @@ async function provesStrangersIgnored(db: Database): Promise<void> {
   expect(await handler(bad, logger)).toBe('malformed');
 }
 
+async function provesPreviousChannel(db: Database): Promise<void> {
+  const sourceId = await watched(db);
+  await db
+    .update(calendarSources)
+    .set({
+      watchChannelId: 'channel-2',
+      watchResourceId: 'resource-2',
+      previousWatchChannelId: 'channel-1',
+      previousWatchResourceId: 'resource-1',
+    })
+    .where(eq(calendarSources.id, sourceId));
+  const handler = calendarIngestHandler({ db, now: () => NOW });
+  expect(await handler(push('channel-1', 'exists', '6', 'resource-2'), logger)).toBe('handled');
+  expect((await sourceRow(db, sourceId))?.dirtySince).toBeNull();
+  expect(await handler(push('channel-1', 'exists', '7'), logger)).toBe('handled');
+  expect((await sourceRow(db, sourceId))?.dirtyGeneration).toBe(1);
+  expect(await handler(push('channel-2', 'exists', '8', 'resource-2'), logger)).toBe('handled');
+  expect((await sourceRow(db, sourceId))?.dirtyGeneration).toBe(2);
+}
+
 describe.skipIf(!testServer)('#254 calendar pushes', () => {
   it('a push sets dirty_since and the minute step syncs it', () =>
     withAppDatabase(provesPushThenMinute));
   it('a push for an unknown channel or resource changes nothing, and a bad payload is malformed', () =>
     withAppDatabase(provesStrangersIgnored));
+  it('a push on the previous channel with its resource marks the calendar, a mismatched resource does not', () =>
+    withAppDatabase(provesPreviousChannel));
 });

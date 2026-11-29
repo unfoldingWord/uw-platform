@@ -234,6 +234,7 @@ export type Bindings = {
   ZULIP_ADMIN_EMAIL?: string;
   ZULIP_BOT_API_KEY?: string;
   ZULIP_BOT_EMAIL?: string;
+  ZULIP_BOT_USER_ID?: string;
   ZULIP_CHANNELS?: string;
   ZULIP_SITE?: string;
   ZOOM_ACCOUNT_ID?: string;

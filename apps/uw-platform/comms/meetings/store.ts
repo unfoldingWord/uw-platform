@@ -1,13 +1,14 @@
-import { and, asc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { EntityJoin } from '@uw/contracts';
 import type { Executor, Transaction } from '@uw/db/client';
-import { meetings, meetingSeries } from '@uw/db/schema';
+import { meetingCreates, meetings, meetingSeries } from '@uw/db/schema';
 import { relationTargets, setRelationLinks } from '../../pages/collection-pages.ts';
 import { MEETING_ENTITY_REL, ZOOM_JOIN_WINDOW_MS, soleMatch } from './joins.ts';
 
 export type MeetingRow = typeof meetings.$inferSelect;
 export type NewMeeting = typeof meetings.$inferInsert;
 export type SeriesRow = typeof meetingSeries.$inferSelect;
+export type MeetingCreateRow = typeof meetingCreates.$inferSelect;
 
 export async function meetingByPage(db: Executor, pageId: string): Promise<MeetingRow | null> {
   const [row] = await db.select().from(meetings).where(eq(meetings.pageId, pageId));
@@ -55,6 +56,26 @@ export async function insertMeeting(tx: Executor, values: NewMeeting): Promise<M
   return row ?? null;
 }
 
+export async function insertMeetingCreate(
+  tx: Executor,
+  values: Omit<MeetingCreateRow, 'attendees'> & { readonly attendees: readonly string[] },
+): Promise<MeetingCreateRow | null> {
+  const [row] = await tx
+    .insert(meetingCreates)
+    .values({ ...values, attendees: [...values.attendees] })
+    .onConflictDoNothing()
+    .returning();
+  return row ?? null;
+}
+
+export async function meetingCreateOf(
+  db: Executor,
+  pageId: string,
+): Promise<MeetingCreateRow | null> {
+  const [row] = await db.select().from(meetingCreates).where(eq(meetingCreates.pageId, pageId));
+  return row ?? null;
+}
+
 type Times = { readonly startsAt: Date; readonly endsAt: Date; readonly timeZone: string | null };
 
 export async function setCalendarFacts(
@@ -88,8 +109,23 @@ export async function setCalendarCreate(
   tx: Executor,
   pageId: string,
   outcome: MeetingRow['calendarCreate'],
-): Promise<void> {
-  await tx.update(meetings).set({ calendarCreate: outcome }).where(eq(meetings.pageId, pageId));
+): Promise<MeetingRow['calendarCreate']> {
+  if (outcome === 'created') {
+    await tx.update(meetings).set({ calendarCreate: outcome }).where(eq(meetings.pageId, pageId));
+    return outcome;
+  }
+  const changed = await tx
+    .update(meetings)
+    .set({ calendarCreate: outcome })
+    .where(
+      and(
+        eq(meetings.pageId, pageId),
+        isNull(meetings.calendarEventRowId),
+        ne(meetings.calendarCreate, 'created'),
+      ),
+    )
+    .returning({ pageId: meetings.pageId });
+  return changed.length === 0 ? 'created' : outcome;
 }
 
 export async function meetingEntity(tx: Transaction, pageId: string): Promise<string | null> {
@@ -100,12 +136,19 @@ export async function meetingEntity(tx: Transaction, pageId: string): Promise<st
 export async function writeEntity(
   tx: Transaction,
   pageId: string,
-  entity: { readonly entityPageId: string | null; readonly join: EntityJoin },
+  entity: {
+    readonly entityPageId: string | null;
+    readonly join: EntityJoin;
+    readonly suggestionId?: string | null;
+  },
 ): Promise<void> {
   await lockedMeeting(tx, pageId);
   const targets = entity.entityPageId === null ? [] : [entity.entityPageId];
   await setRelationLinks(tx, pageId, MEETING_ENTITY_REL, targets);
-  await tx.update(meetings).set({ entityJoin: entity.join }).where(eq(meetings.pageId, pageId));
+  await tx
+    .update(meetings)
+    .set({ entityJoin: entity.join, entitySuggestionId: entity.suggestionId ?? null })
+    .where(eq(meetings.pageId, pageId));
 }
 
 export async function clearPendingZoomJoin(

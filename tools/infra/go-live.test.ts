@@ -30,6 +30,7 @@ const goLiveVars = [
   'VAPID_SUBJECT',
   'ZULIP_SITE',
   'ZULIP_BOT_EMAIL',
+  'ZULIP_BOT_USER_ID',
   'ZULIP_CHANNELS',
 ];
 const movedSecretBySecret = ['secrets_store_secrets'];

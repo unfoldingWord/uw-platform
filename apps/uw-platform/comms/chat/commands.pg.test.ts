@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import type { Principal } from '@uw/contracts';
 import { ingestPrincipal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
-import { chatFilings, pageReviewSets, pages, people, taskOrigins, tasks } from '@uw/db/schema';
+import {
+  chatFilings,
+  pageComments,
+  pageReviewSets,
+  pages,
+  people,
+  taskOrigins,
+  tasks,
+} from '@uw/db/schema';
 import { personWith } from '../../testing/collections.ts';
 import { testServer, withAppDatabase } from '../../testing/postgres.ts';
 import { AREA, deliverChat, linkedPage, type LinkedPage } from '../../testing/chat.ts';
@@ -160,6 +168,20 @@ async function provesFixedReplies(db: Database) {
   expect(JSON.stringify([sent, help])).not.toContain('4111');
 }
 
+async function provesOtherMentionIsATurn(db: Database) {
+  const ed = await editorIn(db);
+  const page = await linkedPage(db);
+  const sent = await say(db, page, ed, `@**Ana Lima** task Book the venue ${BOT}`);
+  expect(await filingOf(db, sent.messageId)).toBeUndefined();
+  const [count] = await db.execute<{ n: number }>(
+    sql`SELECT count(*)::int AS n FROM tasks WHERE page_id = ${page.pageId}`,
+  );
+  expect(count?.n).toBe(0);
+  expect(sent.outcomes).toContain('conversation_turn_recorded');
+  const [turn] = await db.select().from(pageComments).where(eq(pageComments.pageId, page.pageId));
+  expect(turn?.bodyMd.startsWith('@**Ana Lima**')).toBe(true);
+}
+
 describe.skipIf(!testServer)('chat words file suggestions from a page-linked topic', () => {
   it('CM-3 task, intake and idea file suggestions linked to the topic page', () =>
     withAppDatabase(provesSuggestionsFiled));
@@ -170,4 +192,6 @@ describe.skipIf(!testServer)('chat words file suggestions from a page-linked top
     withAppDatabase(provesActionFilesAndCaptures));
   it('a retried message replays its filing', () => withAppDatabase(provesReplay));
   it('replies are fixed sentences and never echo text', () => withAppDatabase(provesFixedReplies));
+  it("a word after another person's mention files nothing and stays a conversation turn", () =>
+    withAppDatabase(provesOtherMentionIsATurn));
 });

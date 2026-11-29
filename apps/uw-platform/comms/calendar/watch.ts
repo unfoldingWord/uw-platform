@@ -1,12 +1,18 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { CommsCommandOf, ErrorReason } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Database, Executor } from '@uw/db/client';
-import { calendarEvents, calendarSources, meetings, meetingSeries } from '@uw/db/schema';
+import {
+  calendarEvents,
+  calendarSources,
+  meetingCreates,
+  meetings,
+  meetingSeries,
+} from '@uw/db/schema';
 import { readPage } from '../../pages/store.ts';
 import { watcherActing } from '../meetings/authority.ts';
-import type { CalendarApi } from './client.ts';
+import type { CalendarApi, CalendarChannel } from './client.ts';
 import {
   markDirty,
   pauseSource,
@@ -40,36 +46,74 @@ function administers(actor: Principal, area: string, at: Date): boolean {
   return actor.kind === 'person' && can(actor, 'admin', { kind: 'area', area }, at);
 }
 
-async function openChannel(deps: WatchDeps, source: CalendarSource) {
-  if (deps.calendar === null || deps.watchToken === null || deps.pushAddress === null) {
-    return 'not_wired' as const;
-  }
+type Channel = { readonly channelId: string; readonly resourceId: string };
+
+function channelOf(channelId: string | null, resourceId: string | null): Channel | null {
+  return channelId === null || resourceId === null ? null : { channelId, resourceId };
+}
+
+async function stopChannel(deps: WatchDeps, channel: Channel | null): Promise<boolean> {
+  if (deps.calendar === null || channel === null) return false;
+  return (await deps.calendar.stop(channel)).ok;
+}
+
+async function swapChannel(deps: WatchDeps, source: CalendarSource, opened: CalendarChannel) {
+  const old = channelOf(source.watchChannelId, source.watchResourceId);
+  const current = source.watchChannelId;
+  const [row] = await deps.db
+    .update(calendarSources)
+    .set({
+      watchChannelId: opened.channelId,
+      watchResourceId: opened.resourceId,
+      watchExpiresAt: opened.expiresAt,
+      previousWatchChannelId: old?.channelId ?? null,
+      previousWatchResourceId: old?.resourceId ?? null,
+    })
+    .where(
+      and(
+        eq(calendarSources.id, source.id),
+        current === null
+          ? isNull(calendarSources.watchChannelId)
+          : eq(calendarSources.watchChannelId, current),
+      ),
+    )
+    .returning({ id: calendarSources.id });
+  return row !== undefined;
+}
+
+async function retireChannel(deps: WatchDeps, source: CalendarSource): Promise<void> {
+  await stopChannel(deps, channelOf(source.previousWatchChannelId, source.previousWatchResourceId));
+  const old = channelOf(source.watchChannelId, source.watchResourceId);
+  if (old === null || !(await stopChannel(deps, old))) return;
+  await deps.db
+    .update(calendarSources)
+    .set({ previousWatchChannelId: null, previousWatchResourceId: null })
+    .where(
+      and(
+        eq(calendarSources.id, source.id),
+        eq(calendarSources.previousWatchChannelId, old.channelId),
+      ),
+    );
+}
+
+async function rotateChannel(deps: WatchDeps, source: CalendarSource) {
+  const { calendar, watchToken, pushAddress } = deps;
+  if (calendar === null || watchToken === null || pushAddress === null) return 'not_wired' as const;
   const expiresAt = new Date(deps.now().getTime() + WATCH_DAYS * DAY_MS);
-  const opened = await deps.calendar.watch(source.googleCalendarId, {
+  const opened = await calendar.watch(source.googleCalendarId, {
     channelId: deps.newId(),
-    address: deps.pushAddress,
-    token: deps.watchToken,
+    address: pushAddress,
+    token: watchToken,
     expiresAt,
   });
   if (!opened.ok) return 'refused' as const;
-  await deps.db
-    .update(calendarSources)
-    .set({
-      watchChannelId: opened.value.channelId,
-      watchResourceId: opened.value.resourceId,
-      watchExpiresAt: opened.value.expiresAt ?? expiresAt,
-    })
-    .where(eq(calendarSources.id, source.id));
+  const channel = { ...opened.value, expiresAt: opened.value.expiresAt ?? expiresAt };
+  if (!(await swapChannel(deps, source, channel))) {
+    await stopChannel(deps, channel);
+    return 'watching' as const;
+  }
+  await retireChannel(deps, source);
   return 'watching' as const;
-}
-
-async function closeChannel(deps: WatchDeps, source: CalendarSource): Promise<void> {
-  if (deps.calendar === null || source.watchChannelId === null) return;
-  if (source.watchResourceId === null) return;
-  await deps.calendar.stop({
-    channelId: source.watchChannelId,
-    resourceId: source.watchResourceId,
-  });
 }
 
 async function claimed(
@@ -110,8 +154,7 @@ export async function watchCalendar(
   }
   const source = await claimed(deps, actor, command);
   if (source === null) return { ok: false, reason: 'not_permitted' };
-  await closeChannel(deps, source);
-  const push = await openChannel(deps, source);
+  const push = await rotateChannel(deps, source);
   await markDirty(deps.db, source.id, at);
   return { ok: true, sourceId: source.id, push };
 }
@@ -129,6 +172,10 @@ async function forget(tx: Executor, sourceId: string): Promise<void> {
     .update(meetingSeries)
     .set({ sourceId: null })
     .where(eq(meetingSeries.sourceId, sourceId));
+  await tx
+    .update(meetingCreates)
+    .set({ calendarSourceId: null })
+    .where(eq(meetingCreates.calendarSourceId, sourceId));
   await tx.delete(calendarEvents).where(eq(calendarEvents.sourceId, sourceId));
   await tx.delete(calendarSources).where(eq(calendarSources.id, sourceId));
 }
@@ -141,7 +188,8 @@ export async function unwatchCalendar(
   const source = await sourceById(deps.db, command.sourceId);
   if (source === null) return { ok: false, reason: 'calendar_source_not_found' };
   if (!administers(actor, source.jdArea, deps.now())) return { ok: false, reason: 'not_permitted' };
-  await closeChannel(deps, source);
+  await stopChannel(deps, channelOf(source.watchChannelId, source.watchResourceId));
+  await stopChannel(deps, channelOf(source.previousWatchChannelId, source.previousWatchResourceId));
   await deps.db.transaction((tx) => forget(tx, source.id));
   return { ok: true, sourceId: source.id, push: 'not_wired' };
 }
@@ -164,8 +212,7 @@ export async function renewCalendarWatches(deps: WatchDeps): Promise<RenewTally 
       tally.paused += 1;
       continue;
     }
-    await closeChannel(deps, source);
-    const opened = await openChannel(deps, source);
+    const opened = await rotateChannel(deps, source);
     if (opened === 'watching') tally.renewed += 1;
     else tally.failed += 1;
   }

@@ -2,6 +2,7 @@ import type { AssistLink } from '@uw/contracts';
 import type { Principal } from '@uw/core/principal';
 import type { Database, Transaction } from '@uw/db/client';
 import { pgErrorCode } from '@uw/db/errors';
+import { readPage } from '../../pages/store.ts';
 import { lockedTask } from '../../tasks/columns.ts';
 import { suggestTaskIn, type SuggestedTask } from '../../tasks/suggest.ts';
 import { lockedMeeting, meetingEntity, writeEntity } from '../meetings/store.ts';
@@ -33,6 +34,7 @@ async function applyOne(
   if (link.entityNow === link.entityPageId) return 'skipped';
   const fate = linkFate(link.confidenceBp);
   if (fate === 'dropped') return 'skipped';
+  if ((await readPage(tx, actor, link.entityPageId, write.at)) === null) return 'skipped';
   const state = fate === 'applied' && link.entityNow === null ? 'applied' : 'pending';
   const { meetingPageId, entityPageId, confidenceBp, why } = link;
   const { requestId, traceId, engine, model } = write;
@@ -46,7 +48,10 @@ async function applyOne(
     state,
   });
   if (!made.created) return 'skipped';
-  if (state === 'applied') await writeEntity(tx, meetingPageId, { entityPageId, join: 'assisted' });
+  if (state === 'applied') {
+    const entity = { entityPageId, join: 'assisted', suggestionId: made.suggestionId } as const;
+    await writeEntity(tx, meetingPageId, entity);
+  }
   return state;
 }
 

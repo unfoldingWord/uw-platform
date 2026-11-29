@@ -4,9 +4,12 @@ import { isoDateSchema } from '@uw/core/dates';
 const TITLE_LIMIT = 200;
 const LINE_LIMIT = 1000;
 
-const addressed = /^@_?\*\*[^*]+\*\*\s+([a-z]+):?(?:\s+|$)/i;
+const leadingMention = /^@_?\*\*([^*]+)\*\*/;
+const firstWord = /^\s+([a-z]+):?(?:\s+|$)/i;
 const mention = /@_?\*\*([^*]+)\*\*/g;
 const dueClause = /\bdue\s+(\d{4}-\d{2}-\d{2})\b/i;
+
+export type ChatBot = { readonly userId: number | null; readonly fullName: string | null };
 
 export type ChatCommandText = { readonly word: ChatCommandWord; readonly rest: string };
 
@@ -20,11 +23,29 @@ function oneLine(text: string): string {
   return text.split(/\s+/).filter(Boolean).join(' ');
 }
 
-export function chatCommandOf(content: string): ChatCommandText | null {
-  const found = addressed.exec(content.trim());
+function addressesBot(name: string, bot: ChatBot): boolean {
+  const bar = name.lastIndexOf('|');
+  if (bar >= 0) return bot.userId !== null && name.slice(bar + 1) === String(bot.userId);
+  return bot.fullName !== null && name === bot.fullName;
+}
+
+function afterBotMention(text: string, bot: ChatBot): string | null {
+  const found = leadingMention.exec(text);
+  if (found?.[1] === undefined || !addressesBot(found[1], bot)) return null;
+  return text.slice(found[0].length);
+}
+
+export function chatCommandOf(content: string, bot: ChatBot): ChatCommandText | null {
+  const after = afterBotMention(content.trim(), bot);
+  const found = after === null ? null : firstWord.exec(after);
   const word = chatCommandWordSchema.safeParse(found?.[1]?.toLowerCase());
-  if (found === null || !word.success) return null;
-  return { word: word.data, rest: oneLine(content.trim().slice(found[0].length)) };
+  if (after === null || found === null || !word.success) return null;
+  return { word: word.data, rest: oneLine(after.slice(found[0].length)) };
+}
+
+export function withoutBotMention(content: string, bot: ChatBot): string {
+  const text = content.trim();
+  return (afterBotMention(text, bot) ?? text).trim();
 }
 
 function validDue(text: string): string | null {

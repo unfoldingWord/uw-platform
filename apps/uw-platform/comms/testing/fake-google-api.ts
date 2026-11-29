@@ -74,6 +74,42 @@ function watchRoute(calendarId: string): Route {
   };
 }
 
+function insertRoute(calendarId: string): Route {
+  return (insert, service) => {
+    const body = bodyOf(insert);
+    const id = typeof body.id === 'string' ? body.id : null;
+    if (id !== null && service.event(calendarId, id).ok) {
+      return Response.json({ error: { code: 409, message: 'duplicate' } }, { status: 409 });
+    }
+    return answerOf(service.insert(calendarId, body), (event) => Response.json(event));
+  };
+}
+
+function eventsRoute(calendarId: string, suffix: string | undefined, method: string): Route {
+  if (suffix === 'watch') return watchRoute(calendarId);
+  if (suffix !== undefined) {
+    const eventId = decodeURIComponent(suffix);
+    return (_read, service) =>
+      answerOf(service.event(calendarId, eventId), (event) => Response.json(event));
+  }
+  if (method === 'POST') return insertRoute(calendarId);
+  return (list, service) => {
+    const query = list.url.searchParams;
+    const page = service.changes(calendarId, query.get('syncToken'), query.get('pageToken'));
+    return answerOf(page, (value) => Response.json({ kind: 'calendar#events', ...value }));
+  };
+}
+
+function eventsPathOf(
+  path: string,
+): { readonly calendarId: string; readonly suffix: string | undefined } | null {
+  const [root, calendars, calendarId, events, suffix, ...rest] = path.split('/');
+  const shaped = root === '' && calendars === 'calendars' && events === 'events';
+  if (!shaped || calendarId === undefined || calendarId === '') return null;
+  if (suffix === '' || rest.length > 0) return null;
+  return { calendarId: decodeURIComponent(calendarId), suffix };
+}
+
 function routeOf(call: GoogleCall): Route | null {
   const path = call.url.href.slice(api.length).split('?')[0] ?? '';
   if (call.method === 'POST' && path === '/channels/stop') {
@@ -83,19 +119,8 @@ function routeOf(call: GoogleCall): Route | null {
       return answerOf(outcome, () => new Response(null, { status: 204 }));
     };
   }
-  const match = /^\/calendars\/([^/]+)\/events(\/watch)?$/.exec(path);
-  if (match === null) return null;
-  const calendarId = decodeURIComponent(match[1] ?? '');
-  if (match[2] !== undefined) return watchRoute(calendarId);
-  if (call.method === 'POST') {
-    return (insert, service) =>
-      answerOf(service.insert(calendarId, bodyOf(insert)), (event) => Response.json(event));
-  }
-  return (list, service) => {
-    const query = list.url.searchParams;
-    const page = service.changes(calendarId, query.get('syncToken'), query.get('pageToken'));
-    return answerOf(page, (value) => Response.json({ kind: 'calendar#events', ...value }));
-  };
+  const events = eventsPathOf(path);
+  return events === null ? null : eventsRoute(events.calendarId, events.suffix, call.method);
 }
 
 async function tokenAnswer(
@@ -153,21 +178,28 @@ export async function fakeGoogleApi(world: CalendarWorld, now: () => Date): Prom
   const assertions: JWTPayload[] = [];
   let failure: CalendarFailure | null = null;
   let issued = 0;
-  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const call = callOf(input, init);
-    calls.push(call);
-    const next = failure;
-    failure = null;
-    if (next !== null) return failed(next, stall.fire);
+  const answer = async (call: GoogleCall): Promise<Response> => {
     if (call.url.href === 'https://oauth2.googleapis.com/token') {
-      const { answer, claims } = await tokenAnswer(call, publicKey, ++issued, now());
+      const { answer: token, claims } = await tokenAnswer(call, publicKey, ++issued, now());
       if (claims !== null) assertions.push(claims);
-      return answer;
+      return token;
     }
     const bearer = /^Bearer fake-google-token-(\d+)$/.exec(call.authorization);
     const route = routeOf(call);
     if (bearer === null || Number(bearer[1]) > issued) return new Response(null, { status: 401 });
     return route === null ? new Response(null, { status: 404 }) : route(call, service);
+  };
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const call = callOf(input, init);
+    calls.push(call);
+    const next = failure;
+    const tokenCall = call.url.href === 'https://oauth2.googleapis.com/token';
+    if (next === 'lost' && tokenCall) return answer(call);
+    failure = null;
+    if (next === null) return answer(call);
+    if (next !== 'lost') return failed(next, stall.fire);
+    await answer(call);
+    throw new TypeError('network connection lost');
   }) as typeof fetch;
   return {
     fetcher,

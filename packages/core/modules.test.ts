@@ -122,7 +122,7 @@ describe('#201 the story bank module', () => {
 });
 
 describe('#254 the comms module', () => {
-  it('CM-22 declares comms with its eleven tables, three page types and eight verbs, optional', () => {
+  it('CM-22 declares comms with its twelve tables, three page types and eight verbs, optional', () => {
     expect(moduleOf('comms')).toMatchObject({
       tables: [
         'page_topic_links',
@@ -133,6 +133,7 @@ describe('#254 the comms module', () => {
         'calendar_event_attendees',
         'meeting_series',
         'meetings',
+        'meeting_creates',
         'meeting_recordings',
         'meeting_link_suggestions',
         'task_origins',

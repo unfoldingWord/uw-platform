@@ -255,6 +255,7 @@ export const modules = [
       'calendar_event_attendees',
       'meeting_series',
       'meetings',
+      'meeting_creates',
       'meeting_recordings',
       'meeting_link_suggestions',
       'task_origins',

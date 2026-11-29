@@ -69,6 +69,8 @@ export const calendarSources = declareTable(
     walkedAt: instant('walked_at'),
     walkClaim: uuid('walk_claim'),
     walkClaimedUntil: instant('walk_claimed_until'),
+    previousWatchChannelId: text('previous_watch_channel_id'),
+    previousWatchResourceId: text('previous_watch_resource_id'),
   },
   internalNever,
   (t) => [
@@ -92,6 +94,11 @@ export const calendarSources = declareTable(
     check(
       'calendar_sources_walk_claim_together',
       sql`(${t.walkClaim} IS NULL) = (${t.walkClaimedUntil} IS NULL)`,
+    ),
+    index('calendar_sources_previous_watch_channel').on(t.previousWatchChannelId),
+    check(
+      'calendar_sources_previous_watch_paired',
+      sql`(${t.previousWatchChannelId} IS NULL) = (${t.previousWatchResourceId} IS NULL)`,
     ),
   ],
 );
@@ -202,6 +209,7 @@ export const meetings = declareTable(
     calendarCreate: text('calendar_create').notNull().default('not_asked'),
     createdBy: text('created_by').notNull(),
     createdAt: instant('created_at').notNull(),
+    entitySuggestionId: uuid('entity_suggestion_id').references(() => meetingLinkSuggestions.id),
   },
   internalSync,
   (t) => [
@@ -212,6 +220,30 @@ export const meetings = declareTable(
     check('meetings_created_by_identity', matches(t.createdBy, IDENTITY_PATTERN)),
     index('meetings_zoom').on(t.zoomMeetingId, t.startsAt),
     index('meetings_area_starts').on(t.jdArea, t.startsAt),
+    check(
+      'meetings_entity_suggestion_assisted',
+      sql`${t.entitySuggestionId} IS NULL OR ${t.entityJoin} = 'assisted'`,
+    ),
+  ],
+);
+
+export const meetingCreates = declareTable(
+  'meeting_creates',
+  {
+    pageId: uuid('page_id')
+      .primaryKey()
+      .references(() => meetings.pageId),
+    requestDigest: text('request_digest').notNull(),
+    calendarSourceId: uuid('calendar_source_id').references(() => calendarSources.id),
+    attendees: text('attendees')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+  },
+  internalNever,
+  (t) => [
+    check('meeting_creates_request_digest_form', sql`${t.requestDigest} ~ '^[0-9a-f]{64}$'`),
+    check('meeting_creates_attendees_bounded', sql`cardinality(${t.attendees}) <= 200`),
   ],
 );
 

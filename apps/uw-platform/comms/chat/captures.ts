@@ -8,6 +8,7 @@ import { readPage, updatePage } from '../../pages/store.ts';
 import { applied, insertionUnder, type CaptureHeading, type Insertion } from './sections.ts';
 
 const REVIEW_SET_NAME = 'Captured from chat';
+const CAPTURE_ATTEMPTS = 3;
 const UNANCHORED: ReadonlySet<ErrorReason> = new Set(['anchor_orphaned', 'changes_overlap']);
 
 export type Capture = {
@@ -80,7 +81,7 @@ async function proposeGated(
   return { ok: true, outcome: 'review_set', reviewSetId: proposed.reviewSetId };
 }
 
-export async function captureLine(
+async function captureOnce(
   db: Database,
   actor: Principal,
   capture: Capture,
@@ -96,4 +97,21 @@ export async function captureLine(
   return isGatedType(page.type)
     ? proposeGated(db, actor, page, edit, write)
     : appendOpen(db, actor, page, edit, write);
+}
+
+function lostRace(captured: Captured): boolean {
+  return !captured.ok && captured.reason === 'stale_version';
+}
+
+export async function captureLine(
+  db: Database,
+  actor: Principal,
+  capture: Capture,
+  write: Write,
+): Promise<Captured> {
+  let captured = await captureOnce(db, actor, capture, write);
+  for (let attempt = 1; attempt < CAPTURE_ATTEMPTS && lostRace(captured); attempt += 1) {
+    captured = await captureOnce(db, actor, capture, write);
+  }
+  return captured;
 }

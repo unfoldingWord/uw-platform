@@ -1,14 +1,21 @@
 import { eq } from 'drizzle-orm';
 import {
+  chatRefusalReasons,
   ORIGIN_EXCERPT_LIMIT,
   type ChatCommandWord,
   type ChatFilingOutcome,
-  type chatRefusalReasons,
+  type ErrorReason,
 } from '@uw/contracts';
 import type { Executor } from '@uw/db/client';
 import { chatFilings, taskOrigins } from '@uw/db/schema';
 
 export type ChatRefusalReason = (typeof chatRefusalReasons)[number];
+
+const knownRefusals: ReadonlySet<string> = new Set(chatRefusalReasons);
+
+export function isChatRefusal(reason: ErrorReason): reason is ChatRefusalReason {
+  return knownRefusals.has(reason);
+}
 
 export type FiledMessage = {
   readonly messageId: number;

@@ -17,6 +17,7 @@ export const commsClock: Clock = { now: () => NOW };
 export const zulipEnv = {
   ZULIP_SITE: 'https://chat.example.org',
   ZULIP_BOT_EMAIL: 'platform-bot@chat.example.org',
+  ZULIP_BOT_USER_ID: '7001',
   ZULIP_BOT_API_KEY: 'bot-key',
   ZULIP_CHANNELS: JSON.stringify({ [AREA]: 'tech-slr' }),
 };

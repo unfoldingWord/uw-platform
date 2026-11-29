@@ -1,29 +1,27 @@
-import type { CommsCommandOf, ErrorReason } from '@uw/contracts';
+import type { CommsCommandOf, ErrorReason, Page } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
-import type { Database } from '@uw/db/client';
 import { createPageAs, readPage } from '../../pages/store.ts';
 import { personById } from '../../people/directory.ts';
-import type { CalendarApi } from '../calendar/client.ts';
-import { sourceById, sourcesInArea, upsertEvent, type CalendarSource } from '../calendar/events.ts';
-import { mirroredEventOf } from './joins.ts';
+import { sourceById, type CalendarSource } from '../calendar/events.ts';
+import {
+  createCalendarEvent,
+  persistedSource,
+  type CreateDeps,
+  type MeetingCreateAsk,
+} from './create-calendar.ts';
+import { createDigestOf } from './create-inputs.ts';
 import {
   insertMeeting,
+  insertMeetingCreate,
   meetingByPage,
+  meetingCreateOf,
   setCalendarCreate,
-  setCalendarFacts,
   writeEntity,
   type MeetingRow,
 } from './store.ts';
 
-export type CreateDeps = {
-  readonly db: Database;
-  readonly calendar: CalendarApi | null;
-  readonly appOrigin: string | null;
-  readonly now: () => Date;
-  readonly newId: () => string;
-  readonly traceId: string;
-};
+export type { CreateDeps } from './create-calendar.ts';
 
 export type MeetingCommandResult =
   | { readonly ok: true; readonly id: string; readonly detail: string | null }
@@ -32,6 +30,7 @@ export type MeetingCommandResult =
 type CreateMeeting = CommsCommandOf<'create_meeting'>;
 
 const MOST_ATTENDEES = 200;
+const pageExists: MeetingCommandResult = { ok: false, reason: 'page_exists' };
 
 function writes(actor: Principal, area: string, at: Date): boolean {
   return actor.kind === 'person' && can(actor, 'write', { kind: 'area', area }, at);
@@ -60,50 +59,6 @@ async function attendeeEmails(
   }
   const all = [...emails, ...guests.map((guest) => guest.toLowerCase())];
   return [...new Set(all)].slice(0, MOST_ATTENDEES);
-}
-
-type CalendarAsk = {
-  readonly meeting: MeetingRow;
-  readonly source: CalendarSource;
-  readonly title: string;
-  readonly attendees: readonly string[];
-};
-
-async function createCalendarEvent(
-  deps: CreateDeps,
-  ask: CalendarAsk,
-): Promise<MeetingRow['calendarCreate']> {
-  if (deps.calendar === null) {
-    await setCalendarCreate(deps.db, ask.meeting.pageId, 'not_wired');
-    return 'not_wired';
-  }
-  const link =
-    deps.appOrigin === null
-      ? null
-      : `${deps.appOrigin.replace(/\/+$/, '')}/pages/${ask.meeting.pageId}`;
-  const inserted = await deps.calendar.insert(ask.source.googleCalendarId, {
-    summary: ask.title,
-    description: link,
-    startsAt: ask.meeting.startsAt,
-    endsAt: ask.meeting.endsAt,
-    timeZone: ask.meeting.timeZone ?? 'UTC',
-    attendees: ask.attendees,
-  });
-  const mirrored = inserted.ok ? mirroredEventOf(inserted.value, deps.appOrigin) : null;
-  if (mirrored === null) {
-    await setCalendarCreate(deps.db, ask.meeting.pageId, 'failed');
-    return 'failed';
-  }
-  await deps.db.transaction(async (tx) => {
-    const row = await upsertEvent(
-      tx,
-      { id: deps.newId(), sourceId: ask.source.id, at: deps.now() },
-      mirrored,
-    );
-    await setCalendarFacts(tx, ask.meeting.pageId, { ...mirrored, calendarEventRowId: row.id });
-    await setCalendarCreate(tx, ask.meeting.pageId, 'created');
-  });
-  return 'created';
 }
 
 async function refusalOf(
@@ -140,24 +95,95 @@ async function pageFor(deps: CreateDeps, actor: Principal, command: CreateMeetin
   );
 }
 
-async function meetingFor(deps: CreateDeps, actor: Principal, command: CreateMeeting) {
-  await insertMeeting(deps.db, {
-    pageId: command.pageId,
-    jdArea: command.jdArea,
-    organizerPersonId: actor.personId,
-    startsAt: new Date(command.startsAt),
-    endsAt: new Date(command.endsAt),
-    timeZone: command.timeZone,
-    createdBy: actor.identity,
-    createdAt: deps.now(),
+function pageMatches(page: Page, command: CreateMeeting): boolean {
+  return (
+    page.id === command.pageId &&
+    page.type === 'meeting' &&
+    page.jdArea === command.jdArea &&
+    page.slug === command.slug &&
+    page.title === command.title &&
+    page.frontmatter['timeZone'] === command.timeZone
+  );
+}
+
+async function meetingFor(
+  deps: CreateDeps,
+  actor: Principal,
+  command: CreateMeeting,
+  ask: MeetingCreateAsk,
+): Promise<boolean> {
+  return deps.db.transaction(async (tx) => {
+    const row = await insertMeeting(tx, {
+      pageId: command.pageId,
+      jdArea: command.jdArea,
+      organizerPersonId: actor.personId,
+      startsAt: new Date(command.startsAt),
+      endsAt: new Date(command.endsAt),
+      timeZone: command.timeZone,
+      createdBy: actor.identity,
+      createdAt: deps.now(),
+    });
+    if (row === null) return false;
+    await insertMeetingCreate(tx, { pageId: command.pageId, ...ask });
+    const entity = command.entityPageId;
+    if (entity !== null) {
+      await writeEntity(tx, command.pageId, { entityPageId: entity, join: 'created' });
+    }
+    return true;
   });
-  const entity = command.entityPageId;
-  if (entity !== null) {
-    await deps.db.transaction((tx) =>
-      writeEntity(tx, command.pageId, { entityPageId: entity, join: 'created' }),
-    );
+}
+
+async function calendarStepFor(
+  deps: CreateDeps,
+  meeting: MeetingRow,
+  ask: MeetingCreateAsk,
+  title: string,
+): Promise<MeetingCommandResult> {
+  const source = await persistedSource(deps, meeting, ask);
+  if (source === null) return { ok: false, reason: 'calendar_not_watched' };
+  const step = { meeting, source, title, attendees: ask.attendees };
+  return { ok: true, id: meeting.pageId, detail: await createCalendarEvent(deps, step) };
+}
+
+async function replayed(
+  deps: CreateDeps,
+  actor: Principal,
+  existing: MeetingRow,
+  digest: string,
+): Promise<MeetingCommandResult> {
+  const ask = await meetingCreateOf(deps.db, existing.pageId);
+  if (existing.createdBy !== actor.identity || ask?.requestDigest !== digest) return pageExists;
+  const page = await readPage(deps.db, actor, existing.pageId, deps.now());
+  if (page === null) return pageExists;
+  const interrupted =
+    existing.calendarCreate === 'not_asked' && existing.calendarEventRowId === null;
+  if (!interrupted || ask.calendarSourceId === null) {
+    return { ok: true, id: existing.pageId, detail: existing.calendarCreate };
   }
-  return meetingByPage(deps.db, command.pageId);
+  return calendarStepFor(deps, existing, ask, page.title);
+}
+
+async function firstCreate(
+  deps: CreateDeps,
+  actor: Principal,
+  command: CreateMeeting,
+  asked: { readonly source: CalendarSource | null; readonly requestDigest: string },
+): Promise<MeetingCommandResult> {
+  const { source, requestDigest } = asked;
+  const page = await pageFor(deps, actor, command);
+  if (!page.ok) return { ok: false, reason: page.reason };
+  if (!pageMatches(page.page, command)) return pageExists;
+  const attendees =
+    source === null
+      ? []
+      : await attendeeEmails(deps, command.attendeePersonIds, command.guestEmails);
+  const ask = { requestDigest, calendarSourceId: source?.id ?? null, attendees };
+  const inserted = await meetingFor(deps, actor, command, ask);
+  const meeting = await meetingByPage(deps.db, command.pageId);
+  if (meeting === null) return { ok: false, reason: 'meeting_not_found' };
+  if (!inserted) return replayed(deps, actor, meeting, requestDigest);
+  if (source === null) return { ok: true, id: meeting.pageId, detail: 'not_asked' };
+  return calendarStepFor(deps, meeting, ask, command.title);
 }
 
 export async function createMeeting(
@@ -169,21 +195,10 @@ export async function createMeeting(
   if (refused !== null) return { ok: false, reason: refused };
   const source = await watchedSource(deps, command);
   if (source === 'calendar_not_watched') return { ok: false, reason: source };
+  const requestDigest = await createDigestOf(command);
   const existing = await meetingByPage(deps.db, command.pageId);
-  if (existing !== null) return { ok: true, id: existing.pageId, detail: existing.calendarCreate };
-  const page = await pageFor(deps, actor, command);
-  if (!page.ok) return { ok: false, reason: page.reason };
-  const meeting = await meetingFor(deps, actor, command);
-  if (meeting === null) return { ok: false, reason: 'meeting_not_found' };
-  if (source === null) return { ok: true, id: meeting.pageId, detail: 'not_asked' };
-  const attendees = await attendeeEmails(deps, command.attendeePersonIds, command.guestEmails);
-  const outcome = await createCalendarEvent(deps, {
-    meeting,
-    source,
-    title: command.title,
-    attendees,
-  });
-  return { ok: true, id: meeting.pageId, detail: outcome };
+  if (existing !== null) return replayed(deps, actor, existing, requestDigest);
+  return firstCreate(deps, actor, command, { source, requestDigest });
 }
 
 export async function retryCalendarEvent(
@@ -194,20 +209,15 @@ export async function retryCalendarEvent(
   const meeting = await meetingByPage(deps.db, command.meetingPageId);
   if (meeting === null) return { ok: false, reason: 'meeting_not_found' };
   if (!writes(actor, meeting.jdArea, deps.now())) return { ok: false, reason: 'not_permitted' };
-  if (meeting.calendarEventRowId !== null)
+  if (meeting.calendarEventRowId !== null) {
+    if (meeting.calendarCreate !== 'created') {
+      await setCalendarCreate(deps.db, meeting.pageId, 'created');
+    }
     return { ok: true, id: meeting.pageId, detail: 'created' };
-  const [source] = (await sourcesInArea(deps.db, meeting.jdArea)).filter(
-    (row) => row.pausedReason === null,
-  );
-  if (source === undefined) return { ok: false, reason: 'calendar_not_watched' };
+  }
   const page = await readPage(deps.db, actor, meeting.pageId, deps.now());
   if (page === null) return { ok: false, reason: 'meeting_not_found' };
-  const organizer = actor.email === null ? [] : [actor.email];
-  const outcome = await createCalendarEvent(deps, {
-    meeting,
-    source,
-    title: page.title,
-    attendees: organizer,
-  });
-  return { ok: true, id: meeting.pageId, detail: outcome };
+  const ask = await meetingCreateOf(deps.db, meeting.pageId);
+  if (ask === null) return { ok: false, reason: 'calendar_not_watched' };
+  return calendarStepFor(deps, meeting, ask, page.title);
 }

@@ -1,15 +1,11 @@
-import {
-  chatRefusalReasons,
-  type ChannelSentenceKey,
-  type ChatCommandWord,
-  type ErrorReason,
-} from '@uw/contracts';
+import { type ChannelSentenceKey, type ChatCommandWord, type ErrorReason } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Logger } from '@uw/core/log';
 import type { Database } from '@uw/db/client';
 import { chatCommands, pagePathOf, type ChatCommand, type ChatEffect } from './commands.ts';
 import {
   filingExists,
+  isChatRefusal,
   recordFiling,
   type ChatRefusalReason,
   type FiledMessage,
@@ -19,6 +15,7 @@ import { senderActing } from './sender.ts';
 import type { PageTarget } from './targets.ts';
 
 const MEETINGS_PATH = '/meetings';
+const TRANSIENT_REASONS: ReadonlySet<ErrorReason> = new Set(['stale_version']);
 
 export type Reply = (sentence: ChannelSentenceKey, path: string) => Promise<void>;
 
@@ -34,6 +31,7 @@ export type ChatRun = {
 type Settled = {
   readonly result: FilingResult;
   readonly sentence: ChannelSentenceKey;
+  readonly captureRefused: ChatRefusalReason | null;
   readonly path: string;
 };
 
@@ -52,10 +50,8 @@ const refusalSentences: ReadonlyMap<string, ChannelSentenceKey> = new Map(
   Object.entries(refusalSentenceOf),
 );
 
-const knownRefusals: ReadonlySet<string> = new Set(chatRefusalReasons);
-
-function isChatRefusal(reason: ErrorReason): reason is ChatRefusalReason {
-  return knownRefusals.has(reason);
+function sentenceOf(reason: ChatRefusalReason): ChannelSentenceKey {
+  return refusalSentences.get(reason) ?? 'help';
 }
 
 const nothingCreated = { createdTaskId: null, createdPageId: null, reviewSetId: null };
@@ -67,7 +63,8 @@ function refusal(
 ): Settled {
   return {
     result: { outcome: 'refused', refusalReason: reason, ...page, ...nothingCreated },
-    sentence: refusalSentences.get(reason) ?? 'help',
+    sentence: sentenceOf(reason),
+    captureRefused: null,
     path,
   };
 }
@@ -79,10 +76,11 @@ function settledOf(effect: ChatEffect, target: PageTarget, personId: string): Se
       ? refusal(effect.reason, page, pagePathOf(target.pageId))
       : { unsettled: effect.reason };
   }
-  const { outcome, createdTaskId, createdPageId, reviewSetId } = effect;
+  const { outcome, createdTaskId, createdPageId, reviewSetId, captureRefused } = effect;
   return {
     result: { outcome, refusalReason: null, ...page, createdTaskId, createdPageId, reviewSetId },
     sentence: effect.sentence,
+    captureRefused,
     path: effect.path,
   };
 }
@@ -109,12 +107,25 @@ async function settle(
 async function record(run: ChatRun, settled: Settled): Promise<void> {
   await recordFiling(run.db, run.message, run.word, settled.result);
   await run.reply(settled.sentence, settled.path);
+  const { captureRefused } = settled;
+  if (captureRefused !== null) await run.reply(sentenceOf(captureRefused), settled.path);
   run.logger.info('chat filing', {
     outcome: `chat_${settled.result.outcome}`,
     message_id: run.message.messageId,
     word: run.word,
     refusal_reason: settled.result.refusalReason,
+    capture_refused: captureRefused,
   });
+}
+
+async function unsettled(run: ChatRun, target: PageTarget, reason: ErrorReason): Promise<void> {
+  const fields = { message_id: run.message.messageId, reason };
+  if (TRANSIENT_REASONS.has(reason)) {
+    run.logger.warn('chat filing retried', { outcome: 'chat_filing_retried', ...fields });
+    throw new Error(`chat filing not settled: ${reason}`);
+  }
+  run.logger.warn('chat filing not settled', { outcome: 'chat_filing_failed', ...fields });
+  await run.reply('help', pagePathOf(target.pageId));
 }
 
 async function replayed(run: ChatRun): Promise<boolean> {
@@ -135,15 +146,7 @@ export async function runChatCommand(run: ChatRun, target: PageTarget): Promise<
   }
   if (await replayed(run)) return;
   const settled = await settle(run, target, command);
-  if ('unsettled' in settled) {
-    run.logger.warn('chat filing not settled', {
-      outcome: 'chat_filing_failed',
-      message_id: run.message.messageId,
-      reason: settled.unsettled,
-    });
-    await run.reply('help', pagePathOf(target.pageId));
-    return;
-  }
+  if ('unsettled' in settled) return unsettled(run, target, settled.unsettled);
   await record(run, settled);
 }
 

@@ -59,6 +59,7 @@ function envelopeOf(message: ChatMessage, id: number, principal: Principal): Ing
     payload: {
       trigger: 'mention',
       bot_email: 'harness-bot@chat.example.org',
+      bot_full_name: 'Platform Bot',
       message: {
         id,
         type: 'stream',

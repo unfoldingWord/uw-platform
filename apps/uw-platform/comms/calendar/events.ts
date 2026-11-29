@@ -16,20 +16,25 @@ export async function sourceById(db: Executor, id: string): Promise<CalendarSour
 export async function sourceByChannel(
   db: Executor,
   channelId: string,
+  resourceId: string,
 ): Promise<CalendarSource | null> {
   const [row] = await db
     .select()
     .from(calendarSources)
-    .where(eq(calendarSources.watchChannelId, channelId));
+    .where(
+      or(
+        and(
+          eq(calendarSources.watchChannelId, channelId),
+          eq(calendarSources.watchResourceId, resourceId),
+        ),
+        and(
+          eq(calendarSources.previousWatchChannelId, channelId),
+          eq(calendarSources.previousWatchResourceId, resourceId),
+        ),
+      ),
+    )
+    .limit(1);
   return row ?? null;
-}
-
-export async function sourcesInArea(db: Executor, area: string): Promise<CalendarSource[]> {
-  return db
-    .select()
-    .from(calendarSources)
-    .where(eq(calendarSources.jdArea, area))
-    .orderBy(asc(calendarSources.label));
 }
 
 export async function dirtySources(db: Executor, limit: number): Promise<CalendarSource[]> {

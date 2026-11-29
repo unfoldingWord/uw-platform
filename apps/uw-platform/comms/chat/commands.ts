@@ -4,7 +4,12 @@ import { pgErrorCode } from '@uw/db/errors';
 import { fileIntake } from '../../pages/intake-pages.ts';
 import { suggestTask, type Suggested, type SuggestedTask } from '../../tasks/suggest.ts';
 import { captureLine, type Captured } from './captures.ts';
-import { recordChatOrigin, type FiledMessage } from './filings.ts';
+import {
+  isChatRefusal,
+  recordChatOrigin,
+  type ChatRefusalReason,
+  type FiledMessage,
+} from './filings.ts';
 import { messageUuid } from './ids.ts';
 import { ownerNamed } from './owners.ts';
 import { filedTaskOf, lineOf } from './parse.ts';
@@ -31,6 +36,7 @@ export type ChatEffect =
       readonly createdTaskId: string | null;
       readonly createdPageId: string | null;
       readonly reviewSetId: string | null;
+      readonly captureRefused: ChatRefusalReason | null;
     }
   | { readonly ok: false; readonly reason: ErrorReason };
 
@@ -95,6 +101,7 @@ function filed(context: ChatContext, sentence: ChannelSentenceKey) {
     createdTaskId: null,
     createdPageId: null,
     reviewSetId: null,
+    captureRefused: null,
   } as const;
 }
 
@@ -122,8 +129,10 @@ async function actionCommand(context: ChatContext): Promise<ChatEffect> {
   const task = await fileTask(context);
   if (!task.ok) return task;
   const captured = await capture(context, 'Action items');
-  const reviewSetId = captured.ok ? captured.reviewSetId : null;
-  return { ...filed(context, 'filed_task'), createdTaskId: task.taskId, reviewSetId };
+  const done = { ...filed(context, 'filed_task'), createdTaskId: task.taskId };
+  if (captured.ok) return { ...done, reviewSetId: captured.reviewSetId };
+  if (isChatRefusal(captured.reason)) return { ...done, captureRefused: captured.reason };
+  return captured;
 }
 
 function capturedEffect(context: ChatContext, captured: Captured): ChatEffect {
