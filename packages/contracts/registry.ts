@@ -2,6 +2,7 @@ import type { ZodType } from 'zod';
 import {
   approvePersonCommandSchema,
   saveProfileBodyCommandSchema,
+  deactivatePersonCommandSchema,
   declinePersonCommandSchema,
   grantRoleCommandSchema,
   revokeRoleCommandSchema,
@@ -13,6 +14,7 @@ import {
   serviceClientIdSchema,
 } from './agent-commands.ts';
 import { jdAreaSchema, jdCategorySchema, jdIdSchema } from './areas.ts';
+import { assistantAccountSchemaRegistry } from './assistant-accounts-registry.ts';
 import {
   bindCredentialCommandSchema,
   confirmRevealCommandSchema,
@@ -224,10 +226,16 @@ import {
 import { recordRunStepReplySchema, submitToGateResultSchema } from './verb-io.ts';
 import { forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
 import { verbGrantSchema, verbGroupSchema } from './verbs.ts';
-import { zulipMessageSchema, zulipOutgoingSchema, zulipTopicSchema } from './zulip.ts';
+import {
+  zulipMessageSchema,
+  zulipOutgoingSchema,
+  zulipRecipientSchema,
+  zulipTopicSchema,
+} from './zulip.ts';
 
 export const schemaRegistry: Record<string, ZodType> = {
   ...collectionSchemaRegistry,
+  ...assistantAccountSchemaRegistry,
   ...measureSchemaRegistry,
   ...storySchemaRegistry,
   ...chartSchemaRegistry,
@@ -274,6 +282,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'revoke-role-command': revokeRoleCommandSchema,
   'approve-person-command': approvePersonCommandSchema,
   'decline-person-command': declinePersonCommandSchema,
+  'deactivate-person-command': deactivatePersonCommandSchema,
   'save-profile-body-command': saveProfileBodyCommandSchema,
   'credential-kind': credentialKindSchema,
   'create-credential-command': createCredentialCommandSchema,
@@ -464,6 +473,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'zulip-topic': zulipTopicSchema,
   'zulip-outgoing': zulipOutgoingSchema,
   'zulip-message': zulipMessageSchema,
+  'zulip-recipient': zulipRecipientSchema,
   'pdf-export-kind': pdfExportKindSchema,
   'pdf-export-status': pdfExportStatusSchema,
   'binder-request': binderRequestSchema,

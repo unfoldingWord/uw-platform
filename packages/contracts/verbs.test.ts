@@ -73,10 +73,23 @@ const firstVerbs = [
   'submit_to_gate',
   'record_run_step',
   'get_health',
+  'set_reminder',
+  'cancel_reminder',
+  'list_reminders',
+  'read_my_calendar',
+  'find_free_time',
+  'hold_time',
+  'release_hold',
+  'propose_email',
+  'propose_invite',
+  'propose_page_append',
+  'search_web',
+  'read_web_page',
+  'find_flights',
 ];
 
 describe('CT-2 the verb registry', () => {
-  it('registers the thirteen verbs of PRD section 8.2, attach_file, render_pdf, the four collection verbs, the seven measure verbs, render_chart and the four story verbs', () => {
+  it('registers the thirteen verbs of PRD section 8.2, attach_file, render_pdf, the four collection verbs, the thirteen assistant verbs, the seven measure verbs, render_chart and the four story verbs', () => {
     expect(names()).toEqual([...firstVerbs, ...measureAndChartVerbs, ...storyVerbs]);
     expect(names()).toEqual([...verbNames]);
   });
@@ -90,9 +103,25 @@ describe('CT-2 the verb registry', () => {
     expect(findVerb('resolve_policies')).toBeUndefined();
   });
 
-  it('serves every verb in v1 except the two role-gated ones and the measure verbs not yet handled', () => {
+  it('serves every verb in v1 except the two role-gated ones and the assistant ones', () => {
     const unserved = verbRegistry.filter((entry) => !entry.servedInV1).map((entry) => entry.name);
-    expect(unserved).toEqual(['list_gifts', 'create_draft_journal_entry']);
+    expect(unserved).toEqual([
+      'list_gifts',
+      'create_draft_journal_entry',
+      'set_reminder',
+      'cancel_reminder',
+      'list_reminders',
+      'read_my_calendar',
+      'find_free_time',
+      'hold_time',
+      'release_hold',
+      'propose_email',
+      'propose_invite',
+      'propose_page_append',
+      'search_web',
+      'read_web_page',
+      'find_flights',
+    ]);
   });
 
   it('declares every grant in a shape verbGrantSchema accepts', () => {
@@ -220,7 +249,7 @@ describe('CT-2 the verb manifest is contract data', () => {
   it('is plain JSON-serialisable contract data', () => {
     const manifest = verbManifest();
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
-    expect(manifest).toHaveLength(31);
+    expect(manifest).toHaveLength(44);
   });
 
   it('serialises the registry with its Zod schemas stripped', () => {
