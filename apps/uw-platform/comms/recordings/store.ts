@@ -20,12 +20,13 @@ export type RecordingStore = {
     contentType: string,
   ): Promise<Outcome<StoredRecording, RecordingRefusal>>;
   open(key: string, range: RecordingRange | null): Promise<OpenedRecording | null>;
+  remove(key: string): Promise<void>;
 };
 
 const UNKNOWN_TYPE = 'application/octet-stream';
 
-export function recordingKey(meetingPageId: string, recordingId: string): string {
-  return `recordings/${meetingPageId}/${recordingId}`;
+export function recordingKey(meetingPageId: string, recordingId: string, attempt: string): string {
+  return `recordings/${meetingPageId}/${recordingId}/${attempt}`;
 }
 
 export function hex(digest: ArrayBuffer): string {
@@ -81,6 +82,9 @@ export function memoryRecordings(): RecordingStore {
         size: found.bytes.byteLength,
         contentType: found.contentType,
       };
+    },
+    remove: async (key) => {
+      held.delete(key);
     },
   };
 }

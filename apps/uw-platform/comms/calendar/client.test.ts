@@ -13,7 +13,7 @@ import { CALENDAR_SCOPE, serviceAssertion } from './service-token.ts';
 const at = new Date('2026-11-29T12:00:00.000Z');
 
 async function opened() {
-  const api = await fakeGoogleApi(calendarWorld);
+  const api = await fakeGoogleApi(calendarWorld, () => at);
   const { serviceAccount } = await googleKeyFixture();
   const calendar = calendarApi(serviceAccount, {
     fetcher: api.fetcher,
@@ -101,7 +101,7 @@ describe('the Google Calendar API client writes', () => {
   });
 
   it('answers refused when the service account key is not a PKCS8 key', async () => {
-    const api = await fakeGoogleApi(calendarWorld);
+    const api = await fakeGoogleApi(calendarWorld, () => at);
     const calendar = calendarApi(
       { clientEmail: 'x@example.org', privateKey: 'not a key' },
       { fetcher: api.fetcher, timers: api.timers, now: () => at },

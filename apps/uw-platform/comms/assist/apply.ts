@@ -1,10 +1,11 @@
 import type { AssistLink } from '@uw/contracts';
 import type { Principal } from '@uw/core/principal';
 import type { Database, Transaction } from '@uw/db/client';
+import { pgErrorCode } from '@uw/db/errors';
 import { lockedTask } from '../../tasks/columns.ts';
-import { suggestTask } from '../../tasks/suggest.ts';
-import { meetingEntity, writeEntity } from '../meetings/store.ts';
-import { proposeLink, recordMeetingOrigin } from './links.ts';
+import { suggestTaskIn, type SuggestedTask } from '../../tasks/suggest.ts';
+import { lockedMeeting, meetingEntity, writeEntity } from '../meetings/store.ts';
+import { proposeLink, recordMeetingOrigin, type MeetingOrigin } from './links.ts';
 import { linkFate, type ActionItem } from './replies.ts';
 import type { AssistMeeting } from './sources.ts';
 
@@ -20,6 +21,8 @@ export type AssistWrite = {
 export type LinksApplied = { readonly applied: number; readonly pending: number };
 
 export type PlannedTask = ActionItem & { readonly taskId: string };
+
+const UNIQUE_VIOLATION = '23505';
 
 async function applyOne(
   tx: Transaction,
@@ -56,6 +59,7 @@ export function applyLinks(
 ): Promise<LinksApplied> {
   const ordered = [...links].sort((left, right) => right.confidenceBp - left.confidenceBp);
   return db.transaction(async (tx) => {
+    await lockedMeeting(tx, meeting.pageId);
     let entityNow = await meetingEntity(tx, meeting.pageId);
     let applied = 0;
     let pending = 0;
@@ -76,53 +80,72 @@ export function applyLinks(
   });
 }
 
-async function alreadyMade(db: Database, taskId: string): Promise<boolean> {
-  return db.transaction(async (tx) => (await lockedTask(tx, taskId)) !== null);
-}
-
 export type TaskPlace = {
   readonly meeting: AssistMeeting;
   readonly transcriptPageId: string;
 };
+
+type TaskWrite = Omit<AssistWrite, 'engine' | 'model' | 'newId'>;
+
+function suggestionOf(place: TaskPlace, item: PlannedTask): SuggestedTask {
+  return {
+    taskId: item.taskId,
+    jdArea: place.meeting.jdArea,
+    title: item.title,
+    pageId: place.meeting.pageId,
+    due: item.due,
+    assignees: item.ownerPersonId === null ? [] : [item.ownerPersonId],
+    source: 'meeting',
+    description: item.excerpt,
+  };
+}
+
+function originOf(actor: Principal, place: TaskPlace, item: PlannedTask, at: Date): MeetingOrigin {
+  return {
+    taskId: item.taskId,
+    origin: 'meeting',
+    meetingPageId: place.meeting.pageId,
+    transcriptPageId: place.transcriptPageId,
+    lineNo: item.line,
+    excerpt: item.excerpt,
+    statedDue: item.due,
+    recordedBy: actor.identity,
+    recordedAt: at,
+  };
+}
+
+async function makeOne(
+  db: Database,
+  actor: Principal,
+  place: TaskPlace,
+  item: PlannedTask,
+  write: TaskWrite,
+): Promise<boolean> {
+  try {
+    return await db.transaction(async (tx) => {
+      if ((await lockedTask(tx, item.taskId)) !== null) return false;
+      const stamp = { traceId: write.traceId, at: write.at };
+      const suggested = await suggestTaskIn(tx, actor, suggestionOf(place, item), stamp);
+      if (!suggested.ok) return false;
+      await recordMeetingOrigin(tx, originOf(actor, place, item, write.at));
+      return true;
+    });
+  } catch (error) {
+    if (pgErrorCode(error) !== UNIQUE_VIOLATION) throw error;
+    return false;
+  }
+}
 
 export async function applyActions(
   db: Database,
   actor: Principal,
   place: TaskPlace,
   planned: readonly PlannedTask[],
-  write: Omit<AssistWrite, 'engine' | 'model' | 'newId'>,
+  write: TaskWrite,
 ): Promise<number> {
   let made = 0;
   for (const item of planned) {
-    if (await alreadyMade(db, item.taskId)) continue;
-    const suggested = await suggestTask(
-      db,
-      actor,
-      {
-        taskId: item.taskId,
-        jdArea: place.meeting.jdArea,
-        title: item.title,
-        pageId: place.meeting.pageId,
-        due: item.due,
-        assignees: item.ownerPersonId === null ? [] : [item.ownerPersonId],
-        source: 'meeting',
-        description: item.excerpt,
-      },
-      { traceId: write.traceId, at: write.at },
-    );
-    if (!suggested.ok) continue;
-    await recordMeetingOrigin(db, {
-      taskId: item.taskId,
-      origin: 'meeting',
-      meetingPageId: place.meeting.pageId,
-      transcriptPageId: place.transcriptPageId,
-      lineNo: item.line,
-      excerpt: item.excerpt,
-      statedDue: item.due,
-      recordedBy: actor.identity,
-      recordedAt: write.at,
-    });
-    made += 1;
+    if (await makeOne(db, actor, place, item, write)) made += 1;
   }
   return made;
 }

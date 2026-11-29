@@ -176,7 +176,7 @@ async function provesSeriesInherits(db: Database): Promise<void> {
   const seriesId = must(first.meeting.seriesId);
   await setSeriesEntity(db, seriesId, { entityPageId: project, by: rig.ana.identity, at: NOW });
   const both = calendarOf([weekly, nextWeek]).calendar;
-  await syncSource(deps(db, both), { ...(await source(db, sourceId)), syncToken: null }, 5);
+  await syncSource(deps(db, both), await source(db, sourceId), 5, 'full');
   const next = must((await stored(db, sourceId)).find((row) => row.eventId === 'weekly_2'));
   const inherited = await entityOf(db, next.id);
   expect([inherited.join, inherited.entity]).toEqual(['series', project]);

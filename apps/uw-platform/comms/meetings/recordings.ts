@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { MAX_RECORDING_BYTES, type RecordingState } from '@uw/contracts';
 import type { Executor } from '@uw/db/client';
 import { meetingRecordings } from '@uw/db/schema';
@@ -6,12 +6,19 @@ import type { ZoomFile, ZoomRecordingSet } from '../zoom/client.ts';
 
 export type RecordingRow = typeof meetingRecordings.$inferSelect;
 
-type Stored = { readonly r2Key: string; readonly sha256: string; readonly bytes: number };
+export type PublishedCopy = {
+  readonly r2Key: string;
+  readonly sha256: string;
+  readonly bytes: number;
+  readonly at: Date;
+};
 
-export type RecordingChange =
-  | { readonly state: 'copying' | 'not_wired' | 'too_large' }
-  | { readonly state: 'failed'; readonly failureReason: string }
-  | ({ readonly state: 'stored'; readonly at: Date } & Stored);
+export type RecordingChange = { readonly state: 'not_wired' };
+
+export type ReleasedCopy =
+  { readonly state: 'too_large' } | { readonly state: 'failed'; readonly failureReason: string };
+
+export const COPY_LEASE_MS = 35 * 60 * 1000;
 
 const COPYABLE: readonly RecordingState[] = ['pending', 'copying', 'failed', 'not_wired'];
 
@@ -70,19 +77,6 @@ export async function attachRecordings(
     );
 }
 
-export async function attachRecording(
-  db: Executor,
-  recordingId: string,
-  meetingPageId: string,
-): Promise<boolean> {
-  const rows = await db
-    .update(meetingRecordings)
-    .set({ meetingPageId })
-    .where(and(eq(meetingRecordings.id, recordingId), isNull(meetingRecordings.meetingPageId)))
-    .returning({ id: meetingRecordings.id });
-  return rows.length === 1;
-}
-
 export async function recordingById(db: Executor, id: string): Promise<RecordingRow | null> {
   const [row] = await db.select().from(meetingRecordings).where(eq(meetingRecordings.id, id));
   return row ?? null;
@@ -127,25 +121,91 @@ export async function unmatchedZoomUuids(db: Executor, limit: number): Promise<s
   return rows.map((row) => row.uuid);
 }
 
-function valuesOf(change: RecordingChange) {
-  if (change.state === 'stored') {
-    const { r2Key, sha256, bytes, at } = change;
-    return { state: change.state, r2Key, sha256, bytes, storedAt: at, failureReason: null };
-  }
-  if (change.state === 'failed')
-    return { state: change.state, failureReason: change.failureReason };
-  return { state: change.state, failureReason: null };
+function leaseFree(at: Date) {
+  return or(isNull(meetingRecordings.copyLeaseUntil), lte(meetingRecordings.copyLeaseUntil, at));
 }
 
 export async function changeRecording(
   db: Executor,
   id: string,
   change: RecordingChange,
+  at: Date,
 ): Promise<boolean> {
   const rows = await db
     .update(meetingRecordings)
-    .set(valuesOf(change))
-    .where(and(eq(meetingRecordings.id, id), ne(meetingRecordings.state, 'stored')))
+    .set({ state: change.state, failureReason: null, copyAttempt: null, copyLeaseUntil: null })
+    .where(and(eq(meetingRecordings.id, id), ne(meetingRecordings.state, 'stored'), leaseFree(at)))
+    .returning({ id: meetingRecordings.id });
+  return rows.length === 1;
+}
+
+export async function claimCopy(
+  db: Executor,
+  id: string,
+  claim: { readonly attempt: string; readonly at: Date },
+): Promise<boolean> {
+  const rows = await db
+    .update(meetingRecordings)
+    .set({
+      state: 'copying',
+      failureReason: null,
+      copyAttempt: claim.attempt,
+      copyLeaseUntil: new Date(claim.at.getTime() + COPY_LEASE_MS),
+    })
+    .where(
+      and(
+        eq(meetingRecordings.id, id),
+        inArray(meetingRecordings.state, [...COPYABLE]),
+        leaseFree(claim.at),
+      ),
+    )
+    .returning({ id: meetingRecordings.id });
+  return rows.length === 1;
+}
+
+function heldBy(id: string, attempt: string) {
+  return and(
+    eq(meetingRecordings.id, id),
+    eq(meetingRecordings.copyAttempt, attempt),
+    ne(meetingRecordings.state, 'stored'),
+  );
+}
+
+export async function publishCopy(
+  db: Executor,
+  id: string,
+  attempt: string,
+  stored: PublishedCopy,
+): Promise<boolean> {
+  const { r2Key, sha256, bytes, at } = stored;
+  const rows = await db
+    .update(meetingRecordings)
+    .set({
+      state: 'stored',
+      r2Key,
+      sha256,
+      bytes,
+      storedAt: at,
+      failureReason: null,
+      copyAttempt: null,
+      copyLeaseUntil: null,
+    })
+    .where(heldBy(id, attempt))
+    .returning({ id: meetingRecordings.id });
+  return rows.length === 1;
+}
+
+export async function releaseCopy(
+  db: Executor,
+  id: string,
+  attempt: string,
+  change: ReleasedCopy,
+): Promise<boolean> {
+  const failureReason = change.state === 'failed' ? change.failureReason : null;
+  const rows = await db
+    .update(meetingRecordings)
+    .set({ state: change.state, failureReason, copyAttempt: null, copyLeaseUntil: null })
+    .where(heldBy(id, attempt))
     .returning({ id: meetingRecordings.id });
   return rows.length === 1;
 }

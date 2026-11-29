@@ -12,18 +12,22 @@ import {
 import { topicOfPage } from '../chat/topics.ts';
 import { recordingKey, type RecordingStore } from '../recordings/store.ts';
 import type { ZoomRecordingSet, ZoomRecordings } from '../zoom/client.ts';
-import { meetingActing, watcherActing } from './authority.ts';
+import { hintedMeeting, joinZoomRecording } from './attachments.ts';
+import { meetingActing, recordingSourceHolds, watcherActing } from './authority.ts';
 import { meetingForEvent } from './event-meetings.ts';
 import { soleMatch, ZOOM_JOIN_WINDOW_MS } from './joins.ts';
 import {
-  attachRecordings,
   changeRecording,
+  claimCopy,
   copyableOf,
+  publishCopy,
   recordingById,
   recordingsOfZoom,
+  releaseCopy,
   upsertPendingRecordings,
+  type ReleasedCopy,
 } from './recordings.ts';
-import { meetingByPage, meetingByZoom, setZoomKeys, type MeetingRow } from './store.ts';
+import { meetingByPage, meetingByZoom, type MeetingRow } from './store.ts';
 import { importTranscript, type TranscriptOutcome } from './transcripts.ts';
 
 export type ArtifactsDeps = {
@@ -62,7 +66,10 @@ async function sourceOf(db: Database, meeting: MeetingRow): Promise<CalendarSour
 }
 
 async function actorFor(deps: ArtifactsDeps, meeting: MeetingRow): Promise<Principal | null> {
-  return meetingActing(deps.db, meeting, await sourceOf(deps.db, meeting), deps.now());
+  const at = deps.now();
+  const actor = await meetingActing(deps.db, meeting, await sourceOf(deps.db, meeting), at);
+  if (actor === null) return null;
+  return (await recordingSourceHolds(deps.db, meeting, at)) ? actor : null;
 }
 
 async function viaEvent(deps: ArtifactsDeps, set: ZoomRecordingSet): Promise<MeetingRow | null> {
@@ -83,8 +90,12 @@ async function viaEvent(deps: ArtifactsDeps, set: ZoomRecordingSet): Promise<Mee
   return meetingForEvent(deps, join);
 }
 
-async function meetingFor(deps: ArtifactsDeps, set: ZoomRecordingSet, hint: string | null) {
-  if (hint !== null) return meetingByPage(deps.db, hint);
+async function meetingFor(
+  deps: ArtifactsDeps,
+  set: ZoomRecordingSet,
+  hint: string | null,
+): Promise<MeetingRow | null | 'not_permitted'> {
+  if (hint !== null) return hintedMeeting(deps.db, set, hint, deps.now());
   const keys = { uuid: set.uuid, meetingId: set.meetingId, startedAt: set.startedAt };
   return (await meetingByZoom(deps.db, keys)) ?? viaEvent(deps, set);
 }
@@ -98,14 +109,11 @@ async function resolveZoomMeeting(
   const set = listed.value;
   await upsertPendingRecordings(deps.db, set, { newId: deps.newId, at: deps.now() });
   const meeting = await meetingFor(deps, set, start.meetingPageId);
+  if (meeting === 'not_permitted') return { outcome: 'not_permitted' };
   if (meeting === null) return { outcome: 'unmatched' };
   if ((await actorFor(deps, meeting)) === null) return { outcome: 'not_permitted' };
-  await setZoomKeys(deps.db, meeting.pageId, {
-    uuid: set.uuid,
-    meetingId: set.meetingId,
-    startedAt: set.startedAt,
-  });
-  await attachRecordings(deps.db, set.uuid, meeting.pageId);
+  if ((await joinZoomRecording(deps.db, set, meeting)) === 'conflict')
+    return { outcome: 'not_permitted' };
   return {
     outcome: 'resolved',
     meetingPageId: meeting.pageId,
@@ -113,31 +121,46 @@ async function resolveZoomMeeting(
   };
 }
 
+async function stateNow(deps: ArtifactsDeps, id: string): Promise<RecordingState> {
+  const row = await recordingById(deps.db, id);
+  return row === null ? 'failed' : recordingStateSchema.parse(row.state);
+}
+
+async function released(
+  deps: ArtifactsDeps,
+  id: string,
+  attempt: string,
+  change: ReleasedCopy,
+): Promise<RecordingState> {
+  if (await releaseCopy(deps.db, id, attempt, change)) return change.state;
+  return stateNow(deps, id);
+}
+
+function refusedPut(reason: 'too_large' | 'failed'): ReleasedCopy {
+  return reason === 'too_large'
+    ? { state: 'too_large' }
+    : { state: 'failed', failureReason: reason };
+}
+
 async function streamed(
   deps: ArtifactsDeps & { readonly zoom: ZoomRecordings; readonly store: RecordingStore },
   recording: { readonly id: string; readonly zoomMeetingUuid: string; readonly zoomFileId: string },
   meetingPageId: string,
 ): Promise<RecordingState> {
-  await changeRecording(deps.db, recording.id, { state: 'copying' });
+  const attempt = deps.newId();
+  if (!(await claimCopy(deps.db, recording.id, { attempt, at: deps.now() })))
+    return stateNow(deps, recording.id);
   const opened = await deps.zoom.open(recording.zoomMeetingUuid, recording.zoomFileId);
-  if (!opened.ok) {
-    await changeRecording(deps.db, recording.id, { state: 'failed', failureReason: opened.reason });
-    return 'failed';
-  }
-  const key = recordingKey(meetingPageId, recording.id);
+  if (!opened.ok)
+    return released(deps, recording.id, attempt, { state: 'failed', failureReason: opened.reason });
+  const key = recordingKey(meetingPageId, recording.id, attempt);
   const { stream, length, contentType } = opened.value;
   const put = await deps.store.putStream(key, stream, length, contentType);
-  if (!put.ok) {
-    const change =
-      put.reason === 'too_large'
-        ? { state: 'too_large' as const }
-        : { state: 'failed' as const, failureReason: put.reason };
-    await changeRecording(deps.db, recording.id, change);
-    return change.state;
-  }
-  const stored = { state: 'stored' as const, r2Key: key, ...put.value, at: deps.now() };
-  await changeRecording(deps.db, recording.id, stored);
-  return 'stored';
+  if (!put.ok) return released(deps, recording.id, attempt, refusedPut(put.reason));
+  const stored = { r2Key: key, ...put.value, at: deps.now() };
+  if (await publishCopy(deps.db, recording.id, attempt, stored)) return 'stored';
+  await deps.store.remove(key);
+  return stateNow(deps, recording.id);
 }
 
 async function copyRecording(
@@ -154,8 +177,13 @@ async function copyRecording(
   if ((await actorFor(deps, meeting)) === null) return 'not_permitted';
   const { zoom, store } = deps;
   if (zoom === null || store === null) {
-    await changeRecording(deps.db, recording.id, { state: 'not_wired' });
-    return 'not_wired';
+    const unwired = await changeRecording(
+      deps.db,
+      recording.id,
+      { state: 'not_wired' },
+      deps.now(),
+    );
+    return unwired ? 'not_wired' : stateNow(deps, recording.id);
   }
   return streamed({ ...deps, zoom, store }, recording, meeting.pageId);
 }
@@ -210,7 +238,8 @@ async function announceArtifacts(
 async function markUnwired(deps: ArtifactsDeps, uuid: string): Promise<number> {
   let marked = 0;
   for (const recording of await copyableOf(deps.db, uuid)) {
-    if (await changeRecording(deps.db, recording.id, { state: 'not_wired' })) marked += 1;
+    const at = deps.now();
+    if (await changeRecording(deps.db, recording.id, { state: 'not_wired' }, at)) marked += 1;
   }
   return marked;
 }

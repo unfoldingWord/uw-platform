@@ -1,5 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
-import type { CalendarSyncOutcome } from '@uw/contracts';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '@uw/db/client';
 import { calendarEventAttendees, calendarEvents, calendarSources } from '@uw/db/schema';
 import { personByEmail } from '../../people/directory.ts';
@@ -37,8 +36,13 @@ export async function dirtySources(db: Executor, limit: number): Promise<Calenda
   return db
     .select()
     .from(calendarSources)
-    .where(and(isNotNull(calendarSources.dirtySince), isNull(calendarSources.pausedReason)))
-    .orderBy(asc(calendarSources.dirtySince))
+    .where(
+      and(
+        isNull(calendarSources.pausedReason),
+        or(isNotNull(calendarSources.dirtySince), isNotNull(calendarSources.walkGeneration)),
+      ),
+    )
+    .orderBy(sql`${calendarSources.walkedAt} ASC NULLS FIRST`, asc(calendarSources.dirtySince))
     .limit(limit);
 }
 
@@ -67,6 +71,7 @@ export async function markDirty(db: Executor, sourceId: string, at: Date): Promi
   await db
     .update(calendarSources)
     .set({
+      dirtyGeneration: sql`${calendarSources.dirtyGeneration} + 1`,
       dirtySince: sql`coalesce(${calendarSources.dirtySince}, ${at.toISOString()}::timestamptz)`,
     })
     .where(eq(calendarSources.id, sourceId));
@@ -79,27 +84,19 @@ export async function pauseSource(db: Executor, sourceId: string): Promise<void>
     .where(eq(calendarSources.id, sourceId));
 }
 
-export type SyncRecord = {
-  readonly outcome: CalendarSyncOutcome;
-  readonly syncToken: string | null | undefined;
-  readonly clean: boolean;
-  readonly at: Date;
-};
-
-export async function recordSync(
+export async function recordUnwired(
   db: Executor,
-  sourceId: string,
-  record: SyncRecord,
+  source: Pick<CalendarSource, 'id' | 'dirtyGeneration'>,
+  at: Date,
 ): Promise<void> {
   await db
     .update(calendarSources)
     .set({
-      lastSyncOutcome: record.outcome,
-      lastSyncedAt: record.at,
-      ...(record.syncToken === undefined ? {} : { syncToken: record.syncToken }),
-      ...(record.clean ? { dirtySince: null } : {}),
+      lastSyncOutcome: 'not_wired',
+      lastSyncedAt: at,
+      dirtySince: sql`CASE WHEN ${calendarSources.dirtyGeneration} = ${source.dirtyGeneration} THEN NULL ELSE ${calendarSources.dirtySince} END`,
     })
-    .where(eq(calendarSources.id, sourceId));
+    .where(eq(calendarSources.id, source.id));
 }
 
 async function attendeeRows(eventRowId: string, event: MirroredEvent, db: Executor) {
@@ -132,6 +129,7 @@ export async function upsertEvent(
     etag: event.etag,
     sourceUpdatedAt: event.sourceUpdatedAt,
     syncedAt: row.at,
+    withheld: false,
   };
   const [stored] = await tx
     .insert(calendarEvents)
@@ -164,6 +162,7 @@ export async function eventsWithZoomId(
         gte(calendarEvents.startsAt, around.from),
         lte(calendarEvents.startsAt, around.to),
         sql`${calendarEvents.status} <> 'cancelled'`,
+        eq(calendarEvents.withheld, false),
       ),
     );
 }
@@ -175,25 +174,4 @@ export async function attendeesOf(db: Executor, eventRowIds: readonly string[]) 
     .from(calendarEventAttendees)
     .where(inArray(calendarEventAttendees.eventRowId, [...eventRowIds]))
     .orderBy(asc(calendarEventAttendees.email));
-}
-
-export async function settleUnmirrored(
-  db: Executor,
-  sourceId: string,
-  event: { readonly id: string; readonly status: string },
-): Promise<void> {
-  const where = and(eq(calendarEvents.sourceId, sourceId), eq(calendarEvents.eventId, event.id));
-  const [row] = await db.select({ id: calendarEvents.id }).from(calendarEvents).where(where);
-  if (row === undefined) return;
-  await db.delete(calendarEventAttendees).where(eq(calendarEventAttendees.eventRowId, row.id));
-  await db
-    .update(calendarEvents)
-    .set({
-      summary: '',
-      platformPageIds: [],
-      htmlLink: null,
-      organizerEmail: null,
-      ...(event.status === 'cancelled' ? { status: 'cancelled' } : {}),
-    })
-    .where(eq(calendarEvents.id, row.id));
 }

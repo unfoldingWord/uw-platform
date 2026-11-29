@@ -19,6 +19,7 @@ export const lockKeyPrefixes: readonly string[] = [
   'harness-run-persona:',
   'zulip-topics:',
   'comms-page-topics:',
+  'comms-zoom-recording:',
 ];
 
 export function githubRepoKey(repoId: number): string {
@@ -27,6 +28,10 @@ export function githubRepoKey(repoId: number): string {
 
 export function pageTopicsKey(channel: string): string {
   return `comms-page-topics:${channel.toLowerCase()}`;
+}
+
+export function zoomRecordingKey(zoomMeetingUuid: string): string {
+  return `comms-zoom-recording:${zoomMeetingUuid}`;
 }
 
 export function advisoryLock(key: string): SQL {

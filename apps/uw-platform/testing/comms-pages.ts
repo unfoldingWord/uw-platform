@@ -4,8 +4,9 @@ import { createApp } from '../app.tsx';
 import { noGateGitHub } from '../commands/person-deps.ts';
 import {
   attachRecordings,
+  claimCopy,
+  publishCopy,
   recordingsOfMeeting,
-  changeRecording,
   upsertPendingRecordings,
 } from '../comms/meetings/recordings.ts';
 import { recordingKey } from '../comms/recordings/store.ts';
@@ -81,15 +82,13 @@ export async function seedStoredRecording(
   await attachRecordings(db, uuid, meetingPageId);
   const [row] = await recordingsOfMeeting(db, meetingPageId);
   if (row === undefined) throw new Error('the recording was seeded');
-  const key = recordingKey(meetingPageId, row.id);
+  const attempt = randomUUID();
+  const key = recordingKey(meetingPageId, row.id, attempt);
   await bucket.put(key, bytes, { httpMetadata: { contentType: 'audio/mp4' } });
-  const sha256 = '0'.repeat(64);
-  await changeRecording(db, row.id, {
-    state: 'stored',
-    at: RECORDED,
-    r2Key: key,
-    sha256,
-    bytes: bytes.byteLength,
-  });
+  if (!(await claimCopy(db, row.id, { attempt, at: RECORDED })))
+    throw new Error('the seeded recording was claimed');
+  const stored = { r2Key: key, sha256: '0'.repeat(64), bytes: bytes.byteLength, at: RECORDED };
+  if (!(await publishCopy(db, row.id, attempt, stored)))
+    throw new Error('the seeded recording was published');
   return row.id;
 }

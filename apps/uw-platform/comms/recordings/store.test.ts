@@ -8,6 +8,12 @@ const encoder = new TextEncoder();
 const key = recordingKey(
   '00000000-0000-4000-8000-0000000254b1',
   '00000000-0000-4000-8000-0000000254c1',
+  '00000000-0000-4000-8000-0000000254d1',
+);
+const otherAttempt = recordingKey(
+  '00000000-0000-4000-8000-0000000254b1',
+  '00000000-0000-4000-8000-0000000254c1',
+  '00000000-0000-4000-8000-0000000254d2',
 );
 
 function chunked(parts: readonly string[]): ReadableStream<Uint8Array> {
@@ -44,6 +50,29 @@ function storing(open: () => RecordingStore): void {
     expect(opened?.size).toBe(8);
     expect(opened && (await new Response(opened.body).text())).toBe('cde');
     expect(await store.open('recordings/missing', null)).toBeNull();
+  });
+
+  it('removes one attempt key and leaves another attempt of the same recording', async () => {
+    const store = open();
+    await store.putStream(key, chunked(['abcdefgh']), 8, 'audio/mp4');
+    await store.putStream(otherAttempt, chunked(['ijklmnop']), 8, 'audio/mp4');
+    await store.remove(key);
+    expect(await store.open(key, null)).toBeNull();
+    const kept = await store.open(otherAttempt, null);
+    expect(kept && (await new Response(kept.body).text())).toBe('ijklmnop');
+  });
+}
+
+function failingOwnKey(open: () => RecordingStore): void {
+  it('a failed put clears only its own attempt key, never another attempt', async () => {
+    const store = open();
+    await store.putStream(otherAttempt, chunked(['ijklmnop']), 8, 'audio/mp4');
+    expect(await store.putStream(key, chunked(['abc']), 8, 'audio/mp4')).toEqual({
+      ok: false,
+      reason: 'failed',
+    });
+    expect(await store.open(key, null)).toBeNull();
+    expect(await store.open(otherAttempt, null)).not.toBeNull();
   });
 }
 
@@ -94,6 +123,7 @@ function describeRecordingStore(adapter: string, open: () => RecordingStore): vo
   describe(`CM-9 recording store contract on ${adapter}`, () => {
     storing(open);
     refusing(open);
+    failingOwnKey(open);
   });
 }
 
@@ -109,9 +139,9 @@ describe('the R2 recording store', () => {
     expect(bucket.putValues).toEqual(['stream']);
   });
 
-  it('keys a recording under recordings/<meeting page>/<recording>', () => {
+  it('keys a recording attempt under recordings/<meeting page>/<recording>/<attempt>', () => {
     expect(key).toBe(
-      'recordings/00000000-0000-4000-8000-0000000254b1/00000000-0000-4000-8000-0000000254c1',
+      'recordings/00000000-0000-4000-8000-0000000254b1/00000000-0000-4000-8000-0000000254c1/00000000-0000-4000-8000-0000000254d1',
     );
   });
 });

@@ -64,7 +64,11 @@ export async function seedTaskOrigin(db: Executor, origin: SeedOrigin): Promise<
   await db.insert(taskOrigins).values({ ...rest, recordedAt: at });
 }
 
-export async function seedUnmatchedRecording(db: Executor, at: Date): Promise<string> {
+export async function seedUnmatchedRecording(
+  db: Executor,
+  at: Date,
+  hostEmail = 'host@example.org',
+): Promise<string> {
   const id = randomUUID();
   await db.insert(meetingRecordings).values({
     id,
@@ -75,7 +79,7 @@ export async function seedUnmatchedRecording(db: Executor, at: Date): Promise<st
     contentType: 'video/mp4',
     bytes: 1024,
     state: 'pending',
-    hostEmail: 'host@example.org',
+    hostEmail,
     recordedFrom: at,
     recordedTo: new Date(at.getTime() + 2_640_000),
   });

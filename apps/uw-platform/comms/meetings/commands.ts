@@ -7,6 +7,7 @@ import {
 } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
+import type { Transaction } from '@uw/db/client';
 import { readPage } from '../../pages/store.ts';
 import { setTranscriptSpeakers } from '../../pages/transcript-pages.ts';
 import { personById } from '../../people/directory.ts';
@@ -18,8 +19,10 @@ import {
   type CreateDeps,
   type MeetingCommandResult,
 } from './create.ts';
-import { attachRecording, recordingById, retryableRecording } from './recordings.ts';
-import { meetingByPage, setSeriesEntity, writeEntity } from './store.ts';
+import { attachZoomRecording } from './attachments.ts';
+import { holdsRecordingSource } from './authority.ts';
+import { recordingById, retryableRecording } from './recordings.ts';
+import { lockedMeeting, meetingByPage, setSeriesEntity, writeEntity } from './store.ts';
 
 export type MeetingCommandDeps = CreateDeps &
   Pick<WatchDeps, 'watchToken' | 'pushAddress'> & { readonly artifacts: ArtifactsStarter | null };
@@ -55,17 +58,17 @@ const setMeetingEntity: Run<'set_meeting_entity'> = async (deps, actor, command)
   if (entity !== null && (await readPage(deps.db, actor, entity, at)) === null) {
     return { ok: false, reason: 'page_not_found' };
   }
-  await deps.db.transaction(async (tx) => {
-    await writeEntity(tx, meeting.pageId, { entityPageId: entity, join: 'person' });
-    if (command.applyToSeries && meeting.seriesId !== null) {
-      await setSeriesEntity(tx, meeting.seriesId, { entityPageId: entity, by: actor.identity, at });
+  const seriesId = await deps.db.transaction(async (tx) => {
+    const locked = await lockedMeeting(tx, meeting.pageId);
+    if (locked === null) return undefined;
+    await writeEntity(tx, locked.pageId, { entityPageId: entity, join: 'person' });
+    if (command.applyToSeries && locked.seriesId !== null) {
+      await setSeriesEntity(tx, locked.seriesId, { entityPageId: entity, by: actor.identity, at });
     }
+    return locked.seriesId;
   });
-  return {
-    ok: true,
-    id: meeting.pageId,
-    detail: meeting.seriesId === null ? null : meeting.seriesId,
-  };
+  if (seriesId === undefined) return { ok: false, reason: 'meeting_not_found' };
+  return { ok: true, id: meeting.pageId, detail: seriesId };
 };
 
 const mapSpeaker: Run<'map_speaker'> = async (deps, actor, command) => {
@@ -101,18 +104,38 @@ async function startArtifacts(deps: MeetingCommandDeps, uuid: string, meetingPag
   return 'started';
 }
 
-const attach: Run<'attach_recording'> = async (deps, actor, command) => {
-  const recording = await recordingById(deps.db, command.recordingId);
+type Attached =
+  | { readonly ok: true; readonly zoomMeetingUuid: string; readonly meetingPageId: string }
+  | Extract<MeetingCommandResult, { readonly ok: false }>;
+
+async function attachUnder(
+  tx: Transaction,
+  actor: Principal,
+  command: CommsCommandOf<'attach_recording'>,
+  at: Date,
+): Promise<Attached> {
+  const recording = await recordingById(tx, command.recordingId);
   if (recording === null) return { ok: false, reason: 'recording_not_found' };
-  const meeting = await meetingByPage(deps.db, command.meetingPageId);
+  const meeting = await meetingByPage(tx, command.meetingPageId);
   if (meeting === null) return { ok: false, reason: 'meeting_not_found' };
-  if (!writes(actor, meeting.jdArea, deps.now())) return { ok: false, reason: 'not_permitted' };
+  if (!writes(actor, meeting.jdArea, at) || !holdsRecordingSource(actor, recording.hostEmail, at)) {
+    return { ok: false, reason: 'not_permitted' };
+  }
   if (recording.meetingPageId !== null && recording.meetingPageId !== meeting.pageId) {
     return { ok: false, reason: 'invalid_value' };
   }
-  await attachRecording(deps.db, recording.id, meeting.pageId);
-  const started = await startArtifacts(deps, recording.zoomMeetingUuid, meeting.pageId);
-  return { ok: true, id: recording.id, detail: started };
+  const uuid = recording.zoomMeetingUuid;
+  const attached = await attachZoomRecording(tx, uuid, meeting.pageId, actor.identity);
+  if ('conflict' in attached) return { ok: false, reason: 'invalid_value' };
+  return { ok: true, zoomMeetingUuid: uuid, meetingPageId: meeting.pageId };
+}
+
+const attach: Run<'attach_recording'> = async (deps, actor, command) => {
+  const at = deps.now();
+  const attached = await deps.db.transaction((tx) => attachUnder(tx, actor, command, at));
+  if (!attached.ok) return attached;
+  const started = await startArtifacts(deps, attached.zoomMeetingUuid, attached.meetingPageId);
+  return { ok: true, id: command.recordingId, detail: started };
 };
 
 const retryCopy: Run<'retry_recording_copy'> = async (deps, actor, command) => {

@@ -1,11 +1,11 @@
-import { asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import {
   calendarSyncOutcomeSchema,
   recordingStateSchema,
   type CalendarSyncOutcome,
   type RecordingState,
 } from '@uw/contracts';
-import { adminAreas, can } from '@uw/core/acl';
+import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import { calendarSources, meetingRecordings, pages } from '@uw/db/schema';
@@ -94,13 +94,20 @@ export async function calendarTotals(db: Executor, at: Date): Promise<CalendarTo
   };
 }
 
+function hostedBy(actor: Principal, at: Date): SQL | undefined | null {
+  if (actor.kind !== 'person') return null;
+  if (can(actor, 'admin', { kind: 'org' }, at)) return undefined;
+  if (actor.email === null) return null;
+  return sql`lower(${meetingRecordings.hostEmail}) = ${actor.email.toLowerCase()}`;
+}
+
 export async function unmatchedRecordings(
   db: Executor,
   actor: Principal,
   at: Date,
 ): Promise<UnmatchedRecording[]> {
-  const admin = adminAreas(actor, at);
-  if (admin.kind === 'some' && admin.areas.length === 0) return [];
+  const host = hostedBy(actor, at);
+  if (host === null) return [];
   const rows = await db
     .select({
       recordingId: meetingRecordings.id,
@@ -111,7 +118,7 @@ export async function unmatchedRecordings(
       recordedTo: meetingRecordings.recordedTo,
     })
     .from(meetingRecordings)
-    .where(isNull(meetingRecordings.meetingPageId))
+    .where(and(isNull(meetingRecordings.meetingPageId), host))
     .orderBy(desc(meetingRecordings.recordedFrom))
     .limit(RECORDING_LIMIT);
   return rows.map((row) => ({ ...row, state: recordingStateSchema.parse(row.state) }));

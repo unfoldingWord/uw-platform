@@ -5,10 +5,12 @@ import { ensureMeetingPage } from '../../pages/meeting-pages.ts';
 import { readPage } from '../../pages/store.ts';
 import { personByEmail } from '../../people/directory.ts';
 import type { CalendarEventRow, CalendarSource } from '../calendar/events.ts';
+import { derivedUuid } from '../chat/ids.ts';
 import { CASCADE_TYPES, entityDecision, type EntityOffer } from './joins.ts';
 import {
   ensureSeries,
   insertMeeting,
+  lockedMeeting,
   meetingByEvent,
   meetingByPage,
   meetingEntity,
@@ -94,14 +96,17 @@ async function refresh(deps: JoinDeps, join: EventJoin, meeting: MeetingRow): Pr
   const seriesEntity = await joinSeries(deps, join, meeting);
   const offers = await offersFor(deps, join, seriesEntity);
   await deps.db.transaction(async (tx) => {
+    const locked = await lockedMeeting(tx, meeting.pageId);
+    if (locked === null) return;
     await setCalendarFacts(tx, meeting.pageId, {
       startsAt: join.event.startsAt,
       endsAt: join.event.endsAt,
       timeZone: join.event.timeZone,
       calendarEventRowId: join.event.id,
+      zoomMeetingId: join.event.zoomMeetingId,
     });
     const current = {
-      join: entityJoinSchema.parse(meeting.entityJoin),
+      join: entityJoinSchema.parse(locked.entityJoin),
       entityPageId: await meetingEntity(tx, meeting.pageId),
     };
     const decision = entityDecision(current, offers);
@@ -117,7 +122,7 @@ async function created(deps: JoinDeps, join: EventJoin): Promise<MeetingRow | nu
     deps.db,
     watcher,
     {
-      pageId: deps.newId(),
+      pageId: await derivedUuid(`calendar-event:${event.id}:meeting-page`),
       requestId: deps.newId(),
       jdArea: source.jdArea,
       title: event.summary.trim() === '' ? 'Meeting' : event.summary,

@@ -3,7 +3,7 @@ import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Database, Transaction } from '@uw/db/client';
 import { readPage } from '../../pages/store.ts';
-import { meetingByPage, meetingEntity, writeEntity } from '../meetings/store.ts';
+import { lockedMeeting, meetingByPage, meetingEntity, writeEntity } from '../meetings/store.ts';
 import { lockedSuggestion, settleSuggestion, type SuggestionRow } from './links.ts';
 import { activeCorrelator } from './persona.ts';
 
@@ -129,6 +129,7 @@ async function undoWithin(
   if ('ok' in row) return row;
   if (row.state !== 'applied') return { ok: false, reason: 'link_suggestion_settled' };
   await settleSuggestion(tx, row.id, { state: 'undone', decidedBy: actor.identity, decidedAt: at });
+  await lockedMeeting(tx, row.meetingPageId);
   if ((await meetingEntity(tx, row.meetingPageId)) === row.entityPageId) {
     await writeEntity(tx, row.meetingPageId, { entityPageId: null, join: 'none' });
   }

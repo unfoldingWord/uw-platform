@@ -62,6 +62,13 @@ export const calendarSources = declareTable(
     lastSyncedAt: instant('last_synced_at'),
     lastSyncOutcome: text('last_sync_outcome').notNull().default('not_wired'),
     pausedReason: text('paused_reason'),
+    pageToken: text('page_token'),
+    dirtyGeneration: bigint('dirty_generation', { mode: 'number' }).notNull().default(0),
+    walkGeneration: bigint('walk_generation', { mode: 'number' }),
+    fullScanStartedAt: instant('full_scan_started_at'),
+    walkedAt: instant('walked_at'),
+    walkClaim: uuid('walk_claim'),
+    walkClaimedUntil: instant('walk_claimed_until'),
   },
   internalNever,
   (t) => [
@@ -77,6 +84,15 @@ export const calendarSources = declareTable(
     check('calendar_sources_area_form', matches(t.jdArea, JD_AREA_PATTERN)),
     check('calendar_sources_label_given', sql`length(btrim(${t.label})) BETWEEN 1 AND 200`),
     index('calendar_sources_watch_channel').on(t.watchChannelId),
+    check('calendar_sources_dirty_generation_nonnegative', sql`${t.dirtyGeneration} >= 0`),
+    check(
+      'calendar_sources_walk_cursor_in_walk',
+      sql`(${t.pageToken} IS NULL AND ${t.fullScanStartedAt} IS NULL) OR ${t.walkGeneration} IS NOT NULL`,
+    ),
+    check(
+      'calendar_sources_walk_claim_together',
+      sql`(${t.walkClaim} IS NULL) = (${t.walkClaimedUntil} IS NULL)`,
+    ),
   ],
 );
 
@@ -106,6 +122,7 @@ export const calendarEvents = declareTable(
     etag: text('etag'),
     sourceUpdatedAt: instant('source_updated_at'),
     syncedAt: instant('synced_at').notNull(),
+    withheld: boolean('withheld').notNull().default(false),
   },
   internalCache,
   (t) => [
@@ -114,6 +131,11 @@ export const calendarEvents = declareTable(
     check('calendar_events_summary_bounded', sql`length(${t.summary}) <= 500`),
     index('calendar_events_zoom').on(t.zoomMeetingId, t.startsAt),
     index('calendar_events_recurring').on(t.recurringEventId),
+    index('calendar_events_source_synced').on(t.sourceId, t.syncedAt),
+    check(
+      'calendar_events_withheld_blank',
+      sql`NOT ${t.withheld} OR (${t.summary} = '' AND ${t.zoomMeetingId} IS NULL AND ${t.htmlLink} IS NULL AND ${t.organizerEmail} IS NULL AND cardinality(${t.platformPageIds}) = 0)`,
+    ),
   ],
 );
 
@@ -211,6 +233,9 @@ export const meetingRecordings = declareTable(
     recordedFrom: instant('recorded_from').notNull(),
     recordedTo: instant('recorded_to').notNull(),
     storedAt: instant('stored_at'),
+    attachedBy: text('attached_by'),
+    copyAttempt: uuid('copy_attempt'),
+    copyLeaseUntil: instant('copy_lease_until'),
   },
   internalNever,
   (t) => [
@@ -227,6 +252,18 @@ export const meetingRecordings = declareTable(
     check(
       'meeting_recordings_sha256_form',
       sql`${t.sha256} IS NULL OR ${t.sha256} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'meeting_recordings_attached_by_human',
+      sql`${t.attachedBy} IS NULL OR (${matches(t.attachedBy, HUMAN_IDENTITY_PATTERN)} AND ${t.meetingPageId} IS NOT NULL)`,
+    ),
+    check(
+      'meeting_recordings_lease_paired',
+      sql`(${t.copyAttempt} IS NULL) = (${t.copyLeaseUntil} IS NULL)`,
+    ),
+    check(
+      'meeting_recordings_stored_unleased',
+      sql`${t.state} <> 'stored' OR ${t.copyAttempt} IS NULL`,
     ),
     index('meeting_recordings_meeting').on(t.meetingPageId),
     index('meeting_recordings_zoom_uuid').on(t.zoomMeetingUuid),

@@ -28,7 +28,11 @@ export type CalendarService = {
   ): CalendarOutcome<CalendarChannel>;
   stop(channelId: string, resourceId: string): CalendarOutcome<null>;
   expireSyncTokens(): void;
+  update(calendarId: string, event: GoogleCalendarEvent): void;
+  purge(calendarId: string, eventId: string): void;
 };
+
+export type MemoryCalendar = CalendarSubject & Pick<CalendarService, 'update' | 'purge'>;
 
 function pageOf(
   entries: readonly Entry[],
@@ -54,6 +58,22 @@ function sinceOf(syncToken: string | null, epoch: number): number | 'expired' | 
   const match = /^sync-(\d+)-(\d+)$/.exec(syncToken);
   if (match === null || Number(match[1]) !== epoch) return 'expired';
   return Number(match[2]);
+}
+
+function edits(
+  calendars: Map<string, Entry[]>,
+  nextVersion: () => number,
+): Pick<CalendarService, 'update' | 'purge'> {
+  return {
+    update: (calendarId, event) => {
+      const kept = (calendars.get(calendarId) ?? []).filter((entry) => entry.event.id !== event.id);
+      calendars.set(calendarId, [...kept, { event, version: nextVersion() }]);
+    },
+    purge: (calendarId, eventId) => {
+      const kept = (calendars.get(calendarId) ?? []).filter((entry) => entry.event.id !== eventId);
+      calendars.set(calendarId, kept);
+    },
+  };
 }
 
 export function calendarService(world: CalendarWorld): CalendarService {
@@ -100,10 +120,11 @@ export function calendarService(world: CalendarWorld): CalendarService {
     expireSyncTokens: () => {
       epoch += 1;
     },
+    ...edits(calendars, () => ++version),
   };
 }
 
-export function memoryCalendar(world: CalendarWorld): CalendarSubject {
+export function memoryCalendar(world: CalendarWorld): MemoryCalendar {
   const service = calendarService(world);
   let failure: CalendarFailure | null = null;
   const run = async <T>(work: () => CalendarOutcome<T>): Promise<CalendarOutcome<T>> => {
@@ -124,5 +145,7 @@ export function memoryCalendar(world: CalendarWorld): CalendarSubject {
       failure = next;
     },
     expireSyncTokens: service.expireSyncTokens,
+    update: service.update,
+    purge: service.purge,
   };
 }

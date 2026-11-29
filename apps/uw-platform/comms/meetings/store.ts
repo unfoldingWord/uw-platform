@@ -14,6 +14,11 @@ export async function meetingByPage(db: Executor, pageId: string): Promise<Meeti
   return row ?? null;
 }
 
+export async function lockedMeeting(tx: Transaction, pageId: string): Promise<MeetingRow | null> {
+  const [row] = await tx.select().from(meetings).where(eq(meetings.pageId, pageId)).for('update');
+  return row ?? null;
+}
+
 export async function meetingByEvent(db: Executor, eventRowId: string): Promise<MeetingRow | null> {
   const [row] = await db.select().from(meetings).where(eq(meetings.calendarEventRowId, eventRowId));
   return row ?? null;
@@ -55,7 +60,7 @@ type Times = { readonly startsAt: Date; readonly endsAt: Date; readonly timeZone
 export async function setCalendarFacts(
   tx: Executor,
   pageId: string,
-  facts: Times & { readonly calendarEventRowId: string },
+  facts: Times & { readonly calendarEventRowId: string; readonly zoomMeetingId?: string | null },
 ): Promise<void> {
   await tx
     .update(meetings)
@@ -64,6 +69,7 @@ export async function setCalendarFacts(
       endsAt: facts.endsAt,
       timeZone: sql`coalesce(${facts.timeZone}::text, ${meetings.timeZone})`,
       calendarEventRowId: sql`coalesce(${meetings.calendarEventRowId}, ${facts.calendarEventRowId}::uuid)`,
+      zoomMeetingId: sql`coalesce(${meetings.zoomMeetingId}, ${facts.zoomMeetingId ?? null}::text)`,
     })
     .where(eq(meetings.pageId, pageId));
 }
@@ -96,9 +102,32 @@ export async function writeEntity(
   pageId: string,
   entity: { readonly entityPageId: string | null; readonly join: EntityJoin },
 ): Promise<void> {
+  await lockedMeeting(tx, pageId);
   const targets = entity.entityPageId === null ? [] : [entity.entityPageId];
   await setRelationLinks(tx, pageId, MEETING_ENTITY_REL, targets);
   await tx.update(meetings).set({ entityJoin: entity.join }).where(eq(meetings.pageId, pageId));
+}
+
+export async function clearPendingZoomJoin(
+  tx: Transaction,
+  eventRowId: string,
+  fallbackEntityPageId: string | null,
+): Promise<MeetingRow | null> {
+  const [row] = await tx
+    .select()
+    .from(meetings)
+    .where(eq(meetings.calendarEventRowId, eventRowId))
+    .for('update');
+  if (row === undefined) return null;
+  await tx
+    .update(meetings)
+    .set({ zoomMeetingId: null })
+    .where(and(eq(meetings.pageId, row.pageId), isNull(meetings.zoomMeetingUuid)));
+  if (row.entityJoin === 'agenda_link') {
+    const join = fallbackEntityPageId === null ? 'none' : 'calendar_source';
+    await writeEntity(tx, row.pageId, { entityPageId: fallbackEntityPageId, join });
+  }
+  return row;
 }
 
 export type SeriesKey = {

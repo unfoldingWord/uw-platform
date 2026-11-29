@@ -165,11 +165,22 @@ function textsOf(event: GoogleCalendarEvent, appOrigin: string | null) {
   };
 }
 
+export type UnmirroredReason = 'private' | 'unspannable';
+
+function withheldFrom(event: GoogleCalendarEvent): boolean {
+  return event.visibility === 'private' || event.visibility === 'confidential';
+}
+
+export function unmirroredReason(event: GoogleCalendarEvent): UnmirroredReason | null {
+  if (withheldFrom(event)) return 'private';
+  return spanOf(event) === null ? 'unspannable' : null;
+}
+
 export function mirroredEventOf(
   event: GoogleCalendarEvent,
   appOrigin: string | null,
 ): MirroredEvent | null {
-  if (event.visibility === 'private' || event.visibility === 'confidential') return null;
+  if (withheldFrom(event)) return null;
   const span = spanOf(event);
   if (span === null) return null;
   return {

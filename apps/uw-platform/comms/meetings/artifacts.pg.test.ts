@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { MAX_RECORDING_BYTES, type GoogleCalendarEvent } from '@uw/contracts';
 import type { Database } from '@uw/db/client';
-import { meetingRecordings, meetings, pages } from '@uw/db/schema';
+import { meetingRecordings, meetings, pages, roleGrants } from '@uw/db/schema';
 import { seedPage } from '@uw/db/test-seed';
 import { testServer, withAppDatabase } from '../../testing/postgres.ts';
 import type { CalendarApi } from '../calendar/client.ts';
@@ -187,7 +187,9 @@ async function provesStreamedCopy(db: Database): Promise<void> {
   const audio = must(rows.find((row) => row.fileKind === 'audio'));
   const video = must(rows.find((row) => row.fileKind === 'video'));
   expect([audio.state, audio.sha256, audio.bytes]).toEqual(['stored', sha('audio bytes'), 11]);
-  expect(audio.r2Key).toBe(`recordings/${must(audio.meetingPageId)}/${audio.id}`);
+  expect(must(audio.r2Key).startsWith(`recordings/${must(audio.meetingPageId)}/${audio.id}/`)).toBe(
+    true,
+  );
   const opened = must(await store.open(must(audio.r2Key), null));
   expect(await new Response(opened.body).text()).toBe('audio bytes');
   expect([video.state, video.bytes, video.r2Key]).toEqual(['too_large', null, null]);
@@ -265,6 +267,83 @@ async function provesNoStepWithoutWrite(db: Database): Promise<void> {
   expect((await recordings(db)).map((row) => row.state)).toEqual(['not_wired', 'not_wired']);
 }
 
+function counted(): { readonly store: RecordingStore; readonly puts: string[] } {
+  const real = memoryRecordings();
+  const puts: string[] = [];
+  const store: RecordingStore = {
+    ...real,
+    putStream: async (key, stream, length, contentType) => {
+      puts.push(key);
+      return real.putStream(key, stream, length, contentType);
+    },
+  };
+  return { store, puts };
+}
+
+async function provesUnjoinedHintRefused(db: Database): Promise<void> {
+  const rig = await rigOf(db);
+  const pageId = await seedMeetingBy(db, rig.ana.identity);
+  const { store, puts } = counted();
+  const start = { zoomMeetingUuid: UUID, meetingPageId: pageId };
+  expect(await runMeetingArtifacts(deps(db, memoryZoom(world).zoom, store), start, direct)).toBe(
+    'not_permitted',
+  );
+  expect((await recordings(db)).map((row) => row.meetingPageId)).toEqual([null, null]);
+  const meeting = must((await db.select().from(meetings))[0]);
+  expect([meeting.zoomMeetingUuid, puts]).toEqual([null, []]);
+}
+
+type Lost = 'holds' | 'revoked' | 'host_changed';
+
+async function attachedBy(db: Database, rig: Rig, lost: Lost): Promise<string> {
+  const pageId = await seedMeetingBy(db, rig.ana.identity);
+  const files = ['file-audio-1', 'file-video-1'];
+  await db.insert(meetingRecordings).values(
+    files.map((fileId, index) => ({
+      id: randomUUID(),
+      meetingPageId: pageId,
+      attachedBy: rig.ben.identity,
+      zoomMeetingUuid: UUID,
+      zoomFileId: fileId,
+      fileKind: index === 0 ? 'audio' : 'video',
+      contentType: index === 0 ? 'audio/mp4' : 'video/mp4',
+      bytes: 11,
+      state: 'pending',
+      hostEmail: lost === 'host_changed' && index === 1 ? emailOf(rig.vic) : emailOf(rig.ben),
+      recordedFrom: new Date('2026-11-20T15:20:00.000Z'),
+      recordedTo: new Date('2026-11-20T16:20:00.000Z'),
+    })),
+  );
+  if (lost === 'revoked') {
+    await db
+      .update(roleGrants)
+      .set({ revokedAt: new Date('2026-06-01T00:00:00.000Z') })
+      .where(eq(roleGrants.personId, idOf(rig.ben)));
+  }
+  return pageId;
+}
+
+function provesAttacherMustHold(lost: Lost) {
+  return async (db: Database): Promise<void> => {
+    const rig = await rigOf(db);
+    const pageId = await attachedBy(db, rig, lost);
+    const { store, puts } = counted();
+    const start = { zoomMeetingUuid: UUID, meetingPageId: pageId };
+    const outcome = await runMeetingArtifacts(
+      deps(db, memoryZoom(world).zoom, store),
+      start,
+      direct,
+    );
+    const states = (await recordings(db)).map((row) => row.state);
+    if (lost === 'holds') {
+      expect([outcome, states, puts.length]).toEqual(['finished', ['stored', 'stored'], 2]);
+      return;
+    }
+    expect([outcome, states, puts]).toEqual(['not_permitted', ['pending', 'pending'], []]);
+    expect(await db.select().from(pages).where(eq(pages.type, 'transcript'))).toEqual([]);
+  };
+}
+
 describe.skipIf(!testServer)('#254 meeting artifacts', () => {
   it('CM-13 a zoom recording joins its event by zoom id within two hours, and not when two events match', async () => {
     await withAppDatabase(provesSoleEventJoins);
@@ -278,4 +357,10 @@ describe.skipIf(!testServer)('#254 meeting artifacts', () => {
     withAppDatabase(provesTranscriptOnce));
   it('a meeting whose creator lost write gets no step, and no Zoom configuration is not_wired', () =>
     withAppDatabase(provesNoStepWithoutWrite));
+  it('a run naming a meeting the recording is not joined to, or whose attacher lost the source, attaches, keys and copies nothing', async () => {
+    await withAppDatabase(provesUnjoinedHintRefused);
+    await withAppDatabase(provesAttacherMustHold('holds'));
+    await withAppDatabase(provesAttacherMustHold('revoked'));
+    await withAppDatabase(provesAttacherMustHold('host_changed'));
+  });
 });

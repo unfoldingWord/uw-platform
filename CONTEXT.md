@@ -770,6 +770,18 @@ _Avoid_: video (alone, audio is a recording too), attachment, media
 One event of a watched calendar, mirrored by its event id into the `calendar_events` read model with its attendees. A private event is never stored. Calendar times win over the meeting's own.
 _Avoid_: meeting (that is the page), appointment, invite
 
+**Withheld event**:
+A calendar event row whose details the platform no longer holds, because the event turned private, came without a valid time, or a complete full scan no longer listed it: its summary, links, organizer, attendees and Zoom id are blank, and nothing new is derived from it. What its meeting already captured stays (ADR 0047).
+_Avoid_: deleted event, hidden event, redacted event
+
+**Calendar walk**:
+One sync of a watched calendar from its first page to the page that carries a new sync token, possibly over several runs: claimed by one run at a time under a lease, with its page cursor saved after every page. A second run on a claimed calendar is busy and moves nothing (ADR 0047).
+_Avoid_: pass (alone), job, crawl
+
+**Full scan**:
+A calendar walk that lists the whole calendar with no sync token, started by a 410 or by the nightly job. Only a complete full scan withdraws the rows it did not list; a partial one withdraws nothing (ADR 0047).
+_Avoid_: full sync, resync (alone), reindex
+
 **Watched calendar**:
 A Google calendar an area admin has asked the platform to follow: a row of `calendar_sources` with its area, an optional default entity and the person watching it, whose re-read grants the sync acts under. A watcher who loses write pauses it.
 _Avoid_: calendar subscription, calendar feed, integration

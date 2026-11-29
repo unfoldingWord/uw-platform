@@ -49,7 +49,7 @@ async function refusalOf(
   return (await allActive(tx, task.assignees)) ? null : 'person_not_found';
 }
 
-async function suggestTaskWithin(
+export async function suggestTaskIn(
   tx: Transaction,
   actor: Principal,
   input: SuggestedTask,
@@ -79,5 +79,5 @@ export function suggestTask(
   input: SuggestedTask,
   write: Write,
 ): Promise<Suggested> {
-  return db.transaction((tx) => suggestTaskWithin(tx, actor, input, write));
+  return db.transaction((tx) => suggestTaskIn(tx, actor, input, write));
 }

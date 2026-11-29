@@ -18,6 +18,10 @@ const task = '00000000-0000-4000-8000-000000254a07';
 const check = '00000000-0000-4000-8000-000000254a08';
 const stored = '00000000-0000-4000-8000-000000254a09';
 const copying = '00000000-0000-4000-8000-000000254a0a';
+const loose = '00000000-0000-4000-8000-000000254a0b';
+const otherMeeting = '00000000-0000-4000-8000-000000254a0c';
+const source = '00000000-0000-4000-8000-000000254a0d';
+const event = '00000000-0000-4000-8000-000000254a0e';
 const person = 'human:00000000-0000-4000-8000-000000254a0f';
 
 async function refusal(work: PromiseLike<unknown>) {
@@ -78,6 +82,21 @@ async function seed(db: Db): Promise<void> {
     VALUES (${check}, '30-39', '30-39 Comms', now(), 'in_step', '{}', '{}', 0)`);
   await insertRecording(db, stored, 'stored');
   await insertRecording(db, copying, 'copying');
+  await seedReview(db);
+}
+
+async function seedReview(db: Db): Promise<void> {
+  await insertPage(db, otherMeeting, 'meeting', 'meeting-2026-11-21-other', 'Agenda');
+  await db.execute(sql`INSERT INTO meeting_recordings (id, zoom_meeting_uuid, zoom_file_id,
+      file_kind, content_type, state, recorded_from, recorded_to)
+    VALUES (${loose}, 'uuid-2==', ${loose}, 'audio', 'audio/mp4', 'pending', now(), now())`);
+  await db.execute(sql`INSERT INTO calendar_sources (id, google_calendar_id, jd_area, label,
+      watched_by)
+    VALUES (${source}, 'team@example.org', '30-39', 'Team', ${person})`);
+  await db.execute(sql`INSERT INTO calendar_events (id, source_id, event_id, status, summary,
+      starts_at, ends_at, zoom_meeting_id, synced_at)
+    VALUES (${event}, ${source}, 'evt-a', 'confirmed', 'Sync', now(),
+      now() + interval '1 hour', '123', now())`);
 }
 
 function openDatabase(target: DatabaseTarget): () => Db {
@@ -175,6 +194,77 @@ function appendOnlyRules(db: () => Db): void {
   });
 }
 
+function attachRules(db: () => Db): void {
+  it('a recording joined to a meeting cannot be moved to another or have its attacher changed', async () => {
+    await db().execute(sql`UPDATE meeting_recordings SET meeting_page_id = ${meetingPage},
+      attached_by = ${person} WHERE id = ${loose}`);
+    const move = sql`UPDATE meeting_recordings SET meeting_page_id = ${otherMeeting}
+      WHERE id = ${loose}`;
+    expect(await refusal(db().execute(move))).toEqual(guard('meeting_recordings_attached'));
+    const reattribute = sql`UPDATE meeting_recordings SET attached_by = NULL WHERE id = ${loose}`;
+    expect(await refusal(db().execute(reattribute))).toEqual(guard('meeting_recordings_attached'));
+  });
+
+  it('records only a person as attacher, and only on a joined recording', async () => {
+    const id = crypto.randomUUID();
+    const insert = (meeting: string | null, by: string) =>
+      db().execute(sql`INSERT INTO meeting_recordings (id, meeting_page_id, zoom_meeting_uuid,
+          zoom_file_id, file_kind, content_type, state, attached_by, recorded_from, recorded_to)
+        VALUES (${id}, ${meeting}, 'uuid-3==', ${id}, 'audio', 'audio/mp4', 'pending', ${by},
+          now(), now())`);
+    expect(await refusal(insert(meetingPage, 'agent:correlator'))).toEqual(
+      guard('meeting_recordings_attached_by_human'),
+    );
+    expect(await refusal(insert(null, person))).toEqual(
+      guard('meeting_recordings_attached_by_human'),
+    );
+  });
+}
+
+function leaseRules(db: () => Db): void {
+  it('CM-9 a copy lease names its attempt and expiry together, and never outlives the store', async () => {
+    const half = sql`UPDATE meeting_recordings SET copy_attempt = gen_random_uuid()
+      WHERE id = ${copying}`;
+    expect(await refusal(db().execute(half))).toEqual(guard('meeting_recordings_lease_paired'));
+    const leased = sql`INSERT INTO meeting_recordings (id, meeting_page_id, zoom_meeting_uuid,
+        zoom_file_id, file_kind, content_type, bytes, r2_key, sha256, state, copy_attempt,
+        copy_lease_until, recorded_from, recorded_to, stored_at)
+      VALUES (gen_random_uuid(), ${meetingPage}, 'uuid-4==', 'file-leased', 'audio',
+        'audio/mp4', 1, 'recordings/x', ${'ab'.repeat(32)}, 'stored', gen_random_uuid(), now(),
+        now(), now(), now())`;
+    expect(await refusal(db().execute(leased))).toEqual(
+      guard('meeting_recordings_stored_unleased'),
+    );
+  });
+}
+
+function calendarRules(db: () => Db): void {
+  it('a withheld calendar event keeps no details or join keys', async () => {
+    const withhold = sql`UPDATE calendar_events SET withheld = true WHERE id = ${event}`;
+    expect(await refusal(db().execute(withhold))).toEqual(guard('calendar_events_withheld_blank'));
+    await db().execute(sql`UPDATE calendar_events SET withheld = true, summary = '',
+      zoom_meeting_id = NULL WHERE id = ${event}`);
+  });
+
+  it('a calendar walk keeps its cursor inside a walk and its claim with its lease', async () => {
+    const cursor = sql`UPDATE calendar_sources SET page_token = 'page-2' WHERE id = ${source}`;
+    expect(await refusal(db().execute(cursor))).toEqual(
+      guard('calendar_sources_walk_cursor_in_walk'),
+    );
+    const claim = sql`UPDATE calendar_sources SET walk_claim = gen_random_uuid()
+      WHERE id = ${source}`;
+    expect(await refusal(db().execute(claim))).toEqual(
+      guard('calendar_sources_walk_claim_together'),
+    );
+    const negative = sql`UPDATE calendar_sources SET dirty_generation = -1 WHERE id = ${source}`;
+    expect(await refusal(db().execute(negative))).toEqual(
+      guard('calendar_sources_dirty_generation_nonnegative'),
+    );
+    await db().execute(sql`UPDATE calendar_sources SET page_token = 'page-2',
+      walk_generation = 0, full_scan_started_at = now() WHERE id = ${source}`);
+  });
+}
+
 function topicRules(db: () => Db): void {
   it('CM-1 a page topic is unique per channel ignoring case, and never holds a slash', async () => {
     const link = (page: string, topic: string) =>
@@ -201,6 +291,9 @@ describe('#254 the comms tables keep what the database must keep', () => {
       suggestionRules(db);
       appendOnlyRules(db);
       topicRules(db);
+      attachRules(db);
+      leaseRules(db);
+      calendarRules(db);
     },
   );
 });

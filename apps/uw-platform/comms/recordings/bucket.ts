@@ -60,6 +60,9 @@ export function bucketRecordings(bucket: FilesBucket): RecordingStore {
         return refusal('failed');
       }
     },
+    remove: async (key) => {
+      await bucket.delete(key);
+    },
     ...bucketReader(bucket),
   };
 }

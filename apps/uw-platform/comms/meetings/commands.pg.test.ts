@@ -251,7 +251,7 @@ async function provesMapSpeaker(db: Database): Promise<void> {
   expect(page?.bodyMd).toBe('**Ana** [00:00:01] Hello');
 }
 
-async function seedRecording(db: Database, state: string): Promise<string> {
+async function seedRecording(db: Database, state: string, hostEmail: string): Promise<string> {
   const id = randomUUID();
   await db.insert(meetingRecordings).values({
     id,
@@ -261,6 +261,7 @@ async function seedRecording(db: Database, state: string): Promise<string> {
     contentType: 'audio/mp4',
     bytes: 10,
     state,
+    hostEmail,
     recordedFrom: new Date('2026-11-20T15:00:00.000Z'),
     recordedTo: new Date('2026-11-20T16:00:00.000Z'),
   });
@@ -276,7 +277,7 @@ async function provesAttachAndRetry(db: Database): Promise<void> {
     'create_meeting',
     meetingFields(pageId, null, idOf(rig.ben)),
   );
-  const recordingId = await seedRecording(db, 'pending');
+  const recordingId = await seedRecording(db, 'pending', emailOf(rig.ben));
   const started: Started[] = [];
   const fields = { recordingId, meetingPageId: pageId };
   expect(await run(depsOf(db, null), rig.vic, 'attach_recording', fields)).toEqual({
@@ -303,7 +304,7 @@ async function provesAttachAndRetry(db: Database): Promise<void> {
     .from(meetingRecordings)
     .where(eq(meetingRecordings.id, recordingId));
   expect([row?.state, row?.failureReason, started.length]).toEqual(['pending', null, 2]);
-  const tooBig = await seedRecording(db, 'too_large');
+  const tooBig = await seedRecording(db, 'too_large', emailOf(rig.ben));
   await run(depsOf(db, null), rig.ben, 'attach_recording', {
     recordingId: tooBig,
     meetingPageId: pageId,

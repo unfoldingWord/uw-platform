@@ -2,6 +2,8 @@ import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import type { Database } from '@uw/db/client';
 import { commsClock, commsWorld, zulipEnv, type CommsWorld } from '../testing/comms-screens.ts';
+import { seedUnmatchedRecording } from '../comms/lists/testing/seed.ts';
+import { personWith } from '../testing/collections.ts';
 import { emailOf } from '../testing/meetings-rig.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import { screenProblems } from '../testing/screen-checks.ts';
@@ -81,6 +83,8 @@ async function linksListPendingSuggestions(db: Database): Promise<void> {
 
 async function settingsShowServicesCalendarsAndRecordings(db: Database): Promise<void> {
   const world: CommsWorld = await commsWorld(db);
+  const anasOwn = `hosted by ${emailOf(world.ana)}`;
+  await seedUnmatchedRecording(db, commsClock.now(), emailOf(world.ana).toUpperCase());
   const html = await seen(db, emailOf(world.ada), '/meetings/settings', zulipEnv);
   const text = mainText(html);
   expect(text).toContain('Zulip');
@@ -89,10 +93,16 @@ async function settingsShowServicesCalendarsAndRecordings(db: Database): Promise
   expect(text).toContain('Not set up');
   expect(text).toContain('Team calendar');
   expect(text).toContain('tech-slr');
-  expect(text).toContain('host@example.org');
-  expect(documentOf(html).querySelector('form[data-command="attach_recording"]')).not.toBeNull();
+  expect(text).not.toContain('host@example.org');
+  expect(text.toLowerCase()).not.toContain(anasOwn.toLowerCase());
+  const olu = await personWith(db, 'olu', [{ role: 'admin', area: null }]);
+  const org = await seen(db, emailOf(olu), '/meetings/settings', zulipEnv);
+  expect(mainText(org)).toContain('host@example.org');
+  expect(documentOf(org).querySelector('form[data-command="attach_recording"]')).not.toBeNull();
   const editor = await seen(db, emailOf(world.ana), '/meetings/settings', zulipEnv);
   expect(mainText(editor)).not.toContain('host@example.org');
+  expect(mainText(editor).toLowerCase()).toContain(anasOwn.toLowerCase());
+  expect(documentOf(editor).querySelector('form[data-command="attach_recording"]')).not.toBeNull();
   expect(documentOf(editor).querySelector('form[data-command="unwatch_calendar"]')).toBeNull();
 }
 
@@ -105,6 +115,6 @@ describe.skipIf(!testServer)('#254 Comms screens', () => {
     withAppDatabase(newMeetingOffersTheCalendarOnlyWhenSetUp));
   it('links lists pending suggestions with the why in the panel, and refuses a viewer in place', () =>
     withAppDatabase(linksListPendingSuggestions));
-  it('settings shows services, watched calendars and the channel map, and unmatched recordings only to admins', () =>
+  it('settings shows services, watched calendars and the channel map, and unmatched recordings only to their Zoom host or an org admin', () =>
     withAppDatabase(settingsShowServicesCalendarsAndRecordings));
 });

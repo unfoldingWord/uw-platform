@@ -102,6 +102,7 @@ async function tokenAnswer(
   call: GoogleCall,
   publicKey: CryptoKey,
   issued: number,
+  at: Date,
 ): Promise<{ readonly answer: Response; readonly claims: JWTPayload | null }> {
   const form = new URLSearchParams(call.body);
   if (form.get('grant_type') !== 'urn:ietf:params:oauth:grant-type:jwt-bearer') {
@@ -114,6 +115,7 @@ async function tokenAnswer(
     const { payload } = await jwtVerify(form.get('assertion') ?? '', publicKey, {
       algorithms: ['RS256'],
       audience: 'https://oauth2.googleapis.com/token',
+      currentDate: at,
     });
     const answer = Response.json({
       access_token: `fake-google-token-${issued}`,
@@ -143,7 +145,7 @@ function callOf(input: RequestInfo | URL, init?: RequestInit): GoogleCall {
   };
 }
 
-export async function fakeGoogleApi(world: CalendarWorld): Promise<FakeGoogleApi> {
+export async function fakeGoogleApi(world: CalendarWorld, now: () => Date): Promise<FakeGoogleApi> {
   const { publicKey } = await googleKeyFixture();
   const service = calendarService(world);
   const stall = stallTimers();
@@ -158,7 +160,7 @@ export async function fakeGoogleApi(world: CalendarWorld): Promise<FakeGoogleApi
     failure = null;
     if (next !== null) return failed(next, stall.fire);
     if (call.url.href === 'https://oauth2.googleapis.com/token') {
-      const { answer, claims } = await tokenAnswer(call, publicKey, ++issued);
+      const { answer, claims } = await tokenAnswer(call, publicKey, ++issued, now());
       if (claims !== null) assertions.push(claims);
       return answer;
     }
