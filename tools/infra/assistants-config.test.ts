@@ -111,6 +111,18 @@ describe('go-live: every setting the assistants read is declared for staging and
     }
   });
 
+  it('has production store neither research secret until the owner decides', () => {
+    const production = goLiveStep(8);
+    expect(production).toMatch(/skip[^.]*`BRAVE_SEARCH_API_KEY`/i);
+    expect(production).toMatch(/skip[^.]*`DUFFEL_ACCESS_TOKEN`/i);
+  });
+
+  it('turns production email instructions on only after the sender probes pass against production', () => {
+    const production = goLiveStep(8);
+    expect(production).not.toMatch(/passes? on staging/);
+    expect(production).toMatch(/`s8\.1`[^.]*`s11\.1`[^.]*`s11\.2`[^.]*pass[^.]*against production/);
+  });
+
   it('takes the assistants area from the numbering the contracts fix, not from a deploy variable', () => {
     expect(ASSISTANTS_AREA).toBe(`${ASSISTANT_JD_CATEGORY}-${ASSISTANT_JD_CATEGORY.slice(0, 1)}9`);
     for (const file of files) {
@@ -120,3 +132,10 @@ describe('go-live: every setting the assistants read is declared for staging and
     }
   });
 });
+
+function goLiveStep(step: number): string {
+  const readme = readFileSync('infra/README.md', 'utf8');
+  const section = readme.slice(readme.indexOf('### Going live with personal assistants'));
+  const line = section.split('\n').find((text) => text.startsWith(`${step}. `));
+  return line?.slice(`${step}. `.length) ?? '';
+}
