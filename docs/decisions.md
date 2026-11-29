@@ -37,7 +37,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 *2026-09-29.*
 
-**Decision.** A persona touches the platform through one remote MCP server that serves exactly the verb registry published by `packages/contracts`. There is no verb for approving, merging, deploying, publishing or advancing past a human gate, for any agent identity, on any host. The one effect an agent causes with no person deciding is an assistant's direct effect, inside the closed set of 0037, run at the end of a turn and never by a verb. A persona is configuration over the verb registry and the run-shape registry; it selects from both and adds to neither. A new verb, run shape or engine is reviewed code.
+**Decision.** A persona touches the platform through one remote MCP server that serves exactly the verb registry published by `packages/contracts`. There is no verb for approving, merging, deploying, publishing or advancing past a human gate, for any agent identity, on any host. The one effect an agent causes with no person deciding is an assistant's direct effect, inside the closed set of 0042, run at the end of a turn and never by a verb. A persona is configuration over the verb registry and the run-shape registry; it selects from both and adds to neither. A new verb, run shape or engine is reviewed code.
 
 **Why.** The gate is enforced by the absence of a route, not by a prompt or a permission check a prompt could talk around. A verb that does not exist cannot be granted.
 
@@ -45,7 +45,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 **Consequences.** The served tool list is tested equal to the registry and free of the forbidden names (`FORBIDDEN_VERBS` in `packages/contracts/verb-names.ts`). Activating a persona whose `requires_tools` names an absent verb fails visibly and opens a card on the software workflow. Both hosts see the same tools, asserted in CI.
 
-**Changes / changed by.** 0010 adds no verb but changes what the kernel does with `submit_to_gate` at a merge Ship stage when the claim carries a live merge delegation. 0020 and 0028 each confirm the rule for a new capability (no verb takes a credential reference; `render_pdf` makes a file and cannot send it). 0037 lets the registry hold assistant verbs that draft effects which take effect without a person, only within its closed low-risk set; no gate verb is added.
+**Changes / changed by.** 0010 adds no verb but changes what the kernel does with `submit_to_gate` at a merge Ship stage when the claim carries a live merge delegation. 0020 and 0028 each confirm the rule for a new capability (no verb takes a credential reference; `render_pdf` makes a file and cannot send it). 0042 lets the registry hold assistant verbs that draft effects which take effect without a person, only within its closed low-risk set; no gate verb is added.
 
 ## 0003 The Ship gate is a Postgres invariant, and the ship rule is a pure function over facts
 
@@ -62,7 +62,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 **Consequences.** Stage rows are edited only by an admin command, never through a page. A property test walks every template's paths, loop edges included, and fails if any reaches an external effect without a human gate. Two tests stay on real Postgres: the migration test that tries to insert an effect stage with a `checks` exit, and the race test in both orders.
 
-**Changes / changed by.** 0010 adds the delegated Ship exit: the "approver is a human" check is unchanged, new checks bind an agent actor to a merge delegation, and the rule's input gains the delegation's tier and the protected paths. 0037 leaves the Ship constraint untouched and adds a twin: a check constraint on `assistant_effects` holds an assistant's effects done with no person deciding to its closed low-risk set.
+**Changes / changed by.** 0010 adds the delegated Ship exit: the "approver is a human" check is unchanged, new checks bind an agent actor to a merge delegation, and the rule's input gains the delegation's tier and the protected paths. 0042 leaves the Ship constraint untouched and adds a twin: a check constraint on `assistant_effects` holds an assistant's effects done with no person deciding to its closed low-risk set.
 
 ## 0004 Events are the source of truth; item state is a fold, and replay equals record
 
@@ -82,7 +82,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 *2026-09-29.*
 
-**Decision.** An unattended beat (a scheduled Cloudflare Workflow, or a person's routine on their own machine) carries no one's authority. It carries a delegation: a row in which a person holding `admin` on the workflow's area grants a persona one capability word for a bounded time, revocable, with a required expiry that defaults to ninety days. The one other grantor is a personal harness's own person, who alone grants `assist` there (0037). Every unattended claim, on either host, presents a live delegation or is refused `delegation_required`. At every beat the kernel checks that the delegation is unexpired, unrevoked and that the grantor still holds `admin` (for `assist`, that the grantor is still the harness's person and still holds a live grant); any failing stops the loop and writes `delegation_lapsed`. The identity on every event names the host and the delegation. A routine is bound to one delegation: its machine login presents that delegation or is refused, a paused routine is refused, and revoking the routine deletes its Cloudflare service token.
+**Decision.** An unattended beat (a scheduled Cloudflare Workflow, or a person's routine on their own machine) carries no one's authority. It carries a delegation: a row in which a person holding `admin` on the workflow's area grants a persona one capability word for a bounded time, revocable, with a required expiry that defaults to ninety days. The one other grantor is a personal harness's own person, who alone grants `assist` there (0042). Every unattended claim, on either host, presents a live delegation or is refused `delegation_required`. At every beat the kernel checks that the delegation is unexpired, unrevoked and that the grantor still holds `admin` (for `assist`, that the grantor is still the harness's person and still holds a live grant); any failing stops the loop and writes `delegation_lapsed`. The identity on every event names the host and the delegation. A routine is bound to one delegation: its machine login presents that delegation or is refused, a paused routine is refused, and revoking the routine deletes its Cloudflare service token.
 
 **Why.** The platform requires a principal on every request, and an unattended beat has no live human session to mint one from. The authority must be the approver's, must end when the person leaves or loses their grant, and needs an explicit record.
 
@@ -92,11 +92,11 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 **Consequences.** A non-interactive principal cannot claim without a delegation id. Delegations appear on the person's page, the persona's dashboard and the access review, as time-boxed grants do.
 
-**Changes / changed by.** 0010 gives the capability word `merge` a maximum tier and makes it alone able to lend the Ship exit. 0037 adds the capability word `assist`, granted on a personal harness by that harness's person rather than an area admin, and live while that person still holds a live grant.
+**Changes / changed by.** 0010 gives the capability word `merge` a maximum tier and makes it alone able to lend the Ship exit. 0042 adds the capability word `assist`, granted on a personal harness by that harness's person rather than an area admin, and live while that person still holds a live grant.
 
 ## 0006 Two first-class hosts, one verb registry, an engine seam, and billing by host
 
-*2026-09-29, confirmed 2026-11-17. Changed by 0039.*
+*2026-09-29, confirmed 2026-11-17. Changed by 0044.*
 
 **Decision.** A persona runs on either of two hosts with the same verbs and the same gates: a Cloudflare Workflow inside the platform, or a staff member's own Claude Code or Codex on their own machine over remote MCP. Neither is a special mode. The model vendor sits behind one seam, with each engine in its own directory under `apps/uw-platform/engines/` (the registry there is the list); a vendor SDK is imported in exactly one directory. Billing is a property of the host, not the persona. A platform-hosted run is metered on the organization's API keys through AI Gateway under one spend cap. An external run is the person's own subscription, with tokens self-reported, labelled as contributed time and never counted against the API budget. Hosted Builder is off by default; the always-on tier (scout passes, Iterate, intake, validators, and Reviewer by default) runs on `openrouter-messages` on a cheap open model, which makes that engine the platform's baseline model service. `high`-tier items add a second reviewer identity on another model provider.
 
@@ -206,7 +206,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 **Consequences.** One runtime dependency, imported only by the chart component and tree-shaken to the series and parts it uses.
 
-**Changes / changed by.** 0028 prints the same server-drawn SVG.
+**Changes / changed by.** 0028 prints the same server-drawn SVG. 0038 draws charts from a spec over a whitelisted query, with series tokens beside the four roles.
 
 ## 0013 Icons are Font Awesome Pro, installed with a token and never committed
 
@@ -249,7 +249,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 *2026-11-19.*
 
-**Decision.** A grant on a Johnny.Decimal area, of any role, reads that area and no other. Only an `org`-scope grant, of any role, reads every area. Write and admin are unchanged: they need a grant on the area itself or at `org` scope. Everything that filters by `can(read)` or `readableAreas` (`packages/core/acl.ts`) narrows with it: page search and reads, agent context, the untrusted-content clearance key and the notification holders of an area. An agent's MCP session runs with its bound person's grants, so an agent reads only the areas its person holds grants in. A person's assistant holds its person's grants clamped to `viewer` (0037). To keep the open culture for someone, an org admin grants them `viewer` at `org` scope.
+**Decision.** A grant on a Johnny.Decimal area, of any role, reads that area and no other. Only an `org`-scope grant, of any role, reads every area. Write and admin are unchanged: they need a grant on the area itself or at `org` scope. Everything that filters by `can(read)` or `readableAreas` (`packages/core/acl.ts`) narrows with it: page search and reads, agent context, the untrusted-content clearance key and the notification holders of an area. An agent's MCP session runs with its bound person's grants, so an agent reads only the areas its person holds grants in. A person's assistant holds its person's grants clamped to `viewer` (0042). To keep the open culture for someone, an org admin grants them `viewer` at `org` scope.
 
 **Why.** The first design let an `editor` or `admin` on one area read every other, to stay as open as the Notion workspace the platform replaces. That meant an editor on 80-89 could read Finance (20-29), and the credentials store, gifts and the ledger would have been readable the same way. Narrowing the default means a new table is closed until someone grants access, and openness becomes a visible, audited grant, not a side effect of being an editor somewhere.
 
@@ -260,7 +260,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 **Consequences.** Workflow lists, search and agent context are scoped to a person's grants. A hosted run reads its persona's instructions only if the run's principal may read the persona page's area, and is otherwise answered `page_not_found`, so a persona page in another area cannot run and its existence is not confirmed. Any runbook that lists who belongs in an area's private channel follows this rule: people with a grant on that area or at `org` scope.
 
-**Changes / changed by.** Overturns the first design's "an `editor` anywhere reads org-wide". 0017 closes the gap this left for `org` grants on restricted rows. 0031 gives every approved person `viewer` on 00-09. 0037 gives the principal under an `assist` delegation its person's grants clamped to `viewer`, in every area the person reads, not only the personal harness's area.
+**Changes / changed by.** Overturns the first design's "an `editor` anywhere reads org-wide". 0017 closes the gap this left for `org` grants on restricted rows. 0031 gives every approved person `viewer` on 00-09. 0042 gives the principal under an `assist` delegation its person's grants clamped to `viewer`, in every area the person reads, not only the personal harness's area.
 
 ## 0016 Withdrawn
 
@@ -325,7 +325,7 @@ This number was used and withdrawn. It is not reused.
 
 ## 0020 A connector uses a credential by reference, as the run's person
 
-*2026-11-20. Changed by 0038.*
+*2026-11-20. Changed by 0043.*
 
 **Decision.** One function, `useCredential` in `apps/uw-platform/credentials/use.ts`, is the only way a value leaves the store for use. The caller names a credential by reference with the workflow, connector, run and acting principal, and passes a function to call; it never receives bytes or text. The store does not trust the grants on the principal: it looks up the run's person, refuses one who is not active, and reads that person's live grants at the moment of use, and again at the final check of 0019. The value exists as a `Secret` for the length of one call; only `exposeSecret` gives the text back, and afterwards the bytes are zeroed. Everywhere else (a string, JSON, a log line, an event, a page) a `Secret` renders `[secret]` and does not throw. What the caller's function returns is searched for the value before it is handed back, and an outcome that carries it or cannot be walked is refused `value_in_outcome`; a function that throws is answered `connector_failed` with no text. Binding and unbinding need `manage` and are logged. Nothing is cached. No verb is added and no verb takes a reference: a reference is named in configuration a person writes, never in a tool call. A use is a row in the credential access log, not a workflow event.
 
@@ -340,7 +340,7 @@ This number was used and withdrawn. It is not reused.
 
 **Consequences.** Build rules hold the boundary: only the store imports the files that open a sealed value; only the store and `apps/uw-platform/ports/connectors.ts` import `use.ts` and `secret.ts`; nothing under `mcp/`, `engines/`, `runs/` or `agents/` imports the store. A JavaScript string cannot be zeroed, so the exposed text lives until garbage collection. The outcome search is a net, not a proof: the build rules are the proof. `manage` on the credential is enough to bind; a use still needs `editor` on the credential's own area. The binding, which names the workflow, is what keeps a delegated run to the credentials meant for it.
 
-**Changes / changed by.** Builds on 0002, 0017, 0018 and 0019. 0021 adds the one file that opens a value for a person. 0037 rules that an assistant's effect is not a connector: it runs at the end of an assistant turn through its own port, never from a stage exit.
+**Changes / changed by.** Builds on 0002, 0017, 0018 and 0019. 0021 adds the one file that opens a value for a person. 0042 rules that an assistant's effect is not a connector: it runs at the end of an assistant turn through its own port, never from a stage exit.
 
 ## 0021 A value is revealed in one uncached answer, and a break-glass reveal needs a second person
 
@@ -681,7 +681,7 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** An agent reads policies and decision pages through `resolve_context`; a person reads them on their pages and on the Policies screen. A policy in an area the reader cannot read still takes part in resolution, so a readable default may be absent from the answer; its page names the conflict only when the reader can read both policies. Working out a policy's conflicts reads each policy that names it, so the Policies screen does work in proportion to the policies it lists. Not built here, each its own piece of work: attestation (#203) and the lean default policies (#255).
 
-**Changes / changed by.** 0035 replaces the refusal of an agent's save to an active policy or charter with a suggestion set.
+**Changes / changed by.** 0035 replaces the refusal of an agent's save to an active policy or charter with a suggestion set. 0037, amended 2026-11-27, holds an agent's save to an active decision page as a review set too.
 
 ---
 
@@ -704,6 +704,8 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 - Holding agents' saves to every gated type. Learnings, skills and personas keep their own confirmation and activation rules; the PRD names policies, charters, contracts and work orders.
 
 **Consequences.** Contract and work order pages, when they exist, declare `agentSuggests` and get the same path. Anchored suggestions, named review sets and revision marks in markdown, PDF and DOCX remain #197's.
+
+**Changes / changed by.** Changed by 0037: an agent's save to an active policy or charter is now a review set of suggested changes, and anchored suggestions, review sets and markdown marks are built there; amended 2026-11-27, decision pages and impact stories are held the same way, and each other gated type's own path is named there. Suggestion sets already pending are still decided as here.
 
 ---
 
@@ -737,15 +739,196 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** A measure that needs a key waits until a measure can use a credential by reference (ADR 0020), which is an open question. Tools that print only text cannot be measures until a text runtime is reviewed. A run is done under the activating person's authority, a trial under that of the person who pressed Run trial, re-read at each step since no request outlives the press (recorded in `docs/exceptions.md`), each resource read again under that authority in its own step and skipped when it is no longer readable, and a measure pauses when its activator loses `admin` on the area. A paused measure, unless retired, is activated again by an admin pressing Activate, who becomes its activator. A person's edit or restore of an active measure or dashboard, or an agent's save of one, returns it to `suggested` and pauses the measure in the same transaction. A run belongs to the activated version it was asked under and stops, without pausing the measure, once a later version is activated. At most four runs hold a sandbox at once, trials and requested runs included; a run that finds no free slot waits queued and the minute job starts it when one frees, and a scheduled run whose job cannot be created is retried each minute for up to an hour after its slot. A resource step that fails past its retries is recorded failed and the run goes on, and every run closes from what it observed against what it planned, so a run that leaves a resource unmeasured is never ok. A started run with no progress for an hour is closed as stalled. A stored export records the areas of every dashboard, measure and resource its panels drew from, so downloading it later needs read on each of them. Activation judges only the trial observations the activating admin may read, and needs at least one ok among them. A resource serves portfolios, programs and projects only; serving a product page waits for a collection that lists products. Raw output is deleted after 13 months by the nightly job, not by a bucket lifecycle rule. Panels move onto the chart spec when #199 is built.
 
-**Changes / changed by.** None.
+**Changes / changed by.** Changed by 0038: the chart spec is built, and panels stay on their own chart parts until a chart query reads observations.
 
-## 0037 A person's assistant is a persona on their own harness, lent authority by that person, acting directly only within a closed low-risk set
+---
 
-*2026-11-26. Changes 0002, 0003, 0005, 0015 and 0020. Changed by 0038, 0039, 0040, 0041, 0042, 0043 and 0044.*
+## 0037 Suggested changes are anchored spans grouped in review sets, accepted as one save, and carried through markdown export as CriticMarkup
+
+*2026-11-26. Builds on 0035 and 0028. Changes 0035. Part of #197.*
+
+**Decision.** Six rulings.
+- **Words.** A **suggested change** is an insertion, deletion, replacement or comment anchored to a span of one page version; a **review set** is a named group of them decided together. "Revision" stays the Iterate run's draft page.
+- **Anchors.** Each change records W3C-style text position (start and end offsets into the base version's body, in UTF-16 code units, as JavaScript counts them) and a text-quote selector (the exact text and up to 32 characters before and after). `resolveAnchor` keeps the position while the text there still matches its quote, otherwise finds the quote with its context, otherwise the exact text alone, and reports the anchor as orphaned when what it looks for is missing or appears more than once. A proposal with an orphaned anchor is refused with `anchor_orphaned`; one whose changes overlap is refused with `changes_overlap`. Two insertions at one point overlap; an insertion at either end of a span does not.
+- **Tables.** The pages module owns `page_review_sets` (page, name, base version, an optional proposed title and properties, status, author, request id, revision, who decided, when, the version made), `page_suggested_changes` (the set, its position, kind, anchor, proposed text, note, author) and `page_review_decisions`, an append-only audit row per decision. Migration 0076 refuses changing or deleting a decided set; adding, changing or removing the changes of a decided set; and any UPDATE or DELETE of a decision, as 0072 does for suggestion sets.
+- **Deciding.** `accept_review_set` locks the page, then the set, applies every change but comments to the base text and saves the result through `updateWithin` with the base as the expected version: exactly one `page_versions` row and one decision row, in one transaction. `reject_review_set` writes the decision row and no version. Both are for a person who may write the area, name the revision they read, and answer a replayed request once; a set over an older version can only be rejected. Only the page routes and the review set screen import them (`review-decisions-only-from-page-routes`).
+- **Agents.** An agent's `write_page` to an active policy or charter becomes the agent's one pending review set: the body as word-level suggested changes against the stored body (jsdiff's `diffWordsWithSpace`), and a changed title or properties carried on the set and applied with it. A later save replaces the set's changes and bumps its revision. No agent principal can save a gated page's body directly: the agent writer diverts or refuses, and the person save path now refuses any principal that is not a person on a gated type. `write_page` answers `reviewSetId` instead of `suggestionId` (contract 15.0.0). People propose review sets with `propose_review_set`, or from the page: an edited copy of the text, diffed word by word, or a pasted marked export.
+- **Export.** `GET /api/pages/:pageId/export?mode=marked|accepted|original`, default `accepted`. `accepted` is the clean current text with embeds written out; `original` is the stored text verbatim, the text a marked export's marks are over; `marked` is the stored text with the changes of every pending review set over the current version in CriticMarkup, a comment as `{==span==}{>>note<<}` and a note on any other change as a following `{>>note<<}`, leaving out a change that overlaps one already marked and counting it in `left_out`. Every export's front matter is stamped with `source: slug@version`, `exported` (`formatDate`), `sha256` (`pageVersionHash` of the version as shown to the exporter, as the PDF footer does) and `mode`. `parseMarked` reads CriticMarkup back into the text under the marks and the same suggested changes; `verifyExport` recomputes the hash from the stored version and checks the source, the title and the text under the marks, so an edited file or a later version fails.
+
+**Why.**
+- **A version is history, a suggestion is not (PRD, Suggested changes).** Keeping changes in their own rows, applied only by a save, keeps `page_versions` at one row per save and makes a decided set and its audit row permanent.
+- **Position first, quote second.** Offsets are exact while nothing moves; the quote is what survives an edit elsewhere or a trip through a plain-text file. Refusing on a missing or doubled quote is cheaper than accepting text into the wrong place.
+- **Accepting is a save.** Going through `updateWithin` keeps every save check and the one-version-per-save history, so a review set can never write something a person's save could not (0035).
+- **Word-level changes are what a person reads.** A whole-document set showed a line diff and could only be taken whole; word changes show exactly what an agent altered and still decide as one unit.
+- **CriticMarkup is plain text.** It diffs, survives any editor and reads back without a binary format; the hash ties the file to the version it came from.
+- **jsdiff** (`diff`, BSD-3-Clause, pure JavaScript, typed) runs on Workers and in Node and replaces hand-writing a word LCS beside `pages/diff.ts`.
+
+**Rejected.**
+- Suggested changes as rows of `page_versions`, or a pending version. Versions are immutable history.
+- Keeping the agent's whole-document suggestion set for the body. It cannot be anchored, exported as marks or reviewed change by change.
+- Rebasing a stale set onto the new version automatically. A person would accept changes placed by a guess.
+- Guessing among several matches for a quote. An orphaned anchor is reported.
+- Expanding embeds in `marked` and `original` exports. Embedded text is not the page's own and would shift every offset; only `accepted` writes them out.
+- A hash over the exported file. The source hash must resolve against the stored version in every mode, as the PDF footer's does; the file is checked by recomputing.
+- A separate import command. `propose_review_set` takes anchors, and the page's form reads a marked export into them.
+
+**Consequences.** Offsets count UTF-16 code units, so a client counting code points must convert. A page whose own text contains CriticMarkup delimiters reads back exactly, because a marked export escapes them (amended below). A review set leaves slug and parent alone, and its status follows the rules of an ordinary edit (amended below). Suggestion sets pending before this change stay decidable on their screen, and nothing makes new ones. PDF redline and appendix modes, DOCX tracked changes and their import, and marks shown inline in the read view remain #197's.
+
+**Changes / changed by.** Changes 0035: an agent's save to an active policy or charter is now a review set.
+
+**Amended 2026-11-27 (review of PR #262).**
+- **An anchor covers exactly its quote.** `textAnchorSchema` refuses an anchor whose `end - start` differs from the length of `exact` (contract 15.4.1), and `resolveAnchor` orphans one rather than trusting either offset, then keeps the position only when the whole quote fits inside the text there. An accepted deletion or replacement can never reach past the text it quoted.
+- **Accepting is an ordinary edit.** `acceptReviewSet` takes its status from `ordinaryEditStatus`, the rule `updatePageWith` uses, with the page's own status requested: an issue mirror refuses with `issue_mirror`, and an edited active measure or dashboard returns to `suggested`. It passes the same `measurePauses` effects, so an accepted change to an active measure pauses its activation in the same transaction.
+- **Which gated types an agent suggests to.** `agentSuggests` is declared by `decision`, `policy`, `charter` and `impact_story`, so an agent's save to an active one becomes a review set. The other gated types keep their own path and an agent's save to an active one is refused with `gated_page`: a `skill` is instructions agents run and a `persona` is an agent's identity, toolset and budget, so a person confirms each whole, never as word changes taken in passing; a `learning` is replaced by a new learning that supersedes it, confirmed whole; a `measure` and a `dashboard` run a pinned tool and return to `suggested` on any edit, to be trialled and activated again (0036); the `platform` page lists the repositories agents may dispatch to, so no agent proposes changes to it. `agentEditOfActive` names the path per type and a test walks every gated type.
+- **The marked format round-trips.** In a marked export every CriticMarkup delimiter (`{++`, `{--`, `{~~`, `{==`, `{>>`, their closers and `~>`) in the page's own text, a proposed text or a note is written with a backslash before it, and a run of backslashes just before a delimiter is doubled, so `parseMarked` reads back the same text. A point comment just after a change with no note is written `{====}{>>note<<}`, so it stays its own change instead of becoming the note of the change before it. Hand-written CriticMarkup with no backslashes reads as before.
+- **The stamp covers the changes.** A marked export's stamp adds `changes_sha256`, the sha256 of the canonical JSON of the exported suggested changes in text order (kind, anchor, text, note). `verifyExport` takes the stored changes, recomputes the hash from them, and refuses with `changes_mismatch` when the stamp or the changes read from the file differ, so an edited replacement or note fails while the version `sha256` stays the provenance of the base text.
+- **A stamped import is checked first.** The review set form reads a pasted file with front matter only after `importedMarks` checks its stamp against the open version: its mode is `marked`, its `source` is this page at this version, its `sha256` is the open version's as this reader sees it, and the text under its marks is the stored text. Another page, an earlier version, another mode, a changed text or a lost stamp is refused in place, naming which. Text with no front matter is taken as hand-written CriticMarkup, checked only by the anchors.
+- **Property changes are shown.** The review set screen lists each readable property the set would change, with its value now and the value proposed, under the same withheld-property rules as the page (`shownFields`); when a property the reader cannot read is part of the proposal, it says so.
+
+---
+
+## 0038 A chart is a spec over a whitelisted query, drawn with its lineage and the rows it drew
+
+*2026-11-26, amended 2026-11-27. Builds on 0012. Changes 0036. Part of #199.*
+
+**Decision.** Six rulings.
+- **A spec, not code per screen.** A chart is a Zod-validated spec in `packages/contracts`: a type from a closed set, one query by key with typed parameters, encodings and formatting. Screens, exports and the `render_chart` verb all draw through one function, and the standard charts are specs defined once by key.
+- **A whitelist, refused by name.** A spec may name only a query on the platform's whitelist. The key stays a free word in the schema so that one off the whitelist is refused with `chart_query_not_allowed`, parameters that do not fit with `malformed_command` naming the fields, and a column the query lacks with `chart_encoding_unknown`. A query runs under the reader's access; `render_chart` is gated `viewer` on the workflow's area.
+- **One set of rows.** The picture, the table on the screen, the CSV and the JSON are drawn from the same rows the query answered, unchanged, and every figure drawn is in the SVG as text. Amended 2026-11-27: a spec that splits its series names exactly one y column; a series over several measures is refused by the spec schema (`malformed_command` at `encodings.y`) rather than drawn, since the drawing pivots one measure per series and would drop the rest while the CSV kept them. Drawing every series-and-measure pair was rejected for now: naming and colouring each pair is not simple to draw and test, and no standard chart needs it.
+- **Lineage and staleness in the picture.** Every chart carries its source, query, as-of time, filters, rows left out by closed-set reason, and staleness. A harness chart's source is stale when a GitHub delivery has waited more than five minutes to be consumed, or when that cannot be read; the note is drawn into the SVG and shown on the screen, and the series is not cut. Amended 2026-11-27: the downloaded SVG and PNG also carry the source, as-of time and filters as lines under the picture, so a figure shared alone keeps its lineage; the screen and JSON already show them beside the picture and do not repeat them in it.
+- **History is a kernel fold.** Cumulative flow, cycle time and burndown are pure folds over `item_created`, `stage_advanced` and `loop_edge_taken`, read through the Store port as a kernel view, capped at the newest 5,000 events; an item whose creation was not read is left out and counted. Amended 2026-11-27: the view folds the newest 4,999 and reads one more, so a capped read is told from an exactly full one, and the lineage carries `capped` (with the number of newest events folded) on its own, drawn as a note even when no item it folded lost its creation.
+- **A colour-blind-safe palette without Kindle; PNG through Browser Run.** Six series tokens from Inspire, Ocean, Cultivate and Tech alternate light and dark, each at least 3:1 on its ground, with a dash and a marker per series. Kindle is not a series colour, since it marks a human action and nothing else (ADR 0007, ADR 0011), although PRD 4.4 allowed it "sparingly". PNG is a screenshot of the SVG in one self-contained document through the existing `BROWSER` binding, behind a `ChartRasteriser` seam with a recording adapter.
+
+**Why.**
+- **Nine definitions of "actual spend" (PRD 4.4).** One spec and one whitelist make each chart's definition a reviewed key, and a key an agent invents is refused rather than run.
+- **A chart nobody can check is a claim.** Drawing the CSV and the table from the very rows drawn makes the export the evidence, and a staleness note in the picture survives being copied into a memo.
+- **The kernel already owns item history.** Folding events where replay and record are proven keeps the charts module free of tables and of Drizzle.
+- **Browser Run is already bound and draws the app's own CSS.** The SVG's colours are token classes; a rasteriser that does not run the stylesheet would draw them black.
+
+**Rejected.**
+- A free query or a query language in the spec. It would make every chart a new definition and every agent a query author.
+- A closed enum for the query key in the spec schema. A key off the whitelist would fail as a malformed call, not with a reason that says why.
+- `@resvg/resvg-wasm` for PNG. It does not apply a stylesheet, so token classes would have to be resolved to literal colours, which the content security policy and the token rules forbid in the page's SVG; it would also add a megabyte-scale wasm module to the Worker.
+- Inline `style` or `<style>` in the exported SVG. The SVG served from the platform's origin is under the same policy as the page; the export names the app stylesheet with an `xml-stylesheet` instruction instead.
+- Cutting the series at the stale point. The rows before and after are what was recorded; the note says which days may be short, and the CSV still equals what was drawn.
+- Kindle as a fifth series colour, and a red or amber for a stale chart.
+- Moving the measures panels onto the spec now. No chart query reads observations yet, and the panels already show their source time and rows; they move when one does.
+
+**Consequences.** A chart query is code, reviewed like a validator: budget and revenue charts arrive as queries. Every whitelisted query today is scoped to one workflow, so `render_chart` resolves its grant from that workflow; a query over another area will need its own resource. Staleness for harness charts reads the GitHub ingest queue only. The PNG path is proven against a fake binding; the `screenshot` quick action's option names follow the Browser Run REST API and are not yet run on staging. A downloaded SVG opened away from the platform's origin has no stylesheet and draws its classes in the viewer's defaults. Workflows with more than 4,999 item events show their older items as missing, with a note saying the read was capped.
+
+**Changes / changed by.** Builds on 0012. Changes 0036: the measures panels do not move onto the spec yet. Extended by 0039.
+
+## 0039 The team charts resolve names at read time, never guess, and report what they leave out in the lineage
+
+*2026-11-26, amended 2026-11-27. Extends 0038. Part of #200.*
+
+**Decision.** Seven rulings.
+- **Platform data, two new tables.** The commitments network, staff allocation and people and portfolios charts read `people`, `directory_entries`, the portfolio and program pages and their `program.portfolio` relation, and two tables the people module owns: `staff_allocations` (a person to exactly one of a program page or a portfolio page, a whole percent from 0 to 100 or none) and `person_commitments` (a person to exactly one of a person or a text). Both are `internal` and `cache_readonly`; the database refuses a row with both targets or neither, a percent out of range, a blank text and a commitment to oneself.
+- **A commitment keeps its words.** A commitment entered as text stays text and is resolved each time a chart is drawn: by id exactly; otherwise by exact full name, then by a loose name with punctuation flattened, then by a first name when the text is one word. At each step one candidate resolves; two or more make the entry ambiguous; none at every step leaves it unresolved. An ambiguous or unresolved entry is never drawn and never guessed.
+- **The data-quality note is the lineage.** `lineage.excluded` gains `entries` (reason, who, what they named, and the candidates) and five closed-set reasons: `ambiguous_name`, `unresolved_name`, `person_not_readable`, `page_not_readable`, `page_retired`. An entry the reader may see is listed by name; a person the reader cannot read is only counted, and a page the reader cannot read is listed without its title. The notes in the picture and on the screen are drawn from these entries.
+- **Two graph types with fixed layouts.** `graph` places its nodes on a circle in name order and `bipartite` places people in one column and programs and portfolios in another, grouped and coloured by portfolio, each edge labelled with its percent or "unspecified". Both are ECharts graph series with positions computed on the server, so the same rows always draw the same picture. The spec names the edge's other end in a new `target` encoding, and a two-column graph its `group`; other types refuse both. People and portfolios is a bar chart of counts by portfolio and ring with the names in its rows.
+- **Reads under the reader's access.** A team chart needs a read of the directory's area (`00-09`); a person is listed only when `can()` reads their record, a page only when it reads the page's area. The rows carry display names and page titles, never an email, phone or address. Team charts read live tables, so they are never stale.
+- **Writers.** A person adds and removes their own commitments; an `admin` on `10-19`, or an org admin, writes anyone's commitments and every allocation, through `add_commitment`, `remove_commitment`, `set_staff_allocation` and `remove_staff_allocation` at `/api/team/commands/:name`. Editing is asked for on the Team Charts screen.
+- **`render_chart` reaches the team charts on the directory's area.** A spec over a team query is gated `viewer` on `00-09`; an agent reads no person record, so its team chart has no people in it.
+
+**Why.**
+- **A prose list is how commitments were written.** Keeping the words lets an import from prose arrive whole, and a later directory change (a second "Sam" joining) turns a once-clear name ambiguous in the note instead of silently pointing at the wrong colleague.
+- **One lineage, one note.** A chart that leaves rows out already says so in its lineage (ADR 0038); a second report beside it would drift from the first.
+- **A random layout is not checkable.** Two exports of the same rows must be the same picture.
+
+**Rejected.**
+- Resolving a text when it is saved and storing the person. It freezes a guess and loses what was written.
+- The reference dashboard's prefix and initials matching ("Ada" for "Adaline", "ada e."), and a table of manual overrides. Prefixes and initials are guesses; an entry by id is the override.
+- A force-directed layout. It is random unless seeded, and hand-tuned relaxation belongs in a browser, which ADR 0012 keeps out of the chart.
+- A sankey for allocations. A flow needs a width, and a blank percent has none.
+- The reference dashboard's ellipse of people by portfolio sector and ring. Its overlap relaxation measures text in a browser; counts by portfolio and ring with the names in the table carry the same facts and print.
+- A separate data-quality report field beside the lineage.
+
+**Consequences.** A directory edit can change which entries resolve, so a chart's lineage, not the stored row, says what was drawn. Two people with one display name make every text naming them ambiguous until one is renamed (amended 2026-11-27: they are no longer one node). A table cell may now hold up to 4,000 characters, for the names in a people row. Retiring the Apps Script deployment is an operations step outside this repository and remains an open task: #200 does not retire it. Cost if wrong: the resolution tiers are one pure function (`people/name-resolution.ts`) and the layouts one renderer (`packages/ui/components/graph-chart.ts`); either changes without a migration.
+
+**Amended 2026-11-27 (review of PR #262).**
+- **Graph nodes are ids, labelled by name.** A column a query draws as a graph end names the column that holds its identity (`ChartColumn.identity`): `from` by `fromId` and `to` by `toId` for commitments, `person` by `personId` and `target` by `targetId` for allocations. Nodes and edges are keyed by that id and labelled by the name, and the ids are columns of the rows, so the CSV and JSON tell two same-named colleagues or programs apart as the picture does. Rejected: a new `encodings` field naming the identity column, since the identity belongs to the query's rows, not to a spec an agent writes. Two portfolios with one title still share a legend group.
+- **Candidates are capped and counted.** A lineage entry lists at most `CHART_CANDIDATES_MOST` (20) candidates, the first by name, and `moreCandidates` counts the rest; the schema refuses a count beyond a list that is not full, and the note reads "…, or 3 more people". Contract 15.6.0. Rejected: raising the cap, which moves the limit without making the cut visible.
+- **The steward chooses whose commitments to edit.** The Team Charts screen gives the directory steward a person chooser (`?person=<id>`); the add form's `fromPersonId` and the removal list follow it. A colleague's editor stays on their own list whatever the address names.
+
+**Changes / changed by.** Extends 0038 (two chart types, a value format, five exclusion reasons and listed entries in the lineage).
+
+## 0040 A story's level is a server filter over a render channel, raised only by an area admin on a recorded consent
+
+*2026-11-26. Builds on 0015 and 0017. Part of #201.*
+
+**Decision.** Eight rulings.
+- **Level and consent beside the page, not in it.** An `impact_story` page (gated; an agent's edit to an active story is held as a review set) carries its tags as validated frontmatter: `jd_category` (its area's `xx.96` home), an ISO 3166-1 alpha-2 `country` (a user-assigned code such as `XA` is accepted for invented test places), an ISO 3166-2 `region` that starts with that country, BCP 47 `languages` (an ISO 639-3 code is a valid tag), `illustrates` page ids and free-form `themes` that are never a join key. The level is a row of `story_levels`, the consent a row of `story_consents`, each file's level a row of `story_media_levels` and every use a row of the append-only `story_uses`, all owned by `apps/uw-platform/stories/`. No page save can set or raise a level.
+- **The ladder and the channels are closed sets.** Levels are `internal` < `private_circulation` < `newsletter` < `public`; render channels are `platform` (staff screens behind sign-in, the reach of `internal`), `private_circulation`, `newsletter` and `public`. One pure function, `storyMayAppear(level, channel)`, decides, and one SQL predicate, `storyChannelFilter(channel, at)`, applies it in the read path: a story shows in a channel wider than `platform` only when its level reaches the channel and its consent is neither withdrawn nor past its expiry day (amended by 0041 on 2026-11-27: in effect from its start day up to, not including, its expiry day). A story with no level row is `internal`.
+- **Every render path declares its channel.** Staff screens, listings, backlinks and the tree are `platform`. `read_page`, `search_pages`, `resolve_context` and `render_pdf` take a `channel` argument, the markdown export a `channel` query parameter and a binder request a `channel` field, each defaulting to `platform`. A page asked for above its level is refused with `story_above_channel`; a story reached through an embed, a binder or a context package is left out, the embed drawn as "not cleared for this channel". Embeds, binder sections and images inherit the request's channel and nothing nested can reset it, so a verb cannot widen what its caller asked for.
+- **Raising needs an area admin and a valid consent; lowering needs a writer.** Raising needs a person holding `admin` on the story's area, with grants re-read inside the transaction, and a consent record with a release reference and a day that is neither expired nor withdrawn; a file's level also needs the photo release. Lowering is open to anyone who may write the page. An agent identity never raises. Recording consent needs a person who may write the page.
+- **Withdrawal is a report.** Withdrawing consent stamps the record, drops the story and each of its files to `internal`, and answers with every recorded use.
+- **Every export records its stories.** A markdown export, a PDF of a page and a PDF binder record one use per story drawn into it, embedded ones included, at every channel; `read_page` records an agent read when asked for a wider channel. The database refuses an update, delete or truncate of `story_uses`.
+- **Consent is restricted.** `story_consents` is `restricted` with the read rule `viewer` on the story's own area or org admin; an org viewer reads the story and its level but not who consented. The level, media and uses tables are `internal`. All four are `never` offline.
+- **A seam for the field-record ceiling.** The ceiling a sensitive engagement would set is not built, because no field data is in the platform yet; it belongs in `storyChannelFilter` as one more condition.
+
+**Why.**
+- **A label is not a permission.** The failure the PRD names is a well-meaning draft putting a named field worker on the public web; only a filter in the read path, not an editorial habit, prevents it on every path at once.
+- **Frontmatter is writable by every save.** An agent's page save could otherwise set `level: public`; a table only the stories module writes, behind a person and a consent, cannot be reached by a page write.
+- **Uses traced at render time are complete.** Recording a use where a rendering includes a story catches embeds and binders that a caller never named.
+
+**Rejected.**
+- The level as a frontmatter select. Any page writer could raise it.
+- One table for level and consent. The level is read by every filter and every listing; the consent names a person and links a signed release, and deserves the restricted rule.
+- Refusing the whole host page when it embeds a story above the channel. Leaving the section out keeps a newsletter buildable from a page that also serves staff.
+- A package for country and language codes. `Intl.DisplayNames` and `Intl.getCanonicalLocales` validate them on Workers and in Node with no dependency; the cost is that a few CLDR region codes that are not countries (`EU`, `UN`) are also accepted.
+- Recording uses only for channels wider than `platform`. A board packet printed for staff is still a place the story landed.
+
+**Consequences.** Every page read with a wider channel joins `story_levels` and `story_consents`; a platform read adds nothing. Screen PDFs (`?format=pdf`) are platform renderings and do not record uses (changed by 0041 on 2026-11-27: a page's Print as PDF prints through the page exporter and records a use). A wiki link to a story still shows its title in a wider export. The public publishing path (#252) must render through these channels. Cost if wrong: the ladder and the channels are contract sets, the decision one pure function and the read rule one predicate, so a change to either touches two files and the contract lock.
+
+**Changes / changed by.** Builds on 0015 and 0017 (a new restricted table and its rule). Extended by 0041 (story records and their expressions).
+
+## 0041 A story record is the parent and every telling is an expression, linked, flagged and never refused
+
+*2026-11-26, amended 2026-11-27. Extends 0040. Part of #201.*
+
+**Decision.** Seven rulings, each with what it costs if wrong.
+- **The record is the page; the tellings are rows.** The `impact_story` page stays the story record: its title is the story's name, and its frontmatter gains `occurred_on` (a whole day or none), `place` (free text up to 120 characters) and `programs` (ids of live program pages the writer may read, checked on every save and confirm with `program_not_found`). Country, region, languages, illustrates, themes, consent and level are unchanged. The body becomes the staff summary and research notes. *If wrong* (a story needs a partial date, or a place as a code): the fields are three keys of one Zod schema and one check function; a partial date is a new key, and old rows parse with defaults.
+- **One table of expressions, owned by the stories module.** `story_expressions` holds one telling in one format and venue: title, a format from a closed set of thirteen, a venue, a render channel (the audience it reached or is meant for), `kind` `link` with an `https` address stored normalised (scheme and host lower case, default port and fragment dropped, credentials refused) or `native` with `page_id_native`, exactly one by a check, a BCP 47 language, the day it was told (none while drafted or planned), an excerpt of at most 1,000 characters, a status (`suggested`, `confirmed`, `retired`), who added it and who decided it. One address once per story. `internal`, `never` offline, like the other story tables but consent. *If wrong* (a telling needs two links, or one link serves two stories): the unique index and the one-location check change in one migration.
+- **Told above its level, or without consent, is recorded and flagged, never refused.** A telling happened outside the platform; refusing to record it would hide the evidence the flag exists to show. `told_above_level` is computed at read time against the story's current level, so a withdrawal (which drops the level to `internal`) flags every telling above the platform; `told_without_consent` marks a telling outside the platform whose day the consent did not cover (none recorded, given later, expired before, or withdrawn on or before that day). Flags show on the story page, as counts on the Story Bank, and in `read_story`; retired tellings keep their row and leave the counts. *If wrong* (flags should freeze at the level when told): store the level beside each row; today a later raise clears an earlier flag.
+- **Agents do the research and collation over MCP, and decide nothing.** `list_stories` (row-filtered) finds a story before a duplicate is made; `write_page` makes and edits the record (an agent's lands suggested); `add_story_expression` (editor) lands `suggested` with the agent as adder and answers a repeated address on the same story with the existing id and `created: false`; `update_story_expression` (editor) edits only an expression the agent added that is still suggested; `read_story` (viewer) answers the record, level, consent state, expressions by format with flags and every use, and the consent's reference and person only under the `story_consents` row rule. Every story verb input is a strict object, so a status, level or consent field is refused. No verb confirms or retires an expression, sets a level or records consent; those are person commands at `/api/stories/commands/:name`, and a person's own addition is confirmed at once. `read_story` and `list_stories` are outside reads for the untrusted-content check. *If wrong* (an agent should retire its own mistaken suggestion): one more allowed transition for the adder.
+- **Every told expression is a use.** The usage log on the story page lists recorded uses and expressions with a day told; the withdrawal report gains every expression (title, format, venue, channel, link, day, status) beside every recorded use. *If wrong*: the report is one Zod schema.
+- **Place follows the consent's precision outside the platform.** Above `platform`, `readPageIn` cuts the record to the precision of a consent that is not withdrawn: `region` keeps country and region, `country` the country, `none` or no consent nothing, and `place` is never shown, since free text cannot be shown to be no finer than a region. The Story Bank, a staff screen, shows the place with the precision it may be told at. This also stops the region leaking at `country` precision, which ADR 0040 left open. *If wrong* (a place that is only a region name is hidden needlessly): add a precision finer than `region` to the consent set.
+- **Native expressions are reserved, not built.** Building one needs a page type for the telling whose every read path (screens, exports, verbs, search, embeds) takes its story's level and consent through `storyChannelFilter`, as a story's own files do, and a writer that sets `page_id_native` only for a page of that type. *If wrong*: the column and check are there, so it is additive.
+
+**Why.**
+- **One story, many tellings, one consent.** The organization reuses a story across social media, reports and newsletters; tracking where it was told is what makes a withdrawal of consent traceable to every post and document, and what stops the same story going to the same funder twice.
+- **Agents collect; people decide.** Initially an agent researches and links the tellings; idempotent verbs make a rerun safe, and leaving every decision to a person keeps ADR 0002's boundary.
+- **A record is evidence.** A flag on a stored row says what happened; a refusal would leave a post on the web with no trace in the platform.
+
+**Rejected.**
+- Each telling as a page under the story. Every telling would be a page to gate, level and filter on every read path, the work native expressions are deferred for, and links outside would still need a home.
+- Refusing a telling above the level or without consent. It hides the evidence.
+- Telling text stored whole. An excerpt is enough to recognise it, and a whole document copied in is a second copy to keep consented.
+- A `confirm_story_expression` verb, or agent retirement. Both are decisions.
+- Matching duplicates by title. Addresses are what an agent can find again; titles change between tellings.
+
+**Consequences.** The story bank adds four verbs (contract 15.4.0) and six refusal reasons (`url_not_https`, `story_retired`, `expression_not_found`, `expression_exists`, `expression_decided`, `program_not_found`). Flags cost a level and consent read per story listed. A person adding a link that is already on the story is refused with `expression_exists`, not answered with the old id, so the form says so. The Story Bank list reads each story's precision one by one. Links out are shown as written by people and agents; they are `https` and opened with `rel="noopener noreferrer"`, never fetched by the platform.
+
+**Amended 2026-11-27 (review of PR #262).**
+- **One effective interval.** A release is in effect on a day when its start day is on or before it, its expiry day is after it (the expiry day itself is not covered) and it was not withdrawn on or before it. `standingOn` in `stories/consent-interval.ts` decides it for raising (`consentRefusal`, with the new reason `consent_not_started` and consent state `not_started`, contract 15.7.0) and for flagging; `storyChannelFilter` applies the same bounds in SQL for rendering, and tests hold both at the start and expiry days. A release recorded with a future start raises nothing and renders nothing above `platform` until that day. Rejected: keeping the expiry day covered, which left raising, rendering and flagging each with its own bound.
+- **Consent keeps its history.** `story_consents` stays the current record. Every recorded release appends a `granted` interval and every withdrawal a `withdrawn` row to `story_consent_history` (restricted, read under the `story_consents` rule, `never` offline; the database refuses an update, delete or truncate). `told_without_consent` is judged against the history: a telling is covered when a release granted before it covers its day and no withdrawal recorded after that release falls on or before the day. A renewal no longer flags a telling made under the original release; a gap between them is still flagged. The migration seeds one interval, and a withdrawal where there was one, from each current record. Rejected: versioning `story_consents` in place, which would make every read of the current record pick a row.
+- **Media follow the current photo release.** A story's file appears in a channel above `platform` only when its own level reaches the channel and the current consent still holds the photo release, read at render time; a release recorded again without the photo release withholds every raised file at once without rewriting their levels.
+- **An export records what it drew and is rechecked at download.** `pdf_exports` gains `channel` and `stories`, the (story id, version) pairs drawn into it. A version is taken from the same read that supplied the text (the page read, and each embed's source read in `renderPageDrawn`), so a story edited while the PDF prints is logged at the version printed. Downloading a stored export, and its screen, recheck every story's current clearance for the export's channel: consent in effect today and not withdrawn, the photo release when a file of the story is raised into the channel, and the level. A failure refuses the download with its closed-set reason (`consent_withdrawn`, `consent_expired`, `consent_not_started`, `consent_required`, `photo_release_required` or `story_above_channel`), shown in place of the download link on the export screen; a `platform` export is never withheld. The migration fills both columns from recorded uses where it can. Rejected: deleting the file on withdrawal, which loses the evidence of what was sent and still needs the check for an export already downloaded.
+- **Ready and used commit together.** A binder is finished `ready` and its uses recorded in one transaction after its file is written; a binder already finished is left alone, so a retry after a failure re-renders and finishes once. A single-page export inserts its ready row and its uses in one transaction, and a screen render likewise. A failure between them leaves no downloadable PDF missing from the withdrawal report; an orphaned file in the bucket may remain until the expiry sweep.
+- **A page's Print as PDF is a use.** `/pages/:id?format=pdf` prints through the page exporter (`printPageIn`) at `platform`, not the staff screen, so the story section, its free-text place and the consent panel are never printed, and it records a `pdf_page` use against its render row; even a staff print appears in the withdrawal report. The saved version screen's PDF (`/pages/:id/versions/:n?format=pdf`) still prints the screen and records no use.
+
+**Changes / changed by.** Extends 0040 (the record's fields, the expressions table, the flags, the withdrawal report and the place precision on wider channels). Amended 2026-11-27: the effective interval, the consent history, the photo release at render time, an export's channel and stories rechecked at download, and the page's Print as PDF through the exporter.
+
+---
+
+## 0042 A person's assistant is a persona on their own harness, lent authority by that person, acting directly only within a closed low-risk set
+
+*2026-11-26. Changes 0002, 0003, 0005, 0015 and 0020. Changed by 0043, 0044, 0045, 0046, 0047, 0048 and 0049.*
 
 **Decision.**
 
-1. **A personal harness.** Each assistant has its own harness: template `assistant`, no stages, key `assistant-<personId>`, in the assistants area. `harnesses.person_id` names its one person; a check constraint holds `(template = 'assistant') = (person_id IS NOT NULL)`, and a unique index allows one assistant per person. Only `kernel.assistants.provision` creates one, for an org admin or an admin of the assistants area (amended by 0041: the person turns their own assistant on with `kernel.assistants.enable`, and `provision` is reached by no route). The template is not in the templates registry and not in `templateKeySchema`, so no generic command creates or switches to it. Stage edits on a personal harness are refused, so no item can enter one.
+1. **A personal harness.** Each assistant has its own harness: template `assistant`, no stages, key `assistant-<personId>`, in the assistants area. `harnesses.person_id` names its one person; a check constraint holds `(template = 'assistant') = (person_id IS NOT NULL)`, and a unique index allows one assistant per person. Only `kernel.assistants.provision` creates one, for an org admin or an admin of the assistants area (amended by 0046: the person turns their own assistant on with `kernel.assistants.enable`, and `provision` is reached by no route). The template is not in the templates registry and not in `templateKeySchema`, so no generic command creates or switches to it. Stage edits on a personal harness are refused, so no item can enter one.
 2. **A real persona per person.** The identity is `agent:assistant-<personId>`, stable across renames and email changes. Its persona page is seeded from the **assistant role**, a fixture in code (`packages/harness/assistants/role.ts`): instructions, a fixed toolset with no write verb, an engine, a capability word and a monthly budget. It is activated through the existing tool check and dry run. Activation refuses an `agent:assistant-*` identity on any harness but that person's personal harness, and any other identity on a personal harness. The person's **customisation** (display name, an instructions addendum and a timezone) lives in an owner-only row and is appended after the role under "the role's limits win". It never replaces the role.
 3. **Authority is a delegation the person grants.** The capability word `assist` is grantable only on a personal harness and only by that harness's person; every other word is refused there. Expiry (default ninety days), revoke, supersede and lapse are unchanged. An `assist` delegation stays live while its grantor is still the harness's person and still holds a live grant. The rules sit in one policy registry per capability word (`packages/harness/delegations/capability.ts`), not in a branch. The assistant's principal holds its person's live grants clamped to `viewer`, each ending at the earlier of the grant's and the delegation's expiry, so it reads only what its person reads, never an owner-only row, and makes no platform write through a write verb. The workflow run beat skips `assist` delegations, and no device host can act under one.
 4. **Requests and turns are kernel commands on the personal harness, and events carry no content.** A request is recorded by the ingest principal, once per channel and external id. The person's text and any untrusted parts live only in owner-only restricted tables (`packages/db/schema-assistants.ts`) that are never offline. Every change records a `harness_events` row on the personal harness in the same transaction, whose evidence holds only ids, closed sets and numbers, so `harness_events` stays the one source of truth (0004 unchanged). Wakes on a personal harness go only to its person and are never posted to a Zulip stream.
@@ -775,15 +958,15 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** PRD section 4.2 gains "Assistants" with requirements PA-1 onward. "An agent can produce a deliverable and cannot send it" and "no route reaches an external effect without crossing a human gate" each gain one named exception: the closed set above. A reply direct-messaged to its own person carries content; nothing posted to a stream does. Content-free assistant events are internal like every harness's events: readers of the assistants area and org-scope readers (0015) can see that a request, turn or effect kind happened and when, and never what it said. The request text goes to the model vendor; which provider, how long text is kept, which area holds the personal harnesses and how Google is reached are open questions in the PRD.
 
-**Changes / changed by.** Changes 0002 (the registry may gain verbs that draft effects which take effect without a person, only within this set), 0003 (the Ship constraint is untouched; a twin constraint holds the assistant's set), 0005 (the grantor of `assist` is the harness's person, not an area admin), 0015 (the principal under an `assist` delegation holds its person's grants clamped to `viewer`, in every area the person reads) and 0020 (an assistant effect is not a connector; it runs at the turn's exit through its own port). Changed by 0047 (the read-only research verbs) and 0049 (a turn reads the role from code, not the stored persona body).
+**Changes / changed by.** Changes 0002 (the registry may gain verbs that draft effects which take effect without a person, only within this set), 0003 (the Ship constraint is untouched; a twin constraint holds the assistant's set), 0005 (the grantor of `assist` is the harness's person, not an area admin), 0015 (the principal under an `assist` delegation holds its person's grants clamped to `viewer`, in every area the person reads) and 0020 (an assistant effect is not a connector; it runs at the turn's exit through its own port). Changed by 0052 (the read-only research verbs) and 0054 (a turn reads the role from code, not the stored persona body).
 
-## 0038 One Zulip bot per person, paired by email or a one-time code, its key sealed by KMS
+## 0043 One Zulip bot per person, paired by email or a one-time code, its key sealed by KMS
 
-*2026-11-26. Changes 0020 and 0037. Changed by 0041.*
+*2026-11-26. Changes 0020 and 0042. Changed by 0046.*
 
 **Decision.**
 
-1. **Each assistant is its own Zulip bot.** The owner ruled one bot per person (issue #123, decision 3), replacing the single shared bot 0037's design assumed. The platform creates each bot through Zulip's admin API, signed in as one org-admin service account (`ZULIP_ADMIN_EMAIL`, `ZULIP_ADMIN_API_KEY`), as an outgoing-webhook bot whose endpoint is `uw-ingest`'s `/webhooks/zulip-assistant`. It deactivates the bot when its person turns the assistant off and reactivates it when they turn it back on (`apps/uw-platform/assistants/zulip/provision.ts`). The person picks the bot's name.
+1. **Each assistant is its own Zulip bot.** The owner ruled one bot per person (issue #123, decision 3), replacing the single shared bot 0042's design assumed. The platform creates each bot through Zulip's admin API, signed in as one org-admin service account (`ZULIP_ADMIN_EMAIL`, `ZULIP_ADMIN_API_KEY`), as an outgoing-webhook bot whose endpoint is `uw-ingest`'s `/webhooks/zulip-assistant`. It deactivates the bot when its person turns the assistant off and reactivates it when they turn it back on (`apps/uw-platform/assistants/zulip/provision.ts`). The person picks the bot's name.
 2. **A bot's secrets never enter the Secrets Store.** Its API key is sealed with the credentials KMS key under its own encryption context (`purpose: assistant_bot_key`, the harness id and the bot's user id), so a key sealed for one bot opens for no other bot and no credential (0020's envelope, `apps/uw-platform/credentials/envelope.ts`). Its webhook token is kept only as a SHA-256 digest. Both live in `assistant_zulip_bots`, owned by `apps/uw-platform/assistants/zulip/`.
 3. **`uw-ingest` verifies each delivery against its own bot.** The new source `zulip-assistant` reads the delivery's `bot_email`, looks up that active bot's token digest over Hyperdrive and compares digests in constant time; the delivery id is `zulip-assistant:<bot user id>:<message id>`, so one group message reaching two bots is not a replay. The stream bot's source, path and `ZULIP_WEBHOOK_TOKEN` are unchanged.
 4. **A binding is the person's verified address, held by the kernel.** `assistant_bindings` holds one address per assistant and channel, and one assistant per address (a unique index). It is written only by `kernel.assistants`: `bindAddress`, for the system principal, when provisioning finds the person's Zulip account by their email and nothing is bound yet; and `completePairing`, for the ingest principal, when the account sends back the one-time code its person started on the platform (`startPairing`, for the person only, interactive and holding a live grant). A code lives ten minutes, is stored only as a digest, and is spent by five wrong tries. Each pairing records `assistant_paired`, `assistant_pairing_started` or `assistant_pairing_refused`, with only the channel and a closed-set reason.
@@ -793,23 +976,23 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 **Why.** The owner chose one bot per person so each assistant has its own name and identity in Zulip. Per-bot keys need a store that grows with people, and the Secrets Store is capped per account. Binding by Zulip user id, not email, keeps a masked or changed email from redirecting replies, and the one-time code covers a person whose Zulip email differs from their platform email.
 
 **Rejected.**
-- One shared platform bot (0037's design default). Overruled by the owner.
+- One shared platform bot (0042's design default). Overruled by the owner.
 - A path per bot (`/webhooks/zulip-assistant/<id>`). A bot's id is not known until it is created, and the webhook URL is set at creation.
 - Polling each bot's event queue. Workers have no long-lived process, and Zulip drops idle queues.
 - Storing bot keys in the Secrets Store or the credentials vault rows. The store is capped, and the vault's rows are area-scoped credentials a person reveals, not platform keys.
 
-**Changes / changed by.** Changes 0020 (its envelope also seals assistant bot keys, under their own context) and 0037 (item 9: the pairing is by email at provisioning or by a one-time code, and each assistant has its own bot). 0045 runs its staging probes as `pnpm probe:assistants` and the walk in `infra/README.md`.
+**Changes / changed by.** Changes 0020 (its envelope also seals assistant bot keys, under their own context) and 0042 (item 9: the pairing is by email at provisioning or by a one-time code, and each assistant has its own bot). 0050 runs its staging probes as `pnpm probe:assistants` and the walk in `infra/README.md`.
 
-## 0039 An assistant's turn is a Cloudflare Workflow named by its request, on zero-retention OpenRouter, inside its own spend pool
+## 0044 An assistant's turn is a Cloudflare Workflow named by its request, on zero-retention OpenRouter, inside its own spend pool
 
-*2026-11-26. Changes 0006 and 0037.*
+*2026-11-26. Changes 0006 and 0042.*
 
 **Decision.**
 
-1. **One Workflow per request.** A recorded request starts the `AssistantTurn` Workflow (`apps/uw-platform/assistants/turn/`) with the request id as its instance id, so a redelivered message cannot start a second one. A request whose start was lost (the queue gave up) is started by the minute cron two minutes after it was recorded, for up to a day. Its steps are `attempt` (one `attemptId` per instance, kept by the Workflow), `begin`, `loop` and `finish`. Every retry and restart of an instance replays the same turn (0037 item 10); a second instance for the same request is refused `turn_taken` and sends nothing. The `loop` step has no retries, so a model loop is never paid twice by a retry; a loop that fails is finished as outcome `failed`, its cost unknown and counted at the per-turn ceiling, and the person is told once. Delivery runs inside `finish`, through `finishTurn`, which claims, sends and settles the reply under its delivery lease; the step retries while another attempt's send holds the lease.
+1. **One Workflow per request.** A recorded request starts the `AssistantTurn` Workflow (`apps/uw-platform/assistants/turn/`) with the request id as its instance id, so a redelivered message cannot start a second one. A request whose start was lost (the queue gave up) is started by the minute cron two minutes after it was recorded, for up to a day. Its steps are `attempt` (one `attemptId` per instance, kept by the Workflow), `begin`, `loop` and `finish`. Every retry and restart of an instance replays the same turn (0042 item 10); a second instance for the same request is refused `turn_taken` and sends nothing. The `loop` step has no retries, so a model loop is never paid twice by a retry; a loop that fails is finished as outcome `failed`, its cost unknown and counted at the per-turn ceiling, and the person is told once. Delivery runs inside `finish`, through `finishTurn`, which claims, sends and settles the reply under its delivery lease; the step retries while another attempt's send holds the lease.
 2. **A host that serves only the assistant.** The loop reaches the platform through an in-process MCP server under the turn's clamped assistant principal (host `assistant`), offered only the role's read verbs and the `assistant` verb group. The `assistant` group is served on no other host. Its verbs take the turn's request and turn id from the host, never from the model.
 3. **Zero-retention OpenRouter only.** Assistant turns run on the platform's OpenRouter engine, pinned to the role's provider with no fallback, and every assistant request asks OpenRouter to route only to zero-data-retention endpoints (`provider.zdr`, `data_collection: deny`) on top of the account's ZDR lock. An engine that cannot honour that refuses the turn. Running on a person's own Claude subscription stays rejected (0006): the owner offered it only if the platform already supported it, and it does not.
-4. **A separate assistants pool.** Assistants do not spend the platform's AI cap. Their pool for the month is the sum of the budgets of every assistant with a live `assist` delegation, each USD 20 unless an org admin set that person's (`set_assistant_budget`, the `assistant_budgets` table, `assistant_budget_set`), held under `ASSISTANT_SPEND_CAP_MINOR` when that is set. A turn is refused `assistants_capped` once the pool's month, counted like one assistant's, reaches it. The breaker subtracts the assistants' known spend from the gateway's reading. Every turn still respects the breaker's level and freshness, as 0037 says.
+4. **A separate assistants pool.** Assistants do not spend the platform's AI cap. Their pool for the month is the sum of the budgets of every assistant with a live `assist` delegation, each USD 20 unless an org admin set that person's (`set_assistant_budget`, the `assistant_budgets` table, `assistant_budget_set`), held under `ASSISTANT_SPEND_CAP_MINOR` when that is set. A turn is refused `assistants_capped` once the pool's month, counted like one assistant's, reaches it. The breaker subtracts the assistants' known spend from the gateway's reading. Every turn still respects the breaker's level and freshness, as 0042 says.
 5. **Stale turns are closed.** A turn left open by a dead host is closed by the minute cron an hour after it started: as `abandoned` with no usage when no reply was claimed, releasing its reservation, or with the reply settled `outcome_unknown` once its lease has passed. A late finish for an abandoned turn is refused and sends nothing.
 
 **Why.** The owner asked that a direct message to a person's bot produce a model-written reply end to end, on the platform's ZDR-locked OpenRouter account, with assistants in their own monthly pool of USD 20 each outside the platform cap (issue #123, decisions 7, 12 and 13), and that a crash never leave a turn reserved (review R11). A Workflow gives checkpointed steps that survive a Worker restart, and the request id as instance id makes the start idempotent without a table.
@@ -823,35 +1006,35 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** `ASSISTANT_TURN` is bound in staging and production, in `wrangler.toml` and `wrangler.go-live.toml`. Preview has no Workflows, so a direct message there is recorded and its turn is not started (`not_wired` in the log). An abandoned turn counts no cost in the pool, so a dead host's model calls are spent but uncounted for that month. Whether assistants should keep running while the platform breaker pauses the platform's agents is open for the owner.
 
-**Changes / changed by.** Changes 0006 (a third hosted shape, the assistant turn, billed to the platform's OpenRouter account) and 0037 (item 10: the cap on all assistants together is the pool above, outside the platform cap). Changed by 0046 (review fixes).
+**Changes / changed by.** Changes 0006 (a third hosted shape, the assistant turn, billed to the platform's OpenRouter account) and 0042 (item 10: the cap on all assistants together is the pool above, outside the platform cap). Changed by 0051 (review fixes).
 
-## 0040 The platform reaches Google with one domain-wide-delegated service account, allowlisted in code before it signs
+## 0045 The platform reaches Google with one domain-wide-delegated service account, allowlisted in code before it signs
 
-*2026-11-26. Changes 0037. Changed by 0041, 0042, 0043, 0044 and 0048.*
+*2026-11-26. Changes 0042. Changed by 0046, 0047, 0048, 0049 and 0053.*
 
 **Decision.**
 
 1. **One service account with domain-wide delegation.** The owner ruled it (issue #123, decision 1): one Google Cloud service account, its JSON key held as the platform secret `GOOGLE_WORKSPACE_KEY` in the Secrets Store (0022), uw-platform only, approved once by a Workspace super-admin for the scopes `gmail.modify`, `calendar.events`, `calendar.freebusy` and `admin.directory.user`. No person grants the platform their own Google consent, and no refresh token is stored.
 2. **An allowlist in code, checked before signing.** `apps/uw-platform/assistants/google/token.ts` refuses, before it signs an assertion, any subject or scope outside one table: an active assistant mailbox (`assistant_mailboxes`) may be the subject for Gmail; an active person whose address is in `GOOGLE_WORKSPACE_DOMAIN` may be the subject for the calendar; only the one `GOOGLE_WORKSPACE_ADMIN_SUBJECT` may be the subject for the directory. Every other combination answers `not_allowed` and nothing reaches Google.
-3. **The calendar is reached as the person, not through a share.** The owner ruled that the account impersonates each person for Calendar, replacing 0037's design in which people shared their calendar with their assistant's mailbox. Calendar calls are keyed by the person's id; the adapter resolves the address from `people` and refuses anyone who is not active in the domain.
+3. **The calendar is reached as the person, not through a share.** The owner ruled that the account impersonates each person for Calendar, replacing 0042's design in which people shared their calendar with their assistant's mailbox. Calendar calls are keyed by the person's id; the adapter resolves the address from `people` and refuses anyone who is not active in the domain.
 4. **A hold is the assistant's own, provably.** A hold is a private event on the person's primary calendar, inserted with `sendUpdates=none`, no attendees and a private extended property naming the harness and the hold; its Google event id is the hold id's hex, so a retried insert meets Google's conflict and places nothing new. Removal reads the event first and deletes only one carrying this assistant's marker. Free/busy is asked only for addresses that are active people in the domain.
 5. **A plain `fetch` client.** No Google SDK is added (AGENTS.md section 5): `googleapis` and `google-auth-library` depend on Node's HTTP stack and do not run on Workers, so the client is `fetch` plus `jose` (already a dependency) for RS256, with a five-second timeout per call. Access tokens are cached in the isolate's memory per service account, subject and scope set until five minutes before they expire; an access token is minted from a platform secret, not a vault credential, so 0020's rule against caching opened credential values does not reach it. A 401 forgets the cached token and mints once more.
 
 **Why.** The owner chose domain-wide delegation so that assistants work for everyone without each person granting consent, and asked that calendar access act as the person. The allowlist keeps the key from acting as anyone the platform has not named, and a hold's marker keeps an assistant from editing events it did not make.
 
 **Rejected.**
-- A share from each person's calendar to their assistant's mailbox (0037's design). Overruled by the owner; it also needed a probe per person.
+- A share from each person's calendar to their assistant's mailbox (0042's design). Overruled by the owner; it also needed a probe per person.
 - An OAuth token per person or per assistant. It needs a consent flow and stored refresh tokens, and the owner chose delegation.
 - The Google Node client libraries. They do not run on Workers.
 - Caching tokens across isolates (KV or the cache API). An extra token request per cold isolate is cheap, and a shared cache would hold live tokens outside memory.
 
 **Consequences.** A leaked key can act as any user in the domain for the delegated scopes; Google cannot limit delegation to some users. The mitigations are the allowlist, the four scopes, key rotation and Workspace audit alerts on unexpected subjects. Scope names, the token exchange, the conflict on a reused event id and the free/busy shape come from Google's published API, not a live call; staging confirms them before go-live.
 
-**Changes / changed by.** Changes 0037 (calendar holds are placed acting as the person through domain-wide delegation, not through the person's share to the assistant mailbox). 0045 runs its staging probes as `pnpm probe:assistants` and the walk in `infra/README.md`.
+**Changes / changed by.** Changes 0042 (calendar holds are placed acting as the person through domain-wide delegation, not through the person's share to the assistant mailbox). 0050 runs its staging probes as `pnpm probe:assistants` and the walk in `infra/README.md`.
 
-## 0041 A person turns their own assistant on and off; a narrow provisioner principal makes its accounts, numbered from 10.51
+## 0046 A person turns their own assistant on and off; a narrow provisioner principal makes its accounts, numbered from 10.51
 
-*2026-11-27. Changes 0037, 0038 and 0040.*
+*2026-11-27. Changes 0042, 0043 and 0045.*
 
 **Decision.**
 
@@ -859,10 +1042,10 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 2. **The person picks the name, which is the address.** The name is the mailbox's local part exactly, `<name>@<GOOGLE_WORKSPACE_DOMAIN>`, with no suffix, and the Zulip bot's name (owner decision 9): lowercase letters, digits, dots and hyphens, 2 to 30 characters, no `..`, not a reserved mailbox name (`assistantNameRefusal`). It is refused when another live assistant holds it (a unique partial index) or when Google Workspace holds it as a user or an alias (Admin SDK `users.get`, which resolves aliases, asked before the kernel and again when the user is inserted: a conflict there is recorded `name_taken`).
 3. **Numbers in area 10-19, lowest free from 10.51, reused after final deletion.** The platform kernel passes `assistantsArea = '10-19'` from trusted code (`apps/uw-platform/assistants/area.ts`), closing review R5. `enable` takes the lowest number from 10.51 upward that no assistant holds (10.99, then 10.100 and on; owner decision 10), under the advisory lock `jd-allocation:10`, keeps it while the assistant is turned off, and frees it only at final deletion. The wiki's suggester counts assistant numbers as taken in category 10, and the personal harness's title carries the number ("10.51 Barnabas").
 4. **A narrow provisioner principal.** The platform's steps run as `agent:assistant-provisioner`: kind agent, no person, no grants, not interactive, a platform identity no persona can take (`assistantProvisionerPrincipal`, `isProvisionerPrincipal`). Only it may bind a Zulip address at provisioning (`bindAddress`, which was the system principal's), activate the suggested assistant persona on that person's personal harness (`activatePersona`, through the same tool check and dry run as any activation, and only an `assistant` persona for that harness's person), record provisioning outcomes and retire an assistant. It cannot grant `assist`; only the person can.
-5. **Resumable, idempotent steps.** `apps/uw-platform/assistants/provisioning/` keeps one progress row per assistant, keyed to the account's version, and runs the steps for its goal. Turned on: the Workspace user (`users.insert` in `GOOGLE_ASSISTANT_OU`, a random password generated and sent once and stored nowhere, an external id naming the harness so a retry adopts its own user and a stranger's address is refused), the Zulip bot (0038), the persona, then waiting for the person's `assist` delegation. Turned off: suspend the user and deactivate the bot at once (owner decision 11). A failure is kept with a closed reason (`assistantProvisioningFailureSchema`), recorded once per account version and step as `assistant_provisioning_failed`, and retried with backoff by a guarded minute-cron step; the person's command drives the steps at once as well.
+5. **Resumable, idempotent steps.** `apps/uw-platform/assistants/provisioning/` keeps one progress row per assistant, keyed to the account's version, and runs the steps for its goal. Turned on: the Workspace user (`users.insert` in `GOOGLE_ASSISTANT_OU`, a random password generated and sent once and stored nowhere, an external id naming the harness so a retry adopts its own user and a stranger's address is refused), the Zulip bot (0043), the persona, then waiting for the person's `assist` delegation. Turned off: suspend the user and deactivate the bot at once (owner decision 11). A failure is kept with a closed reason (`assistantProvisioningFailureSchema`), recorded once per account version and step as `assistant_provisioning_failed`, and retried with backoff by a guarded minute-cron step; the person's command drives the steps at once as well.
 6. **Final deletion after 30 days.** A nightly cron step deletes the Workspace user of an assistant turned off 30 days ago (which frees the licence), leaves the bot deactivated, and calls `retire`, which clears the number and records `assistant_deleted`. Turning on again afterwards takes the lowest free number and makes a new Workspace user; the bot is reactivated and renamed.
 
-**Why.** The owner ruled that a person turns their own assistant on, picks its name, gets a Workspace user and a Zulip bot made automatically, numbered from 10.51 with numbers reused after deletion, and that turning off suspends both, deleting the user after 30 days (issue #123, decisions 4, 5, 9, 10 and 11). The build plan had an area admin provisioning each assistant (0037 item 1), which would make every person wait for an admin and let an admin choose someone's assistant. A narrow principal, rather than the system principal, keeps the steps that touch Google and Zulip from carrying the system's other powers, and the steps' idempotency lets a crashed Worker or a refused API call be retried without a second user, bot or number.
+**Why.** The owner ruled that a person turns their own assistant on, picks its name, gets a Workspace user and a Zulip bot made automatically, numbered from 10.51 with numbers reused after deletion, and that turning off suspends both, deleting the user after 30 days (issue #123, decisions 4, 5, 9, 10 and 11). The build plan had an area admin provisioning each assistant (0042 item 1), which would make every person wait for an admin and let an admin choose someone's assistant. A narrow principal, rather than the system principal, keeps the steps that touch Google and Zulip from carrying the system's other powers, and the steps' idempotency lets a crashed Worker or a refused API call be retried without a second user, bot or number.
 
 **Rejected.**
 - Running the steps as the person. A person holds no `admin.directory.user` right, and the steps must run unattended after the request ends.
@@ -874,18 +1057,18 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** `GOOGLE_ASSISTANT_OU` is a new variable; `GOOGLE_WORKSPACE_ADMIN_SUBJECT`, `ZULIP_ADMIN_EMAIL` and their secrets must be set before any assistant can be turned on in an environment; until then every step is recorded failed `workspace_not_wired` or `zulip_not_wired` and the person sees that. A name held by a Google group, not a user or alias, is found only when the user is inserted, and is recorded `name_taken`; the person turns the assistant off and back on with another name. The Admin SDK request shapes come from Google's published API, not a live call; staging confirms them before go-live.
 
-**Changes / changed by.** Changes 0037 (item 1: the person turns their own assistant on with `enable`, in area 10-19), 0038 (item 4: `bindAddress` is the provisioner's, not the system principal's) and 0040 (the directory is reached as the admin subject only by the provisioner, to insert, suspend, restore and delete assistant users). Changed by 0046 (review fixes); 0048 (a leaver's assistant is turned off by the provisioner, and an org admin can turn off any).
+**Changes / changed by.** Changes 0042 (item 1: the person turns their own assistant on with `enable`, in area 10-19), 0043 (item 4: `bindAddress` is the provisioner's, not the system principal's) and 0045 (the directory is reached as the admin subject only by the provisioner, to insert, suspend, restore and delete assistant users). Changed by 0051 (review fixes); 0053 (a leaver's assistant is turned off by the provisioner, and an org admin can turn off any).
 
-## 0042 My Assistant is the person's own screen; an assistant's text is kept one year and the person may delete it sooner
+## 0047 My Assistant is the person's own screen; an assistant's text is kept one year and the person may delete it sooner
 
-*2026-11-27. Changes 0037 and 0040.*
+*2026-11-27. Changes 0042 and 0045.*
 
 **Decision.**
 
-1. **One screen for the person, reached by everyone.** `/assistant` (My Assistant, Form shape, started from `new-agent.tsx`) is a module under area 10-19 in every sidebar. It reads `kernel.views.myAssistant`, which answers the person's own assistant in full, an org admin a named person's assistant without its content (accounts, number, budget and spend only; no settings, requests, effects, reminders or holds), and refuses anyone else. An admin's view is `/assistant?person=<id>` and carries the `set_assistant_budget` control (0039).
-2. **Every control posts to the person's own endpoint.** `/api/assistant/commands/<name>` (0041) gains `customise_assistant`, `renew_assist`, `revoke_assist`, `undo_assistant_effect` and `delete_my_assistant_history`. Each acts on the caller's own assistant, found from the caller, never from the body; an agent principal is refused before any work. Pairing is a server form (`POST /assistant/pairing`) because its answer is a code shown once.
-3. **Undo by the person.** `kernel.assistants.undoEffect` lets only the effect's person undo a `reminder_set` whose reminder is still set (it is cancelled and never fires) or a `calendar_hold_added` whose hold is held and not yet ended (the Workspace port removes it, then the hold is released with no releasing effect, which migration 0081 allows). Both record `assistant_effect_undone {effectId, kind}`. The person's undo is the person's own action, not an assistant effect, so it is outside ADR 0037's closed set and its caps.
-4. **Retention one year (owner decision 8).** `kernel.assistants.redactHistory` as the system principal, run by a nightly cron step, empties the note and untrusted parts of every request recorded more than 365 days ago, the payloads of that request's effects (reply text, reminder and hold drafts), the text of reminders closed and the titles of holds ended or released more than 365 days ago. As the person it does the same for their own assistant up to now, except a reminder still set or a hold still ahead. Each row keeps `redacted_at`, and check constraints hold that a redacted row carries no text and that a set reminder is never redacted. Each batch records `assistant_history_redacted {why, requests}` per harness. Events are never touched: they carry no text (0004, 0037).
+1. **One screen for the person, reached by everyone.** `/assistant` (My Assistant, Form shape, started from `new-agent.tsx`) is a module under area 10-19 in every sidebar. It reads `kernel.views.myAssistant`, which answers the person's own assistant in full, an org admin a named person's assistant without its content (accounts, number, budget and spend only; no settings, requests, effects, reminders or holds), and refuses anyone else. An admin's view is `/assistant?person=<id>` and carries the `set_assistant_budget` control (0044).
+2. **Every control posts to the person's own endpoint.** `/api/assistant/commands/<name>` (0046) gains `customise_assistant`, `renew_assist`, `revoke_assist`, `undo_assistant_effect` and `delete_my_assistant_history`. Each acts on the caller's own assistant, found from the caller, never from the body; an agent principal is refused before any work. Pairing is a server form (`POST /assistant/pairing`) because its answer is a code shown once.
+3. **Undo by the person.** `kernel.assistants.undoEffect` lets only the effect's person undo a `reminder_set` whose reminder is still set (it is cancelled and never fires) or a `calendar_hold_added` whose hold is held and not yet ended (the Workspace port removes it, then the hold is released with no releasing effect, which migration 0088 allows). Both record `assistant_effect_undone {effectId, kind}`. The person's undo is the person's own action, not an assistant effect, so it is outside ADR 0042's closed set and its caps.
+4. **Retention one year (owner decision 8).** `kernel.assistants.redactHistory` as the system principal, run by a nightly cron step, empties the note and untrusted parts of every request recorded more than 365 days ago, the payloads of that request's effects (reply text, reminder and hold drafts), the text of reminders closed and the titles of holds ended or released more than 365 days ago. As the person it does the same for their own assistant up to now, except a reminder still set or a hold still ahead. Each row keeps `redacted_at`, and check constraints hold that a redacted row carries no text and that a set reminder is never redacted. Each batch records `assistant_history_redacted {why, requests}` per harness. Events are never touched: they carry no text (0004, 0042).
 5. **A personal harness is listed only to its person and org admins.** `admittedHarnesses` (and so every harness list, the sidebar's Agent Queues and `readableHarness`) leaves out a personal harness for anyone but its person, an org admin and the system principal, even when they read area 10-19.
 
 **Why.** The owner asked for the whole feature to work for a real person, with request text and replies kept one year and the person able to delete their own sooner. Without a screen the person could turn the assistant on only by hand-made requests; without retention the owner-only tables would keep every request forever.
@@ -893,20 +1076,20 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 **Rejected.**
 - Deleting old request rows. The rows anchor the content-free events, the effects and the reminders through foreign keys, and the effect keys keep a retried turn from acting twice.
 - Redacting a reminder still to come on delete-my-history. It would leave a reminder that fires with no text; the person cancels it with Undo instead.
-- Showing an admin the content. The tables are owner-only (0037); an admin needs only the budget.
+- Showing an admin the content. The tables are owner-only (0042); an admin needs only the budget.
 - A separate harness list filter in each view. One rule in `admittedHarnesses` covers every list and the single read.
 
 **Consequences.** The nightly retention redacts at most 20 batches of 500 requests a night, so a backlog drains over several nights. A hold the person removed in Google themselves cannot be undone from the screen (the port answers `not_own_hold`); it stays listed until it ends.
 
-**Changes / changed by.** Changes 0037 (item 4: assistant text is redacted after 365 days or on the person's request; a personal harness is hidden from area readers) and 0040 (a hold can be released by its person, with no releasing effect).
+**Changes / changed by.** Changes 0042 (item 4: assistant text is redacted after 365 days or on the person's request; a personal harness is hidden from area readers) and 0045 (a hold can be released by its person, with no releasing effect).
 
-## 0043 Mail instructs an assistant only from its person's own address, proven by Google's top authentication header, and is answered by email to that address alone
+## 0048 Mail instructs an assistant only from its person's own address, proven by Google's top authentication header, and is answered by email to that address alone
 
-*2026-11-27. Changes 0037 and 0040.*
+*2026-11-27. Changes 0042 and 0045.*
 
 **Decision.**
 
-1. **Mail in is swept, not pushed.** A guarded minute-cron step reads every active assistant mailbox through the Gmail API as that mailbox (the `gmail.modify` scope 0040 already allows it): at most 25 mailboxes a minute, the least recently swept first, ten messages each, within a 20-second budget. It reads Gmail's history since the mailbox's stored history id, or the unprocessed inbox of the last two days when the history id has expired or was never read, and labels each message it has handled `uw/processed`. The cursor advances only when the whole page was handled, so a pass cut short repeats safely; a request is recorded once per Gmail message id.
+1. **Mail in is swept, not pushed.** A guarded minute-cron step reads every active assistant mailbox through the Gmail API as that mailbox (the `gmail.modify` scope 0045 already allows it): at most 25 mailboxes a minute, the least recently swept first, ten messages each, within a 20-second budget. It reads Gmail's history since the mailbox's stored history id, or the unprocessed inbox of the last two days when the history id has expired or was never read, and labels each message it has handled `uw/processed`. The cursor advances only when the whole page was handled, so a pass cut short repeats safely; a request is recorded once per Gmail message id.
 2. **The sender verdict is pure and closed.** `emailSenderVerdict` returns `automated_sender` for mail marked automatic (`Auto-Submitted` other than `no`, `Precedence` bulk, junk, list or auto_reply, `List-Id`, `List-Unsubscribe`, `X-Autoreply`, `X-Autorespond`, an empty `Return-Path`) or sent from another assistant mailbox; then `other_sender` unless exactly one From header names exactly one address, the person's bound address; then `unverified_sender` unless the topmost `Authentication-Results` header was written by `mx.google.com` and shows `dmarc=pass` with `header.from` the person's domain, or `spf=pass` with `smtp.mailfrom` the person's exact address together with `dkim=pass` for the person's domain. A lower header is never read: any sender can write one, and Google adds its own on top.
 3. **Instructions behind a flag.** `kernel.assistants.admitMail` (system only) records the request, or records `assistant_mail_declined {why}` with no content and starts nothing. A passing mail is honoured only when `ASSISTANT_EMAIL_INSTRUCTIONS` is `on`; it is on in staging and off in production until a staging probe shows Gmail marks mail inside the domain as passing (PRD open question 30).
 4. **The person's words and the rest.** `splitForward` keeps the person's own words as the note and fences a forwarded original, an Outlook original, a quoted reply and quoted lines as `email_forwarded`; text attachments (plain, markdown, CSV, VTT, calendar) are fenced as `email_attachment`; other attachments are not read. The note is held to 20,000 characters and the fenced parts to the request's limits.
@@ -919,16 +1102,16 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 - Gmail push through Pub/Sub into `uw-ingest`: a second verifier, a topic and a subscription to run, for a latency the minute cron already meets.
 - Trusting any `Authentication-Results` header that says pass: a sender can add one below Google's.
 - SPF alone: Google's shared sending servers would pass for any Google customer naming the person's address as envelope sender.
-- Replying to a forwarded sender or anyone in Cc: that is a message to someone else, a proposal under 0037.
+- Replying to a forwarded sender or anyone in Cc: that is a message to someone else, a proposal under 0042.
 - Sending as the person: the assistant sends only as its own mailbox.
 
 **Consequences.** Gmail's exact shapes (history 404 on an expired id, the label search spelling, the `Authentication-Results` Gmail writes on mail inside the domain) come from Google's published API, not a live call; the staging probes confirm them before the flag is turned on in production. A person whose own address changes keeps the old binding until their assistant is turned off and on. A declined mail retried after a failed label is recorded declined again.
 
-**Changes / changed by.** Changes 0037 (item 9: the email rule is the verdict above, SPF with DKIM accepted beside DMARC, and a declined mail is recorded without content) and 0040 (the assistant mailbox subject reads, labels and sends its own mail). 0045 runs its staging probes as `pnpm probe:assistants` and the walk in `infra/README.md`. Changed by 0046 (review fixes).
+**Changes / changed by.** Changes 0042 (item 9: the email rule is the verdict above, SPF with DKIM accepted beside DMARC, and a declined mail is recorded without content) and 0045 (the assistant mailbox subject reads, labels and sends its own mail). 0050 runs its staging probes as `pnpm probe:assistants` and the walk in `infra/README.md`. Changed by 0051 (review fixes).
 
-## 0044 An assistant proposes; only its person decides, on the digest they saw, and the decision runs once as that person
+## 0049 An assistant proposes; only its person decides, on the digest they saw, and the decision runs once as that person
 
-*2026-11-27. Changes 0037 and 0040.*
+*2026-11-27. Changes 0042 and 0045.*
 
 **Decision.**
 
@@ -939,22 +1122,22 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 5. **The person is told twice.** The drafted event wakes the person (`proposal_waiting`, personal, web push) with the deep link `/assistant#proposal-<id>`, and the turn's reply names each pending proposal with the same link on the app origin. My Assistant shows each pending proposal in full with Accept (the human-action colour) and Decline; a proposal's statuses are `pending`, `accepted`, `declined` and `expired`, never a gate's "reject".
 6. **Meeting transcripts are their own untrusted source.** `meeting_transcript` fences a transcript pasted in a direct message (WebVTT, or three or more cue or time-stamped speaker lines) or attached to an email (`.vtt`, `.srt` or a text file of that shape). The PRD's "add a Zoom transcript to the project notes" is a page-addition proposal of the assistant's summary or the transcript.
 
-**Why.** The owner wants the whole feature working, and 0037 made everything outside the closed set wait for its person. A digest the database computes is the only one nobody can make disagree with its payload. Running the page addition through the normal save, as the person, keeps page history, links and checks exactly as for a person's own edit.
+**Why.** The owner wants the whole feature working, and 0042 made everything outside the closed set wait for its person. A digest the database computes is the only one nobody can make disagree with its payload. Running the page addition through the normal save, as the person, keeps page history, links and checks exactly as for a person's own edit.
 
 **Rejected.**
 - Reusing page suggestion sets or item gates: any area editor or admin could decide them, not only the person.
 - A kernel-side hash: the kernel has no crypto library and none could be added; a hash in the application could disagree with what is stored.
 - A whole-body snapshot for a page addition (refused on any later edit): an addition is meant to survive other edits.
-- Sending the email as the person: 0040 gives the platform Gmail only as the assistant mailbox.
+- Sending the email as the person: 0045 gives the platform Gmail only as the assistant mailbox.
 - A separate screen per proposal: the proposals live on My Assistant, which the deep link opens at the proposal.
 
 **Consequences.** Gmail's send as the assistant mailbox with a Reply-To, and the calendar insert with attendees and `sendUpdates=all`, are staging probes. A send whose outcome is unknown is recorded failed `outcome_unknown` and never retried. Expiry runs nightly; a proposal past its week is refused and shown expired before the job marks it.
 
-**Changes / changed by.** Changes 0037 (item 6: the proposal kinds, the decision path and the effect check are built as above) and 0040 (the Workspace port also sends a proposed mail as the assistant mailbox and an invitation as the person). Changed by 0046 (review fixes); 0048 (a proposal may address anyone, inside the organization or outside it, and every email copies its person and every invitation includes them; the person still sees every recipient before accepting).
+**Changes / changed by.** Changes 0042 (item 6: the proposal kinds, the decision path and the effect check are built as above) and 0045 (the Workspace port also sends a proposed mail as the assistant mailbox and an invitation as the person). Changed by 0051 (review fixes); 0053 (a proposal may address anyone, inside the organization or outside it, and every email copies its person and every invitation includes them; the person still sees every recipient before accepting).
 
-## 0045 Assistants go live through declared settings, staging probes run from a terminal, and one scenario walks a person's whole day
+## 0050 Assistants go live through declared settings, staging probes run from a terminal, and one scenario walks a person's whole day
 
-*2026-11-27. Changes 0038, 0040 and 0043 (only how their staging probes are run).*
+*2026-11-27. Changes 0043, 0045 and 0048 (only how their staging probes are run).*
 
 **Decision.**
 
@@ -972,11 +1155,11 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** Running the probes needs the service account key and the Zulip admin key on the admin's machine for the length of the run; the runbook says to delete the env file after. The probes cannot prove Workflow semantics, the webhook delivery or the DMARC result for forged mail from outside; those stay manual. A probe bot is left deactivated in the realm.
 
-**Changes / changed by.** Changes 0038, 0040 and 0043 only in how their staging probes are run: by `pnpm probe:assistants` and the walk in `infra/README.md`, "Going live with personal assistants".
+**Changes / changed by.** Changes 0043, 0045 and 0048 only in how their staging probes are run: by `pnpm probe:assistants` and the walk in `infra/README.md`, "Going live with personal assistants".
 
-## 0046 Review fixes: mail proven by its envelope, forwards fenced in any language, bots never adopted by name, and every failure settled
+## 0051 Review fixes: mail proven by its envelope, forwards fenced in any language, bots never adopted by name, and every failure settled
 
-*2026-11-27. Changes 0039 (the pool), 0041 (the Zulip bot and provisioning failures), 0043 (the sender verdict and the forward split) and 0044 (settling an accepted proposal).*
+*2026-11-27. Changes 0044 (the pool), 0046 (the Zulip bot and provisioning failures), 0048 (the sender verdict and the forward split) and 0049 (settling an accepted proposal).*
 
 **Decision.**
 
@@ -998,11 +1181,11 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** Whether Gmail writes its own header with SPF for the exact address on mail inside the domain, and removes a sender's `mx.google.com` header, is still a staging probe (s8.1, s11.1, s11.2); until then production keeps email instructions off. An SMTP relay allowed to send as any address in the domain with the person's address as envelope sender still passes; only the owner's choice above closes that. Existing bots keep their short names; only new bots take the suffix.
 
-**Changes / changed by.** Changes 0039, 0041, 0043 and 0044 as above.
+**Changes / changed by.** Changes 0044, 0046, 0048 and 0049 as above.
 
-## 0047 An assistant researches the web and flights read-only, through one port, behind an address guard, with counted calls and cited sources
+## 0052 An assistant researches the web and flights read-only, through one port, behind an address guard, with counted calls and cited sources
 
-*2026-11-27. Builds on 0037 (what an assistant may do alone) and 0040 (plain-fetch clients for outside services).*
+*2026-11-27. Builds on 0042 (what an assistant may do alone) and 0045 (plain-fetch clients for outside services).*
 
 **Decision.**
 
@@ -1027,11 +1210,11 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** DNS over HTTPS is checked before the Worker's own fetch resolves the name, so a name that changes its answer between the two (rebinding) is still refused only if Cloudflare's egress refuses private addresses; that, Brave's and Duffel's response shapes, the Browser Run `markdown` quick action on the binding and its answer shape are staging probes (s12.1 to s12.6). A test Duffel token answers only Duffel's test airline. Brave's plan terms (rate, storage of results) and Duffel's search-to-book terms are the owner's to accept.
 
-**Changes / changed by.** Adds to 0037 the research verbs, which reach no person and change nothing. Changed by 0049: a read needs an address this request offered, and a rendered page stays on its checked site.
+**Changes / changed by.** Adds to 0042 the research verbs, which reach no person and change nothing. Changed by 0054: a read needs an address this request offered, and a rendered page stays on its checked site.
 
-## 0048 A leaver's assistant is turned off by the platform, an org admin can turn off any, names are checked against groups, and every proposal copies its person
+## 0053 A leaver's assistant is turned off by the platform, an org admin can turn off any, names are checked against groups, and every proposal copies its person
 
-*2026-11-27. Changes 0040, 0041 and 0044.*
+*2026-11-27. Changes 0045, 0046 and 0049.*
 
 **Decision.**
 
@@ -1051,17 +1234,17 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** The platform has no command that turns an active person's status to `disabled`; declining applies only to a pending person. Until one exists, a leaver offboarded by revoking grants and suspending them in Google keeps status `active`, so an org admin turns their assistant off from its admin view (PRD open question 32). The group scope must be added to domain-wide delegation and the admin subject given Groups: Read before staging probe s13.1 passes.
 
-**Changes / changed by.** Changes 0040's scope list (a fifth scope, for the admin subject only), 0041 (turning off is no longer only the person's own command) and 0044 (every proposed send includes its person). Changed by 0049: an org admin can now deactivate an active person.
+**Changes / changed by.** Changes 0045's scope list (a fifth scope, for the admin subject only), 0046 (turning off is no longer only the person's own command) and 0049 (every proposed send includes its person). Changed by 0054: an org admin can now deactivate an active person.
 
-## 0049 A research read takes only an offered address, a rendered page stays on its site, an org admin deactivates a leaver, and a turn follows the role in code
+## 0054 A research read takes only an offered address, a rendered page stays on its site, an org admin deactivates a leaver, and a turn follows the role in code
 
-*2026-11-27. Changes 0037, 0047 and 0048. Review fixes.*
+*2026-11-27. Changes 0042, 0052 and 0053. Review fixes.*
 
 **Decision.**
 
 1. **`read_web_page` reads only an address this request offered.** The kernel (`offeredOnly`, `packages/harness/assistants/research-sources.ts`) admits a read only when the address, normalised (scheme and host lower case, a bare host given `/`), is one of this request's search results or is written in the person's own note. Search results are kept in `assistant_requests.research_sources` (at most 50, written by `searchWeb` after Brave answers, cleared with the note when the request is redacted, held by `assistant_requests_redacted_empty`). Any other address is refused `not_permitted` with `address_not_offered`, before it is counted and before any port call, so neither the page fetch nor the DNS over HTTPS lookup of its host carries text the model composed. Addresses inside forwarded or quoted parts, inside pages read, and from another request are not offered.
 2. **A rendered page stays on the site that was checked.** The Browser Run markdown quick action carries `allowRequestPattern: ["^<checked origin>/"]` (`browser-rendering.ts`), so every request the headless browser makes, a redirect or a script's navigation included, must stay on the scheme, host and port the guard passed; anything else is aborted. The cited address is that checked one.
-3. **An org admin deactivates a person.** `deactivate_person` (`POST /api/acl/commands/deactivate_person`, platform command, contract 14.28.0) moves an `active` person to `disabled`, refuses the actor's own record, and is checked for org admin at the route and again inside the transaction with grants locked, like approve and decline; it writes `person_audit` with action `deactivate`. The person is refused at the edge on the next request, and the minute job's `assistant-leavers` step turns their assistant off (0048). Approving them again restores them. Access shows it to org admins as "Deactivate a person".
+3. **An org admin deactivates a person.** `deactivate_person` (`POST /api/acl/commands/deactivate_person`, platform command, contract 15.20.0) moves an `active` person to `disabled`, refuses the actor's own record, and is checked for org admin at the route and again inside the transaction with grants locked, like approve and decline; it writes `person_audit` with action `deactivate`. The person is refused at the edge on the next request, and the minute job's `assistant-leavers` step turns their assistant off (0053). Approving them again restores them. Access shows it to org admins as "Deactivate a person".
 4. **A turn's instructions come from the role in code.** `loopOf` builds the instructions from `assistantRoleBody(persona.identity)`, the same text a new persona page is seeded with, plus the person's addendum and the context. The stored persona page body is no longer read for an assistant's turn, so a change to the role reaches every assistant at once, including those provisioned before it.
 
 **Why.** Review found four gaps. A model that reads private pages and untrusted text in one turn could be told by an injected page to call `read_web_page` with private text in the address; the fence is only an instruction, so the kernel must decide which addresses exist. An address that came from Brave, or that the person typed, existed before the turn read anything private, so it cannot carry what the turn read. The headless browser loads the page again by itself and would follow a redirect or a script anywhere, unchecked. No command moved an active person out of `active`, so the leaver sweep could not fire for a real leaver. And an assistant provisioned before the research verbs had the verbs but not the rules for them.
@@ -1077,7 +1260,7 @@ A policy's page and the Policies screen show its level, target, enforcement, dat
 
 **Consequences.** The model must search before it reads a page the person did not name, which costs a search from the cap. A rendered page whose scripts load from another site renders without them and may come back thin or `unreadable`. Whether Browser Run accepts `allowRequestPattern` on the markdown quick action and aborts a cross-site navigation is staging probe s14.1; s14.2 and s14.3 walk the other two fixes. The stored persona page body is now a record of the seed, not the instructions.
 
-**Changes / changed by.** Changes 0037 (item 2: the role is read from code at every turn), 0047 (items 3 and 4: a read needs an offered address, and rendering is pinned to the checked site) and 0048 (its consequence: an active person can now be deactivated).
+**Changes / changed by.** Changes 0042 (item 2: the role is read from code at every turn), 0052 (items 3 and 4: a read needs an offered address, and rendering is pinned to the checked site) and 0053 (its consequence: an active person can now be deactivated).
 
 # Part 2. Workflow design decisions
 

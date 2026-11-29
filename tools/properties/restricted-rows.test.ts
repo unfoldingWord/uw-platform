@@ -125,6 +125,8 @@ const written = new Map<string, { areaRank: number | null; owner: boolean; orgAd
   ['assistant_bindings', { areaRank: null, owner: true, orgAdmin: false }],
   ['assistant_pairing_codes', { areaRank: null, owner: true, orgAdmin: false }],
   ['assistant_zulip_bots', { areaRank: null, owner: true, orgAdmin: false }],
+  ['story_consents', { areaRank: 1, owner: false }],
+  ['story_consent_history', { areaRank: 1, owner: false }],
 ]);
 
 type Asked = {

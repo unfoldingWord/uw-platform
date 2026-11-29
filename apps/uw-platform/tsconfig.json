@@ -28,6 +28,9 @@
     "testing/context-rig.ts",
     "testing/turn-rig.ts",
     "testing/turn-script.ts",
+    "testing/chart-app.ts",
+    "testing/story-app.ts",
+    "testing/story-exports.ts",
     "islands/browser/**",
     "islands/editor/**",
     "islands/worker/**"

@@ -1,5 +1,10 @@
 import type { FlightOffer, FlightQuery, WebResult } from '@uw/harness';
-import type { BrowserBinding } from '../../../env.ts';
+import type {
+  BrowserBinding,
+  MarkdownQuickAction,
+  PdfQuickAction,
+  ScreenshotQuickAction,
+} from '../../../env.ts';
 import { duffelOfferOf, routeKeyOf, type DuffelRoute } from './fake-duffel.ts';
 
 type FakePage = {
@@ -179,19 +184,30 @@ function landedOn(state: State, start: string, patterns: readonly string[] | und
   return state.pages.get(next) ?? { title: 'Elsewhere', text: `Loaded ${next}` };
 }
 
+function markdownOf(state: State, options: MarkdownQuickAction): Response {
+  const patterns = options.allowRequestPattern;
+  if (!allowedBy(patterns, options.url)) return json({ success: false, errors: [] }, 422);
+  state.rendered.push(options.url);
+  const page = landedOn(state, options.url, patterns);
+  if (page === undefined) return json({ success: false, errors: [] }, 422);
+  return json({ success: true, result: `# ${page.title}\n\n${page.text}` });
+}
+
 function browserOf(state: State): FakeResearch['browser'] {
-  return {
-    quickAction: async (action, options) => {
-      if (action !== 'markdown' || !('url' in options)) return new Response('no', { status: 400 });
-      const patterns = 'allowRequestPattern' in options ? options.allowRequestPattern : undefined;
-      if (!allowedBy(patterns, options.url)) return json({ success: false, errors: [] }, 422);
-      state.rendered.push(options.url);
-      const page = landedOn(state, options.url, patterns);
-      if (page === undefined) return json({ success: false, errors: [] }, 422);
-      return json({ success: true, result: `# ${page.title}\n\n${page.text}` });
-    },
-    rendered: () => [...state.rendered],
-  };
+  async function quickAction(action: 'pdf', options: PdfQuickAction): Promise<Response>;
+  async function quickAction(action: 'markdown', options: MarkdownQuickAction): Promise<Response>;
+  async function quickAction(
+    action: 'screenshot',
+    options: ScreenshotQuickAction,
+  ): Promise<Response>;
+  async function quickAction(
+    action: 'pdf' | 'markdown' | 'screenshot',
+    options: PdfQuickAction | MarkdownQuickAction | ScreenshotQuickAction,
+  ): Promise<Response> {
+    if (action !== 'markdown' || !('url' in options)) return new Response('no', { status: 400 });
+    return markdownOf(state, options);
+  }
+  return { quickAction, rendered: () => [...state.rendered] };
 }
 
 function stateOf(): State {

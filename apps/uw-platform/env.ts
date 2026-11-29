@@ -76,11 +76,22 @@ export type MarkdownQuickAction = {
   readonly gotoOptions: { readonly waitUntil: 'networkidle2'; readonly timeout: number };
   readonly cacheTTL: 0;
 };
+export type ScreenshotQuickAction = {
+  readonly html: string;
+  readonly screenshotOptions: { readonly type: 'png'; readonly omitBackground: boolean };
+  readonly viewport: {
+    readonly width: number;
+    readonly height: number;
+    readonly deviceScaleFactor: number;
+  };
+  readonly setJavaScriptEnabled: false;
+  readonly allowRequestPattern: readonly string[];
+  readonly cacheTTL: 0;
+};
 export type BrowserBinding = {
-  quickAction(
-    action: 'pdf' | 'markdown',
-    options: PdfQuickAction | MarkdownQuickAction,
-  ): Promise<Response>;
+  quickAction(action: 'pdf', options: PdfQuickAction): Promise<Response>;
+  quickAction(action: 'markdown', options: MarkdownQuickAction): Promise<Response>;
+  quickAction(action: 'screenshot', options: ScreenshotQuickAction): Promise<Response>;
 };
 export type PdfExportStart = { readonly exportId: string; readonly traceId: string };
 export type PdfExportBinding = {

@@ -33,7 +33,29 @@ import {
   flightCabinSchema,
   webAddressRefusalSchema,
 } from './assistant-research.ts';
-import { assistantProposedEffectSchema } from './assistants.ts';
+import {
+  disablePersonAssistantCommandSchema,
+  setAssistantBudgetCommandSchema,
+} from './assistant-commands.ts';
+import {
+  assistantChannelSchema,
+  assistantProposedEffectSchema,
+  assistantDirectEffectSchema,
+  assistantEffectFailureSchema,
+  assistantEffectKindSchema,
+  assistantReminderRefusalSchema,
+  assistantHoldStatusSchema,
+  assistantCalendarRefusalSchema,
+  assistantPairingRefusalSchema,
+  assistantPairingViaSchema,
+  assistantReminderStatusSchema,
+  assistantRequestInputSchema,
+  assistantSettingFieldSchema,
+  assistantSettingsSchema,
+  assistantTurnOutcomeSchema,
+  assistantTurnRefusalSchema,
+  untrustedPartSchema,
+} from './assistants.ts';
 
 export const assistantAccountSchemaRegistry: Record<string, ZodType> = {
   'assistant-account-status': assistantAccountStatusSchema,
@@ -63,4 +85,22 @@ export const assistantAccountSchemaRegistry: Record<string, ZodType> = {
   'assistant-research-refusal': assistantResearchRefusalSchema,
   'web-address-refusal': webAddressRefusalSchema,
   'flight-cabin': flightCabinSchema,
+  'assistant-channel': assistantChannelSchema,
+  'assistant-direct-effect': assistantDirectEffectSchema,
+  'assistant-effect-kind': assistantEffectKindSchema,
+  'assistant-turn-refusal': assistantTurnRefusalSchema,
+  'assistant-effect-failure': assistantEffectFailureSchema,
+  'assistant-setting-field': assistantSettingFieldSchema,
+  'untrusted-part': untrustedPartSchema,
+  'assistant-request-input': assistantRequestInputSchema,
+  'assistant-settings': assistantSettingsSchema,
+  'assistant-reminder-status': assistantReminderStatusSchema,
+  'assistant-reminder-refusal': assistantReminderRefusalSchema,
+  'assistant-hold-status': assistantHoldStatusSchema,
+  'assistant-calendar-refusal': assistantCalendarRefusalSchema,
+  'assistant-pairing-via': assistantPairingViaSchema,
+  'assistant-pairing-refusal': assistantPairingRefusalSchema,
+  'assistant-turn-outcome': assistantTurnOutcomeSchema,
+  'set-assistant-budget-command': setAssistantBudgetCommandSchema,
+  'disable-person-assistant-command': disablePersonAssistantCommandSchema,
 };

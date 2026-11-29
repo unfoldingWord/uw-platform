@@ -89,6 +89,8 @@ export const rowReadRules = {
   assistant_bindings: ownerOnly,
   assistant_pairing_codes: ownerOnly,
   assistant_zulip_bots: ownerOnly,
+  story_consents: areaRecord,
+  story_consent_history: areaRecord,
 } as const satisfies Readonly<Record<string, RowReadRule>>;
 
 export type RestrictedTable = keyof typeof rowReadRules;

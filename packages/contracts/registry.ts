@@ -14,29 +14,7 @@ import {
   serviceClientIdSchema,
 } from './agent-commands.ts';
 import { jdAreaSchema, jdCategorySchema, jdIdSchema } from './areas.ts';
-import {
-  assistantChannelSchema,
-  assistantDirectEffectSchema,
-  assistantEffectFailureSchema,
-  assistantEffectKindSchema,
-  assistantReminderRefusalSchema,
-  assistantHoldStatusSchema,
-  assistantCalendarRefusalSchema,
-  assistantPairingRefusalSchema,
-  assistantPairingViaSchema,
-  assistantReminderStatusSchema,
-  assistantRequestInputSchema,
-  assistantSettingFieldSchema,
-  assistantSettingsSchema,
-  assistantTurnOutcomeSchema,
-  assistantTurnRefusalSchema,
-  untrustedPartSchema,
-} from './assistants.ts';
 import { assistantAccountSchemaRegistry } from './assistant-accounts-registry.ts';
-import {
-  disablePersonAssistantCommandSchema,
-  setAssistantBudgetCommandSchema,
-} from './assistant-commands.ts';
 import {
   bindCredentialCommandSchema,
   confirmRevealCommandSchema,
@@ -57,6 +35,16 @@ import {
   suggestionSetStatusSchema,
 } from './suggestions.ts';
 import {
+  acceptReviewSetCommandSchema,
+  pageExportModeSchema,
+  proposeReviewSetCommandSchema,
+  rejectReviewSetCommandSchema,
+  reviewSetStatusSchema,
+  suggestedChangeInputSchema,
+  suggestedChangeKindSchema,
+  textAnchorSchema,
+} from './review-sets.ts';
+import {
   adoptTemplateUpdateCommandSchema,
   charterFrontmatterSchema,
   charterSectionSchema,
@@ -68,9 +56,11 @@ import {
   policyFrontmatterSchema,
   policyLevelSchema,
 } from './policies.ts';
+import { chartSchemaRegistry } from './chart-registry.ts';
 import * as closedSets from './closed-sets.ts';
 import { collectionSchemaRegistry } from './collection-registry.ts';
 import { measureSchemaRegistry } from './measure-registry.ts';
+import { storySchemaRegistry } from './story-registry.ts';
 import {
   commandNameSchema,
   commandSchema,
@@ -247,6 +237,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   ...collectionSchemaRegistry,
   ...assistantAccountSchemaRegistry,
   ...measureSchemaRegistry,
+  ...storySchemaRegistry,
+  ...chartSchemaRegistry,
   command: commandSchema,
   'command-name': commandNameSchema,
   'override-command': overrideCommandSchema,
@@ -380,6 +372,14 @@ export const schemaRegistry: Record<string, ZodType> = {
   'suggestion-set-status': suggestionSetStatusSchema,
   'accept-suggestion-command': acceptSuggestionCommandSchema,
   'reject-suggestion-command': rejectSuggestionCommandSchema,
+  'suggested-change-kind': suggestedChangeKindSchema,
+  'review-set-status': reviewSetStatusSchema,
+  'page-export-mode': pageExportModeSchema,
+  'text-anchor': textAnchorSchema,
+  'suggested-change-input': suggestedChangeInputSchema,
+  'propose-review-set-command': proposeReviewSetCommandSchema,
+  'accept-review-set-command': acceptReviewSetCommandSchema,
+  'reject-review-set-command': rejectReviewSetCommandSchema,
   'template-source': templateSourceSchema,
   'copy-template-policy-command': copyTemplatePolicyCommandSchema,
   'adopt-template-update-command': adoptTemplateUpdateCommandSchema,
@@ -479,22 +479,4 @@ export const schemaRegistry: Record<string, ZodType> = {
   'binder-request': binderRequestSchema,
   'pdf-target': pdfTargetSchema,
   'pdf-export-reply': pdfExportReplySchema,
-  'assistant-channel': assistantChannelSchema,
-  'assistant-direct-effect': assistantDirectEffectSchema,
-  'assistant-effect-kind': assistantEffectKindSchema,
-  'assistant-turn-refusal': assistantTurnRefusalSchema,
-  'assistant-effect-failure': assistantEffectFailureSchema,
-  'assistant-setting-field': assistantSettingFieldSchema,
-  'untrusted-part': untrustedPartSchema,
-  'assistant-request-input': assistantRequestInputSchema,
-  'assistant-settings': assistantSettingsSchema,
-  'assistant-reminder-status': assistantReminderStatusSchema,
-  'assistant-reminder-refusal': assistantReminderRefusalSchema,
-  'assistant-hold-status': assistantHoldStatusSchema,
-  'assistant-calendar-refusal': assistantCalendarRefusalSchema,
-  'assistant-pairing-via': assistantPairingViaSchema,
-  'assistant-pairing-refusal': assistantPairingRefusalSchema,
-  'assistant-turn-outcome': assistantTurnOutcomeSchema,
-  'set-assistant-budget-command': setAssistantBudgetCommandSchema,
-  'disable-person-assistant-command': disablePersonAssistantCommandSchema,
 };
