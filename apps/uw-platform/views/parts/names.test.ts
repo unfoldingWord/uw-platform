@@ -22,7 +22,7 @@ const prototypeSidebar = [
   'Strategic Cascade',
   'Meetings',
   'JD Crosswalk',
-  'Measures & Dashboards',
+  'Dashboards',
   'Internal Operations & Administration',
   'Finance',
   'Ledger',

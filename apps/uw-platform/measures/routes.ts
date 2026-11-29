@@ -10,7 +10,9 @@ import type { AppEnv } from '../deps.ts';
 import { malformed, readJson, toOutcome, type CommandResult } from '../http/commands.ts';
 import { refuse, reply } from '../http/outcomes.ts';
 import { bucketFiles } from '../pages/file-store.ts';
+import { formGuard } from '../http/form-guard.ts';
 import { measuresScreen } from '../views/screens/measures.tsx';
+import { newDashboardScreen, requestFromForm } from '../views/screens/new-dashboard.tsx';
 import { activateDashboard, activateMeasure } from './activation.ts';
 import { dashboardJson, measureJson, panelCsv } from './read-handlers.ts';
 import { requestRun } from './run-now.ts';
@@ -95,5 +97,8 @@ export function measureRoutes(): Hono<AppEnv> {
 export function measureScreenRoutes(): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   routes.get('/', measuresScreen);
+  routes.use('/new', formGuard);
+  routes.get('/new', newDashboardScreen);
+  routes.post('/new', requestFromForm);
   return routes;
 }

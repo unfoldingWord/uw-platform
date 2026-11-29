@@ -100,6 +100,11 @@ export const screens: readonly ScreenEntry[] = [
   },
   { name: 'wiki-new', file: 'apps/uw-platform/views/screens/wiki-new.tsx', path: '/wiki/new' },
   {
+    name: 'new-policy',
+    file: 'apps/uw-platform/views/screens/new-policy.tsx',
+    path: '/wiki/policies/new',
+  },
+  {
     name: 'page-manage',
     file: 'apps/uw-platform/views/screens/page-manage.tsx',
     path: '/pages/:pageId/manage',
@@ -177,6 +182,11 @@ export const screens: readonly ScreenEntry[] = [
     path: '/exports/:exportId',
   },
   { name: 'measures', file: 'apps/uw-platform/views/screens/measures.tsx', path: '/measures' },
+  {
+    name: 'new-dashboard',
+    file: 'apps/uw-platform/views/screens/new-dashboard.tsx',
+    path: '/measures/new',
+  },
   { name: 'stories', file: 'apps/uw-platform/views/screens/stories.tsx', path: '/stories' },
   { name: 'charts', file: 'apps/uw-platform/views/screens/charts.tsx', path: '/charts' },
   { name: 'chart', file: 'apps/uw-platform/views/screens/chart.tsx', path: '/charts/:chart' },
