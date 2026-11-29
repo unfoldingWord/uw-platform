@@ -66,44 +66,102 @@ export function formatMonth(month: string): string {
   return `${MONTH_NAMES[first.getUTCMonth()] ?? ''} ${first.getUTCFullYear()}`;
 }
 
-const WALL_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const HOUR_MS = 3_600_000;
+export function yearsAfter(instant: Date, years: number): Date {
+  const moved = new Date(instant.getTime());
+  moved.setUTCFullYear(instant.getUTCFullYear() + years);
+  if (moved.getUTCMonth() !== instant.getUTCMonth()) moved.setUTCDate(0);
+  return moved;
+}
 
-function zoneOffsetMs(instant: Date, timeZone: string): number {
+const FIXED_OFFSET_ZONE = /^(?:[+\-\u2212]|(?:etc\/)?(?:gmt|utc)[+\-\u2212])/i;
+
+function fixedOffset(name: string): boolean {
+  return FIXED_OFFSET_ZONE.test(name.trim());
+}
+
+export function knownTimeZone(name: string): boolean {
+  if (fixedOffset(name)) return false;
+  try {
+    const resolved = new Intl.DateTimeFormat('en', { timeZone: name }).resolvedOptions().timeZone;
+    return resolved !== '' && !fixedOffset(resolved);
+  } catch {
+    return false;
+  }
+}
+
+type WallTime = {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly minute: number;
+};
+
+const DAY_MS = DAY_HOURS * HOUR_MINUTES * MINUTE_MS;
+
+function zoneOrUtc(timeZone: string): string {
+  return knownTimeZone(timeZone) ? timeZone : 'UTC';
+}
+
+function wallTimeOf(instant: Date, timeZone: string): WallTime {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
+    timeZone: zoneOrUtc(timeZone),
     hourCycle: 'h23',
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
     minute: 'numeric',
-    second: 'numeric',
   }).formatToParts(instant);
-  const part = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find((each) => each.type === type)?.value);
-  const wall = Date.UTC(
-    part('year'),
-    part('month') - 1,
-    part('day'),
-    part('hour'),
-    part('minute'),
-    part('second'),
-  );
-  return wall - instant.getTime();
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((each) => each.type === type)?.value ?? '0');
+  return {
+    year: part('year'),
+    month: part('month'),
+    day: part('day'),
+    hour: part('hour') % DAY_HOURS,
+    minute: part('minute'),
+  };
 }
 
-export function zonedInstant(date: string, time: string, timeZone: string): Date | null {
+function offsetMs(instant: Date, timeZone: string): number {
+  const wall = wallTimeOf(instant, timeZone);
+  const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
+  const truncated = Math.floor(instant.getTime() / MINUTE_MS) * MINUTE_MS;
+  return asUtc - truncated;
+}
+
+export function zonedDateOf(instant: Date, timeZone: string): IsoDate {
+  const wall = wallTimeOf(instant, timeZone);
+  return formatDate(new Date(Date.UTC(wall.year, wall.month - 1, wall.day)));
+}
+
+export function zonedInstant(day: string, minuteOfDay: number, timeZone: string): Date {
+  const guess = parseDate(day).getTime() + minuteOfDay * MINUTE_MS;
+  const first = guess - offsetMs(new Date(guess), timeZone);
+  return new Date(guess - offsetMs(new Date(first), timeZone));
+}
+
+export function formatZonedMinute(instant: Date, timeZone: string): string {
+  const wall = wallTimeOf(instant, timeZone);
+  const date = formatDate(new Date(Date.UTC(wall.year, wall.month - 1, wall.day)));
+  return `${date} ${twoDigits(wall.hour)}:${twoDigits(wall.minute)}`;
+}
+
+export function daysAfterDate(day: string, days: number): IsoDate {
+  return formatDate(new Date(parseDate(day).getTime() + days * DAY_MS));
+}
+
+export function weekdayOfDate(day: string): number {
+  return parseDate(day).getUTCDay();
+}
+
+const WALL_CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function zonedClockInstant(date: string, time: string, timeZone: string): Date | null {
   const day = isoDateSchema.safeParse(date);
-  const clock = WALL_TIME.exec(time);
-  if (!day.success || clock === null) return null;
-  const wall =
-    parseDate(day.data).getTime() + Number(clock[1]) * HOUR_MS + Number(clock[2]) * MINUTE_MS;
-  try {
-    const first = wall - zoneOffsetMs(new Date(wall), timeZone);
-    const instant = new Date(wall - zoneOffsetMs(new Date(first), timeZone));
-    return Number.isNaN(instant.getTime()) ? null : instant;
-  } catch {
-    return null;
-  }
+  const clock = WALL_CLOCK.exec(time);
+  if (!day.success || clock === null || !knownTimeZone(timeZone)) return null;
+  const minuteOfDay = Number(clock[1]) * HOUR_MINUTES + Number(clock[2]);
+  return zonedInstant(day.data, minuteOfDay, timeZone);
 }

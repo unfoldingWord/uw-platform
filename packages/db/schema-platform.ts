@@ -108,8 +108,14 @@ export const personAudit = declareTable(
   },
   { classification: 'restricted', offlineEligibility: 'never' },
   (t) => [
-    check('person_audit_action_known', oneOf(t.action, ['approve', 'decline'])),
-    check('person_audit_actor_is_human', matches(t.actor, HUMAN_IDENTITY_PATTERN)),
+    check(
+      'person_audit_action_known',
+      oneOf(t.action, ['approve', 'decline', 'deactivate', 'workspace_suspended']),
+    ),
+    check(
+      'person_audit_actor_known',
+      sql`(${t.action} = 'workspace_suspended' AND ${t.actor} = 'agent:system') OR (${t.action} <> 'workspace_suspended' AND ${matches(t.actor, HUMAN_IDENTITY_PATTERN)})`,
+    ),
     check('person_audit_before_known', oneOf(t.before, personStatusSchema.options)),
     check('person_audit_after_known', oneOf(t.after, personStatusSchema.options)),
     index('person_audit_person').on(t.personId),

@@ -39,8 +39,14 @@ describe('FD-10 the ingest envelope', () => {
     expect(ingestEnvelopeSchema.safeParse({ ...envelope, envelopeVersion: 2 }).success).toBe(false);
   });
 
-  it('knows four sources and twelve refusal reasons, stale_delivery last', () => {
-    expect(ingestSourceSchema.options).toEqual(['github', 'zulip', 'zoom', 'google_calendar']);
+  it('knows five sources and twelve refusal reasons, stale_delivery last', () => {
+    expect(ingestSourceSchema.options).toEqual([
+      'github',
+      'zulip',
+      'zulip-assistant',
+      'zoom',
+      'google_calendar',
+    ]);
     expect(ingestRefusalSchema.options).toHaveLength(12);
     expect(ingestRefusalSchema.options.at(0)).toBe('unknown_source');
     expect(ingestRefusalSchema.options.at(-1)).toBe('stale_delivery');

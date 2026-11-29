@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { jdAreaSchema } from './areas.ts';
+import { assistantVerbIo } from './assistant-verb-io.ts';
 import { renderChartInputSchema, renderedChartSchema } from './chart-spec.ts';
 import { costBasisSchema, evidenceLabelSchema } from './closed-sets.ts';
 import { healthReportSchema } from './health.ts';
@@ -261,6 +262,7 @@ export const verbIo = {
     input: z.object({ harnessId: z.uuid() }),
     output: healthReportSchema,
   },
+  ...assistantVerbIo,
   ...measureVerbIo,
   render_chart: { input: renderChartInputSchema, output: renderedChartSchema },
   ...storyVerbIo,

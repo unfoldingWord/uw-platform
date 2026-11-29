@@ -209,7 +209,7 @@ async function provesDismissRule(db: Database, { ana, ben, olu }: Rig) {
   });
 }
 
-describe.skipIf(!testServer)('ADR 0045 only a person named on the task confirms it', () => {
+describe.skipIf(!testServer)('ADR 0059 only a person named on the task confirms it', () => {
   it('CM-17 an editor who is neither assignee nor organizer cannot confirm, by command or by status cell', () =>
     withRig(provesStrangerRefused));
   it('an assignee holding write confirms', () => withRig(provesAssigneeConfirms));

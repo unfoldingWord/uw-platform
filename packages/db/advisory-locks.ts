@@ -18,6 +18,10 @@ export const lockKeyPrefixes: readonly string[] = [
   'harness-breaker',
   'harness-run-persona:',
   'zulip-topics:',
+  'assistant-request:',
+  'assistant-harness:',
+  'assistant-pool',
+  'jd-allocation:',
   'comms-page-topics:',
   'comms-zoom-recording:',
 ];

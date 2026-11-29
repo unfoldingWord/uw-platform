@@ -1,5 +1,5 @@
 import { commsCommandSchemas } from '@uw/contracts';
-import { zonedInstant } from '@uw/core/dates';
+import { zonedClockInstant } from '@uw/core/dates';
 import type { ZodType } from 'zod';
 
 type Given = ReadonlyMap<string, string>;
@@ -42,7 +42,7 @@ function slugOf(date: string, title: string): string {
 }
 
 function instantOf(fields: Given, time: string): string | null {
-  const zoned = zonedInstant(
+  const zoned = zonedClockInstant(
     fields.get('date') ?? '',
     fields.get(time) ?? '',
     fields.get('timeZone') ?? '',

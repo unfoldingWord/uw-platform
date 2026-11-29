@@ -10,8 +10,8 @@ import {
 } from '@uw/contracts';
 import { ingestPrincipal } from '@uw/core/principal';
 import type { IngestDeps, IngestEnv } from './deps.ts';
-import type { DeliveryLedger } from './deliveries/ledger.ts';
-import type { VerifiedDelivery, WebhookSource } from './env.ts';
+import type { DeliveryLedger, LedgerHandle } from './deliveries/ledger.ts';
+import type { BotTokenSource, SharedSecretSource, VerifiedDelivery, WebhookSource } from './env.ts';
 import { webhookSources } from './sources/registry.ts';
 
 const refusalStatus = new Map<IngestRefusal, ContentfulStatusCode>([
@@ -86,20 +86,25 @@ async function enqueue(
 
 type Answer = { readonly answer: Readonly<Record<string, string>> };
 
-type Verified = {
-  readonly source: IngestSource;
+type Checked = {
   readonly delivery: VerifiedDelivery;
   readonly rawBody: string;
   readonly payload: unknown;
   readonly answer: Answer | null;
 };
 
-function payloadFrom(source: WebhookSource, headers: Headers, rawBody: string) {
+type Verified = Checked & { readonly source: IngestSource };
+
+function redacted(source: WebhookSource, value: unknown): unknown {
+  return source.redact ? source.redact(value) : value;
+}
+
+function payloadFrom(source: SharedSecretSource, headers: Headers, rawBody: string) {
   return source.payloadOf ? { value: source.payloadOf(headers) } : parseJson(rawBody);
 }
 
 async function challengeAnswer(
-  source: WebhookSource,
+  source: SharedSecretSource,
   headers: Headers,
   arrival: { readonly rawBody: string; readonly payload: unknown; readonly secret: string },
 ): Promise<Answer | null> {
@@ -108,10 +113,26 @@ async function challengeAnswer(
   return answer === null ? null : { answer };
 }
 
-async function verifiedDelivery(c: Context<IngestEnv>): Promise<Verified | IngestRefusal> {
-  const name = ingestSourceSchema.safeParse(c.req.param('source'));
-  const source = name.success ? webhookSources.get(name.data) : undefined;
-  if (!name.success || !source) return 'unknown_source';
+async function botTokenDelivery(
+  c: Context<IngestEnv>,
+  source: BotTokenSource,
+  handle: LedgerHandle | null,
+): Promise<Checked | IngestRefusal> {
+  const tokens = handle?.botTokens;
+  if (tokens === undefined) return 'replay_store_not_configured';
+  if (declaredTooLarge(c.req.raw.headers)) return 'payload_too_large';
+  const rawBody = await c.req.text();
+  const delivery = await source.verifyWith(rawBody, tokens);
+  if (typeof delivery === 'string') return delivery;
+  const parsed = parseJson(rawBody);
+  if (!parsed) return 'malformed_payload';
+  return { delivery, rawBody, payload: redacted(source, parsed.value), answer: null };
+}
+
+async function sharedSecretDelivery(
+  c: Context<IngestEnv>,
+  source: SharedSecretSource,
+): Promise<Checked | IngestRefusal> {
   const secret = source.secret(c.env);
   if (!secret) return 'source_not_configured';
   if (declaredTooLarge(c.req.raw.headers)) return 'payload_too_large';
@@ -121,19 +142,34 @@ async function verifiedDelivery(c: Context<IngestEnv>): Promise<Verified | Inges
   if (typeof delivery === 'string') return delivery;
   const parsed = payloadFrom(source, headers, rawBody);
   if (!parsed) return 'malformed_payload';
-  const payload = source.redact ? source.redact(parsed.value) : parsed.value;
+  const payload = redacted(source, parsed.value);
   const answer = await challengeAnswer(source, headers, { rawBody, payload, secret });
-  return { source: name.data, delivery, rawBody, payload, answer };
+  return { delivery, rawBody, payload, answer };
+}
+
+async function verifiedDelivery(
+  c: Context<IngestEnv>,
+  handle: LedgerHandle | null,
+): Promise<Verified | IngestRefusal> {
+  const name = ingestSourceSchema.safeParse(c.req.param('source'));
+  const source = name.success ? webhookSources.get(name.data) : undefined;
+  if (!name.success || !source) return 'unknown_source';
+  const checked =
+    'verifyWith' in source
+      ? await botTokenDelivery(c, source, handle)
+      : await sharedSecretDelivery(c, source);
+  return typeof checked === 'string' ? checked : { source: name.data, ...checked };
 }
 
 async function admit(
   c: Context<IngestEnv>,
   deps: IngestDeps,
-  ledger: DeliveryLedger | undefined,
+  handle: LedgerHandle | null,
 ): Promise<IngestRefusal | Answer | null> {
-  const verified = await verifiedDelivery(c);
+  const verified = await verifiedDelivery(c, handle);
   if (typeof verified === 'string') return verified;
   if (verified.answer) return verified.answer;
+  const ledger = handle?.ledger;
   if (!ledger) return 'replay_store_not_configured';
   const queue = c.env.INGEST_QUEUE;
   if (!queue) return 'queue_not_configured';
@@ -158,7 +194,7 @@ export function receive(deps: IngestDeps) {
     c.set('logger', c.get('logger').with({ principal: ingestPrincipal().identity }));
     const handle = deps.openLedger(c.env);
     try {
-      const reason = await admit(c, deps, handle?.ledger);
+      const reason = await admit(c, deps, handle);
       if (reason === null) {
         c.set('outcome', 'accepted');
         return c.json({ ...acceptedFields(c), status: 'accepted' }, 202);

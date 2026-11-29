@@ -43,6 +43,7 @@ export const pageNames = {
   cascade: 'Strategic Cascade',
   crosswalk: 'JD Crosswalk',
   person: 'Person',
+  myAssistant: 'My Assistant',
   measures: 'Measures & Dashboards',
   charts: 'Charts',
   teamCharts: 'Team Charts',
@@ -87,6 +88,7 @@ export type BuiltModule =
   | 'tasks'
   | 'directory'
   | 'crosswalk'
+  | 'myAssistant'
   | 'measures'
   | 'teamCharts'
   | 'stories'
@@ -116,7 +118,7 @@ export const platformAreas: readonly PlatformArea[] = [
   {
     code: '10-19',
     name: 'Internal Operations & Administration',
-    modules: [],
+    modules: [{ label: 'My Assistant', icon: 'user-check', built: 'myAssistant' }],
   },
   {
     code: '20-29',
@@ -178,6 +180,7 @@ export const moduleCodes: Readonly<Record<BuiltModule, string>> = {
   tasks: '00',
   directory: '00.05',
   crosswalk: '00',
+  myAssistant: '10',
   measures: '00',
   teamCharts: '00.05',
   stories: '40',

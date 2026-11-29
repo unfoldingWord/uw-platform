@@ -59,6 +59,7 @@ export const notWiredHandlers: ReadonlyMap<IngestSource, IngestHandler> = new Ma
 >([
   ['github', notWired('github')],
   ['zulip', notWired('zulip')],
+  ['zulip-assistant', notWired('zulip-assistant')],
   ['zoom', notWired('zoom')],
   ['google_calendar', notWired('google_calendar')],
 ]);
