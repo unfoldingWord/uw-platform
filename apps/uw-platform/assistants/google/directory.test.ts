@@ -15,13 +15,15 @@ beforeAll(async () => {
   publicKey = pair.publicKey;
 });
 
-function rig(kind: SubjectKind = 'admin') {
+type Wrap = (send: typeof fetch) => typeof fetch;
+
+function rig(kind: SubjectKind = 'admin', wrap: Wrap = (send) => send) {
   const google = fakeGoogle();
   google.trust(publicKey);
   google.addUser(admin);
   const tokens: TokenDeps = {
     account: { clientEmail: 'assistants@uw-platform.iam.gserviceaccount.com', privateKey },
-    fetcher: google.fetch,
+    fetcher: wrap(google.fetch),
     now: () => new Date('2026-11-27T09:00:00.000Z'),
     lookup: async (email) => (email === admin ? kind : null),
     cache: new Map(),
@@ -101,5 +103,68 @@ describe('PA-14 the Workspace directory client reads groups', () => {
     });
     const asked = google.requests().filter((request) => request.path.includes('/groups/'));
     expect(asked.map((request) => request.method)).toEqual(['GET', 'GET']);
+  });
+});
+
+describe('PA-20 the Workspace directory client lists suspended users', () => {
+  it('lists every suspended user of the domain across pages, with its unit, as the admin subject', async () => {
+    const { google, directory } = rig();
+    google.directory.add('ana@unfoldingword.org', [], '/Staff');
+    google.directory.add('boaz@unfoldingword.org');
+    google.directory.add('barnabas@unfoldingword.org', [], '/Assistants');
+    google.directory.add('silas@unfoldingword.org');
+    for (const address of ['ana', 'barnabas', 'silas']) {
+      google.directory.suspend(`${address}@unfoldingword.org`);
+    }
+    google.directory.pageSize(2);
+    const listed = await directory.suspendedUsers('unfoldingword.org');
+    expect(listed).toEqual({
+      ok: true,
+      value: [
+        { address: 'ana@unfoldingword.org', suspended: true, orgUnitPath: '/Staff' },
+        { address: 'barnabas@unfoldingword.org', suspended: true, orgUnitPath: '/Assistants' },
+        { address: 'silas@unfoldingword.org', suspended: true, orgUnitPath: '/' },
+      ],
+    });
+    const asked = google.requests().filter((request) => request.method === 'GET');
+    expect(asked.length).toBeGreaterThanOrEqual(2);
+    expect(asked[0]?.query).toMatchObject({
+      domain: 'unfoldingword.org',
+      query: 'isSuspended=true',
+    });
+    expect(asked.every((request) => request.subject === admin)).toBe(true);
+  });
+});
+
+describe('PA-20 the suspended-user listing fails safe', () => {
+  it('answers unavailable, never a partial list, when Google does not answer a page', async () => {
+    const { google, directory } = rig();
+    google.directory.add('ana@unfoldingword.org');
+    google.directory.suspend('ana@unfoldingword.org');
+    google.failNextAt('/admin/directory/v1/users', 503);
+    expect(await directory.suspendedUsers('unfoldingword.org')).toEqual({
+      ok: false,
+      failure: 'unavailable',
+    });
+  });
+
+  it('answers unavailable when a page is not the shape Google documents', async () => {
+    const odd: Wrap = (send) => async (input, init) => {
+      const url = new Request(input).url;
+      return url.includes('/directory/') ? Response.json({ users: [{}] }) : send(input, init);
+    };
+    const { directory } = rig('admin', odd);
+    expect(await directory.suspendedUsers('unfoldingword.org')).toEqual({
+      ok: false,
+      failure: 'unavailable',
+    });
+  });
+
+  it('is refused when the subject is not the admin subject', async () => {
+    const { directory } = rig('person');
+    expect(await directory.suspendedUsers('unfoldingword.org')).toEqual({
+      ok: false,
+      failure: 'refused',
+    });
   });
 });

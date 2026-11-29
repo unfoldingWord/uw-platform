@@ -52,7 +52,7 @@ export type FakeGoogle = {
   revokeScope(scope: string): void;
   failNext(status: number): void;
   failNextAt(path: string, status: number): void;
-  readonly directory: Pick<FakeDirectory, 'add' | 'addGroup' | 'user'>;
+  readonly directory: Pick<FakeDirectory, 'add' | 'addGroup' | 'user' | 'suspend' | 'pageSize'>;
   readonly gmail: Pick<FakeGmail, 'deliver' | 'sent' | 'labelsOf' | 'expireHistory'>;
 };
 
@@ -224,7 +224,8 @@ function directoryRoute(state: State, request: Request, url: URL, body: unknown)
   const issued = issuedTo(state, request);
   if (issued === null) return error(401, 'Invalid Credentials');
   return (
-    state.directory.route(request.method, url.pathname, issued, body) ?? error(404, 'Not Found')
+    state.directory.route(request.method, url.pathname, issued, body, url.searchParams) ??
+    error(404, 'Not Found')
   );
 }
 

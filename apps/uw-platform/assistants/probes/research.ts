@@ -71,6 +71,20 @@ async function flightsProbe(deps: ProbeDeps): Promise<ProbeResult> {
   return checked('s12.4', ok, offersDetail(found));
 }
 
+const DUFFEL_TEST_PREFIX = 'duffel_test_';
+
+function duffelTokenProbe(deps: ProbeDeps): ProbeResult {
+  const configured = researchConfigOf(bindingsOf(deps.env)).duffelToken;
+  if (configured === null)
+    return skipped('s15.2', notConfigured(deps.env, ['DUFFEL_ACCESS_TOKEN']));
+  if (configured.startsWith(DUFFEL_TEST_PREFIX))
+    return checked('s15.2', true, 'a Duffel test token');
+  return skipped(
+    's15.2',
+    `warning: the Duffel token does not start ${DUFFEL_TEST_PREFIX}; staging uses a test token, and a live one is for production only once the owner decides`,
+  );
+}
+
 async function guarded(id: string, probe: () => Promise<ProbeResult>): Promise<ProbeResult> {
   try {
     return await probe();
@@ -94,5 +108,6 @@ export async function researchProbes(deps: ProbeDeps): Promise<ProbeResult[]> {
     await guarded('s12.1', () => searchProbe(deps)),
     ...(read === undefined || guard === undefined ? [] : [await read, await guard]),
     await guarded('s12.4', () => flightsProbe(deps)),
+    duffelTokenProbe(deps),
   ];
 }

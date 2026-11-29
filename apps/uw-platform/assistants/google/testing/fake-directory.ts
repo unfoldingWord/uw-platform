@@ -13,8 +13,16 @@ type FakeDirectoryUser = {
 };
 
 export type FakeDirectory = {
-  route(method: string, path: string, issued: Issued, body: unknown): Reply | null;
-  add(address: string, aliases?: readonly string[]): void;
+  route(
+    method: string,
+    path: string,
+    issued: Issued,
+    body: unknown,
+    query?: URLSearchParams,
+  ): Reply | null;
+  add(address: string, aliases?: readonly string[], orgUnitPath?: string): void;
+  suspend(address: string): void;
+  pageSize(size: number): void;
   addGroup(address: string, aliases?: readonly string[]): void;
   user(address: string): FakeDirectoryUser | null;
 };
@@ -41,6 +49,7 @@ type Store = {
   readonly groups: FakeGroup[];
   readonly onCreate: (address: string) => void;
   next: number;
+  size: number;
 };
 
 function find(store: Store, key: string): FakeDirectoryUser | null {
@@ -93,6 +102,33 @@ function one(store: Store, method: string, key: string, body: unknown): Reply {
   return { status: 204, body: null };
 }
 
+const SUSPENDED_QUERY = 'isSuspended=true';
+
+function list(store: Store, query: URLSearchParams): Reply {
+  const domain = query.get('domain') ?? '';
+  const wanted = store.users
+    .filter((user) => user.primaryEmail.endsWith(`@${domain}`))
+    .filter((user) => query.get('query') !== SUSPENDED_QUERY || user.suspended)
+    .sort((a, b) => a.primaryEmail.localeCompare(b.primaryEmail));
+  const size = Math.min(store.size, Number(query.get('maxResults') ?? store.size));
+  const from = Number(query.get('pageToken') ?? '0');
+  const page = wanted.slice(from, from + size);
+  const more = from + size < wanted.length;
+  return {
+    status: 200,
+    body: {
+      kind: 'admin#directory#users',
+      users: page.map(shown),
+      ...(more ? { nextPageToken: String(from + size) } : {}),
+    },
+  };
+}
+
+function usersRoute(store: Store, method: string, body: unknown, query: URLSearchParams): Reply {
+  if (method === 'POST') return insert(store, body);
+  return method === 'GET' ? list(store, query) : error(404, 'Not Found');
+}
+
 function groupRoute(store: Store, method: string, path: string, issued: Issued): Reply {
   if (!issued.scopes.includes(GROUP_SCOPE)) return error(403, 'Not Authorized');
   if (method !== 'GET') return error(403, 'Insufficient Permission');
@@ -111,18 +147,24 @@ function groupRoute(store: Store, method: string, path: string, issued: Issued):
 }
 
 export function createFakeDirectory(onCreate: (address: string) => void): FakeDirectory {
-  const store: Store = { users: [], groups: [], onCreate, next: 0 };
+  const store: Store = { users: [], groups: [], onCreate, next: 0, size: 500 };
   return {
-    route: (method, path, issued, body) => {
+    route: (method, path, issued, body, query = new URLSearchParams()) => {
       if (path.startsWith(`${GROUPS_PATH}/`)) return groupRoute(store, method, path, issued);
       if (!path.startsWith(USERS_PATH)) return null;
       if (!issued.scopes.includes(DIRECTORY_SCOPE)) return error(403, 'Not Authorized');
-      if (path === USERS_PATH)
-        return method === 'POST' ? insert(store, body) : error(404, 'Not Found');
+      if (path === USERS_PATH) return usersRoute(store, method, body, query);
       return one(store, method, decodeURIComponent(path.slice(USERS_PATH.length + 1)), body);
     },
-    add: (address, aliases = []) => {
-      make(store, address, aliases, {});
+    add: (address, aliases = [], orgUnitPath = '/') => {
+      make(store, address, aliases, { orgUnitPath });
+    },
+    suspend: (address) => {
+      const user = find(store, address);
+      if (user !== null) user.suspended = true;
+    },
+    pageSize: (size) => {
+      store.size = size;
     },
     addGroup: (address, aliases = []) => {
       store.next += 1;

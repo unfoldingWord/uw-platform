@@ -18,7 +18,7 @@ const BUDGET_ENDPOINT = '/api/acl/commands';
 const NAME_MOST = 30;
 
 const nameHint =
-  'Lowercase letters, digits, dots and hyphens, 2 to 30 characters. It becomes the mailbox address and the Zulip bot name, so a name a person, a group or another assistant already uses is taken.';
+  'Lowercase letters, digits, dots and hyphens, 2 to 30 characters. It becomes the mailbox address and the Zulip bot name, so a name a person, a group or another assistant already uses is taken. If Google cannot check the name right now, it is refused; try again later.';
 
 const stepWords: Readonly<Record<AssistantProvisioningStep, string>> = {
   workspace_user: 'Creating its mailbox',

@@ -4,7 +4,13 @@ import worker from '../index.ts';
 import { sweepGitHubJob } from './github-sweep.ts';
 import type { CronDeps } from './job.ts';
 import { minuteJob } from './minute.ts';
-import { cronJobs, GITHUB_SWEEP_CRON, MINUTE_CRON } from './registry.ts';
+import {
+  cronJobs,
+  GITHUB_SWEEP_CRON,
+  MINUTE_CRON,
+  WORKSPACE_SUSPENSIONS_CRON,
+} from './registry.ts';
+import { workspaceSuspensionsJob } from './workspace-suspensions.ts';
 import { runScheduled } from './scheduled.ts';
 import { directMessagesOf } from '../assistants/direct-messages.ts';
 
@@ -46,13 +52,12 @@ afterEach(() => {
 });
 
 describe('GH-2 the sweep is registered as a nightly cron', () => {
-  it('registers exactly the nightly cron and the minute cron', () => {
-    expect([...cronJobs.keys()]).toEqual([GITHUB_SWEEP_CRON, MINUTE_CRON]);
-  });
-
-  it('registers the minute job every minute', () => {
-    expect(MINUTE_CRON).toBe('* * * * *');
-    expect(cronJobs.get(MINUTE_CRON)).toBe(minuteJob);
+  it('registers exactly the nightly cron, the minute cron and the hourly cron', () => {
+    expect([...cronJobs.keys()]).toEqual([
+      GITHUB_SWEEP_CRON,
+      MINUTE_CRON,
+      WORKSPACE_SUSPENSIONS_CRON,
+    ]);
   });
 
   it('logs database_not_configured once from the minute job when there is no database', async () => {
@@ -86,6 +91,30 @@ describe('GH-2 the sweep is registered as a nightly cron', () => {
     expect(logged(spy)).toEqual([
       expect.objectContaining({ outcome: 'unknown_cron', cron: '0 0 * * *' }),
     ]);
+  });
+});
+
+describe('PA-20 the hourly cron', () => {
+  it('PA-20 registers the Workspace suspension sweep once an hour, off the hour', () => {
+    expect(WORKSPACE_SUSPENSIONS_CRON).toBe('41 * * * *');
+    expect(cronJobs.get(WORKSPACE_SUSPENSIONS_CRON)).toBe(workspaceSuspensionsJob);
+  });
+
+  it('PA-20 logs database_not_configured from the hourly job when there is no database', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await runScheduled(controller(WORKSPACE_SUSPENSIONS_CRON), {});
+    expect(logged(spy)).toEqual([
+      expect.objectContaining({
+        outcome: 'database_not_configured',
+        principal: 'agent:system',
+        route: 'cron workspace suspensions',
+      }),
+    ]);
+  });
+
+  it('registers the minute job every minute', () => {
+    expect(MINUTE_CRON).toBe('* * * * *');
+    expect(cronJobs.get(MINUTE_CRON)).toBe(minuteJob);
   });
 });
 

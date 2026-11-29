@@ -100,6 +100,10 @@ const checks: readonly (readonly [string, string])[] = [
     's14.3',
     'Deactivate a test person on Access as an org admin; confirm they are refused at sign-in at once, and within a minute their assistant is turned off, its Workspace user suspended and its bot inactive',
   ],
+  [
+    's15.3',
+    'Suspend a test person with an assistant in the Google admin console; confirm within the hour (cron 41 * * * *, step workspace-suspensions) that Access shows them deactivated by the platform, and within a minute after that their assistant is turned off; then restore them in Google and confirm they stay deactivated until an org admin approves them again',
+  ],
 ];
 
 export function manualChecks(): ProbeResult[] {

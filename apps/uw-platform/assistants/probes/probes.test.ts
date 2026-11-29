@@ -201,6 +201,8 @@ const automated = [
   's12.3',
   's12.4',
   's13.1',
+  's15.1',
+  's15.2',
 ];
 
 describe('go-live: the staging probes exercise each external assumption and report pass or fail', () => {
@@ -295,5 +297,47 @@ describe('the probes of the review fixes', () => {
     const manual = results.filter((result) => result.status === 'manual').map((r) => r.id);
     expect(manual).toEqual(expect.arrayContaining(['s14.1', 's14.2', 's14.3']));
     expect(results.find((result) => result.id === 's14.1')?.detail).toMatch(/allowRequestPattern/);
+  });
+});
+
+describe('the probes of the round-5 decisions', () => {
+  it('PA-20 reads the suspended users of the domain as the admin subject, and names no one', async () => {
+    const at = world();
+    at.google.directory.add('ruth@unfoldingword.org');
+    at.google.directory.suspend('ruth@unfoldingword.org');
+    const results = await probed(at, false);
+    const listed = results.find((result) => result.id === 's15.1');
+    expect(listed?.status).toBe('pass');
+    expect(listed?.detail).toMatch(/1 suspended/);
+    expect(listed?.detail).not.toMatch(/ruth/);
+  });
+
+  it('PA-20 fails the suspended-users probe when the directory scope is not delegated', async () => {
+    const at = world();
+    at.google.revokeScope('https://www.googleapis.com/auth/admin.directory.user');
+    expect(statusOf(await probed(at, false), 's15.1')).toBe('fail');
+  });
+
+  it('PA-19 passes a Duffel test token, and warns of any other without showing it', async () => {
+    const live = 'duffel_live_secretvalue0001';
+    const at = world();
+    const results = await runAssistantProbes({
+      env: { ...at.env, DUFFEL_ACCESS_TOKEN: live },
+      fetcher: at.fetcher,
+      now: () => now,
+      write: false,
+      suffix: 'a1b2c3',
+    });
+    const token = results.find((result) => result.id === 's15.2');
+    expect(token?.status).toBe('skip');
+    expect(token?.detail).toMatch(/duffel_test_/);
+    expect(JSON.stringify(results)).not.toContain(live);
+    expect(statusOf(await probed(world(), false), 's15.2')).toBe('pass');
+  });
+
+  it('PA-20 lists the end-to-end suspension walk as manual', async () => {
+    const results = await probed(world(), false);
+    expect(statusOf(results, 's15.3')).toBe('manual');
+    expect(results.find((result) => result.id === 's15.3')?.detail).toMatch(/hour/);
   });
 });

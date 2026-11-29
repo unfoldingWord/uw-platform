@@ -24,6 +24,7 @@ const decidable: Readonly<Record<StatusChange['action'], readonly PersonStatus[]
   approve: ['pending', 'disabled'],
   decline: ['pending'],
   deactivate: ['active'],
+  workspace_suspended: ['active'],
 };
 
 function fits(change: StatusChange, personId: string, status: PersonStatus): boolean {

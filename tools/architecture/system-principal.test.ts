@@ -13,6 +13,7 @@ const named = new Set([
   'packages/contracts/identity.ts',
   'packages/core/principal.ts',
   'packages/core/principal.test.ts',
+  'packages/db/schema-platform.ts',
   'packages/harness/access.ts',
   'packages/harness/port-contracts/store-delegated-decisions.ts',
   'tools/architecture/system-principal.test.ts',

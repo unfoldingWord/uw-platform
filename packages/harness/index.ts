@@ -261,3 +261,9 @@ export type {
   WebSearched,
 } from './assistants/index.ts';
 export type { PersonaFixture, PersonaPageDraft } from './templates/personas.ts';
+export { suspendedInWorkspace } from './people/workspace-suspensions.ts';
+export type {
+  ActivePerson,
+  SuspensionScope,
+  WorkspaceAccount,
+} from './people/workspace-suspensions.ts';

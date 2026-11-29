@@ -1,3 +1,4 @@
+import type { WorkspaceAccount } from '@uw/harness';
 import { z } from 'zod';
 import { googleCall, type GoogleAnswer } from './rest.ts';
 import { GOOGLE_SCOPES, type TokenDeps } from './token.ts';
@@ -10,6 +11,20 @@ const directoryScope = [GOOGLE_SCOPES.directoryUser];
 const groupScope = [GOOGLE_SCOPES.directoryGroupRead];
 
 const groupSchema = z.object({ email: z.string().min(3).max(254) });
+
+const PAGE_SIZE = 500;
+const MOST_PAGES = 40;
+const LISTED_FIELDS = 'users(primaryEmail,suspended,orgUnitPath),nextPageToken';
+
+const listedSchema = z.object({
+  primaryEmail: z.string().min(3).max(254),
+  suspended: z.boolean(),
+  orgUnitPath: z.string().min(1).max(1000),
+});
+const pageSchema = z.object({
+  users: z.array(listedSchema).max(PAGE_SIZE).default([]),
+  nextPageToken: z.string().min(1).max(2000).optional(),
+});
 
 const userSchema = z.object({
   id: z.string().min(1).max(100),
@@ -48,6 +63,7 @@ export type Directory = {
   insert(user: NewAssistantUser): Promise<DirectoryAnswer<DirectoryUser>>;
   setSuspended(key: string, suspended: boolean): Promise<DirectoryAnswer<null>>;
   remove(key: string): Promise<DirectoryAnswer<null>>;
+  suspendedUsers(domain: string): Promise<DirectoryAnswer<readonly WorkspaceAccount[]>>;
 };
 
 export type DirectoryDeps = { readonly tokens: TokenDeps; readonly adminSubject: string };
@@ -108,6 +124,43 @@ async function groupLookup(
   return answer.failure === 'not_found' ? { ok: true, value: null } : failureOf(answer);
 }
 
+function pageUrl(domain: string, pageToken: string | undefined): string {
+  const query = new URLSearchParams({
+    domain,
+    query: 'isSuspended=true',
+    maxResults: String(PAGE_SIZE),
+    fields: LISTED_FIELDS,
+  });
+  if (pageToken !== undefined) query.set('pageToken', pageToken);
+  return `${USERS}?${query.toString()}`;
+}
+
+async function suspendedListing(
+  deps: DirectoryDeps,
+  domain: string,
+): Promise<DirectoryAnswer<readonly WorkspaceAccount[]>> {
+  const listed: WorkspaceAccount[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < MOST_PAGES; page += 1) {
+    const answer = await googleCall(deps.tokens, {
+      subject: deps.adminSubject,
+      scopes: directoryScope,
+      method: 'GET',
+      url: pageUrl(domain, pageToken),
+    });
+    if (!answer.ok) return failureOf(answer);
+    const parsed = pageSchema.safeParse(answer.body);
+    if (!parsed.success) return { ok: false, failure: 'unavailable' };
+    for (const user of parsed.data.users) {
+      const { suspended, orgUnitPath } = user;
+      listed.push({ address: user.primaryEmail.toLowerCase(), suspended, orgUnitPath });
+    }
+    pageToken = parsed.data.nextPageToken;
+    if (pageToken === undefined) return { ok: true, value: listed };
+  }
+  return { ok: false, failure: 'unavailable' };
+}
+
 export function googleDirectory(deps: DirectoryDeps): Directory {
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) =>
     googleCall(deps.tokens, {
@@ -142,5 +195,6 @@ export function googleDirectory(deps: DirectoryDeps): Directory {
       if (answer.ok || answer.failure === 'not_found') return { ok: true, value: null };
       return failureOf(answer);
     },
+    suspendedUsers: (domain) => suspendedListing(deps, domain),
   };
 }

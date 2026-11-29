@@ -144,6 +144,7 @@ export const errorReasonSchema = z.enum([
   'assistant_name_taken',
   'assistant_name_invalid',
   'assistant_name_reserved',
+  'assistant_name_check_unavailable',
   'effect_not_undoable',
   'proposal_not_decidable',
   'changes_overlap',

@@ -659,6 +659,13 @@
       "when": 1795809829790,
       "tag": "0095_person_deactivate",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1795918594872,
+      "tag": "0096_person_workspace_suspended",
+      "breakpoints": true
     }
   ]
 }

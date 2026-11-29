@@ -10,7 +10,7 @@ const SETTINGS = [
   'GOOGLE_ASSISTANT_OU',
   'PROBE_PERSON_EMAIL',
 ];
-const READS = ['s6.1', 's13.1'];
+const READS = ['s6.1', 's13.1', 's15.1'];
 const WRITES = ['s6.2', 's6.3', 's6.4'];
 
 function said<T>(answer: DirectoryAnswer<T>, value: (found: T) => string): string {
@@ -30,6 +30,14 @@ async function groupLookup(directory: Directory, rig: GoogleRig, suffix: string)
   const ok = free.ok && free.value === null;
   const detail = `groups.get on a free address ${said(free, (group) => (group === null ? 'answered 404, free' : 'found a group'))}`;
   return checked('s13.1', ok, detail);
+}
+
+async function suspendedListing(directory: Directory, rig: GoogleRig): Promise<ProbeResult> {
+  const listed = await directory.suspendedUsers(rig.domain);
+  const detail = listed.ok
+    ? `users.list isSuspended=true answered every page: ${String(listed.value.length)} suspended`
+    : `users.list isSuspended=true answered ${listed.failure}`;
+  return checked('s15.1', listed.ok, detail);
 }
 
 async function inserted(directory: Directory, address: string, ou: string) {
@@ -90,6 +98,7 @@ export async function directoryProbes(deps: ProbeDeps): Promise<ProbeResult[]> {
   const reads = [
     await lookups(directory, rig, deps.suffix, rig.admin),
     await groupLookup(directory, rig, deps.suffix),
+    await suspendedListing(directory, rig),
   ];
   if (!deps.write) return [...reads, ...WRITES.map((id) => skipped(id, WRITES_ONLY))];
   return [...reads, ...(await lifecycle(directory, rig, deps, ou))];

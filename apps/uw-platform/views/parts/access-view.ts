@@ -122,6 +122,7 @@ const actionWords: ReadonlyMap<string, string> = new Map([
   ['approve', 'Approved'],
   ['decline', 'Declined'],
   ['deactivate', 'Deactivated'],
+  ['workspace_suspended', 'Deactivated: suspended in Google Workspace'],
 ]);
 
 const noLongerListed = 'Someone no longer listed';

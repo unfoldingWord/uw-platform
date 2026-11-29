@@ -44,8 +44,8 @@ describe('PA-20 an org admin deactivates a leaver, and PA-19 a read needs an off
     expect(schemaRegistry['deactivate-person-command']).toBe(deactivatePersonCommandSchema);
   });
 
-  it('is published at 15.20.0 with the command and the refusal locked', () => {
-    expect(CONTRACT_VERSION).toBe('15.20.0');
+  it('was published at 15.20.0 with the command and the refusal locked', () => {
+    expect(lock.versions.map((version) => version.version)).toContain(CONTRACT_VERSION);
     const entry = lock.versions.find((version) => version.version === '15.20.0');
     const sets: Record<string, readonly string[]> = entry?.sets ?? {};
     expect(sets['platform-command-name']).toContain('deactivate_person');

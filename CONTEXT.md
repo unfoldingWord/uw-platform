@@ -995,8 +995,12 @@ What a person does to their own assistant. Turning on numbers it and starts **pr
 _Avoid_: enable, activate (activation is a persona's), install
 
 **Leaver**:
-A person whose status is no longer `active`, usually because an org admin **deactivated** them (`deactivate_person`). Every minute the platform turns off a leaver's assistant through the same path as the person's own turning off.
+A person whose status is no longer `active`, because an org admin **deactivated** them (`deactivate_person`) or because Google Workspace lists them as suspended (the hourly **Workspace suspension sweep**). Every minute the platform turns off a leaver's assistant through the same path as the person's own turning off.
 _Avoid_: offboarded, departed
+
+**Workspace suspension sweep**:
+The hourly job that deactivates each active person Google Workspace lists as suspended, never an assistant mailbox, never the last active org admin, and nothing at all when Google's list is incomplete. It is recorded in `person_audit` as `workspace_suspended` by the platform. A person restored in Google stays deactivated until an org admin approves them again.
+_Avoid_: Google sync, offboarding sync
 
 **Provisioning**:
 The platform's resumable steps after turning on or off: the Workspace user, the bot and its pairing, the active persona, then waiting for the `assist` delegation; or suspending the user and deactivating the bot. Each step is idempotent and run by `agent:assistant-provisioner`, a platform identity no persona can take.

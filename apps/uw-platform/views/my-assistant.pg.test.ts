@@ -134,6 +134,9 @@ async function offersTurningOnToSomeoneWithout(db: Database): Promise<void> {
   expect(forms(document)).toEqual(['enable_assistant']);
   expect(document.querySelector('input[name="name"]')?.getAttribute('maxlength')).toBe('30');
   expect(document.querySelector('main')?.textContent).not.toContain(asked);
+  expect(document.querySelector('main')?.textContent).toContain(
+    'If Google cannot check the name right now, it is refused; try again later.',
+  );
 }
 
 async function showsAnAdminTheBudgetOnly(db: Database): Promise<void> {

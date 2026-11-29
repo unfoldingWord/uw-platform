@@ -5,6 +5,7 @@ import {
   type GrantAssistCommand,
 } from '@uw/contracts';
 import type { Caller, Kernel, KernelOutcome } from '@uw/harness';
+import type { NameCheck } from '../../assistants/google/name-check.ts';
 import type { CommandResult } from '../../http/commands.ts';
 
 type HeldAssistant = {
@@ -17,7 +18,7 @@ export type AssistantCommandDeps = {
   readonly kernel: Kernel;
   readonly caller: Caller;
   readonly held: () => Promise<HeldAssistant | null>;
-  readonly nameTaken: (name: string) => Promise<boolean>;
+  readonly nameCheck: (name: string) => Promise<NameCheck>;
   readonly drive: (harnessId: string) => Promise<void>;
 };
 
@@ -32,7 +33,9 @@ export async function enableAssistant(
   const invalid = assistantNameRefusal(command.name);
   if (invalid === 'name_invalid') return { ok: false, reason: 'assistant_name_invalid' };
   if (invalid === 'name_reserved') return { ok: false, reason: 'assistant_name_reserved' };
-  if (await deps.nameTaken(command.name)) return { ok: false, reason: 'assistant_name_taken' };
+  const checked = await deps.nameCheck(command.name);
+  if (checked === 'taken') return { ok: false, reason: 'assistant_name_taken' };
+  if (checked === 'unverifiable') return { ok: false, reason: 'assistant_name_check_unavailable' };
   const input = { harnessId: crypto.randomUUID(), name: command.name };
   const outcome = await deps.kernel.assistants.enable(deps.caller, input);
   if (outcome.status === 'accepted') await deps.drive(outcome.value.harnessId);

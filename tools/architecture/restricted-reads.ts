@@ -38,6 +38,7 @@ export const restrictedReads: ReadonlyMap<string, ReadGovernance> = new Map<stri
     ['packages/harness/views/plane.ts', derived],
     ['apps/uw-platform/acl/default-grant.ts', platform],
     ['apps/uw-platform/acl/grant-commands.ts', platform],
+    ['apps/uw-platform/people/workspace-suspension.ts', platform],
     ['apps/uw-platform/agents/service-tokens.ts', platform],
     ['apps/uw-platform/assistants/zulip/bots.ts', platform],
     ['apps/uw-platform/assistants/google/mailboxes.ts', platform],

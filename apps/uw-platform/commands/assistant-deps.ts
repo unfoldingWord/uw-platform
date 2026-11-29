@@ -4,7 +4,7 @@ import type { Bindings } from '../env.ts';
 import { hubWiring, platformKernel } from '../kernel.ts';
 import { hubNotWired } from '../ports/hub.not-wired.ts';
 import { workspaceOf } from '../assistants/workspace.ts';
-import { assistantNameTaken } from '../assistants/google/name-check.ts';
+import { assistantNameCheck } from '../assistants/google/name-check.ts';
 import type { AssistantCommandDeps } from './person/assistant.ts';
 import { provisionerOf, workspaceSideOf } from '../assistants/provisioning/deps.ts';
 import { driveHarness } from '../assistants/provisioning/provisioner.ts';
@@ -30,12 +30,12 @@ export function assistantCommandDepsOf(host: AssistantCommandHost): AssistantCom
     kernel,
     caller: { actor: host.actor, traceId: host.traceId, requestId: host.requestId },
     held,
-    nameTaken: async (name) => {
+    nameCheck: async (name) => {
       const account = await held();
-      if (account?.live === true && account.name === name) return false;
+      if (account?.live === true && account.name === name) return 'free';
       const side = workspaceSideOf({ ...host, clock });
-      if (side === null) return false;
-      return assistantNameTaken(side, name, account?.harnessId ?? null);
+      if (side === null) return 'free';
+      return assistantNameCheck(side, name, account?.harnessId ?? null);
     },
     drive: async (harnessId) => {
       try {
