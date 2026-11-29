@@ -4,13 +4,21 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
+import { visitParents } from 'unist-util-visit-parents';
 
 const MARKER = /^(?:[-*+]|\d{1,9}[.)])[ \t]+\[( |x|X)\]/;
 const BOX_LENGTH = 3;
 
 export type Checklist = { readonly done: number; readonly total: number };
 
-type Item = { readonly checked: boolean; readonly box: number | null; readonly text: string };
+type Item = {
+  readonly checked: boolean;
+  readonly box: number | null;
+  readonly text: string;
+  readonly moved: boolean;
+};
+
+const RAW_INPUT = /<input\b/i;
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
@@ -30,17 +38,40 @@ function boxOf(node: ListItem, markdown: string): number | null {
 }
 
 function itemsOf(markdown: string): readonly Item[] {
-  const tree = parser.parse(markdown) as Root;
+  return itemsIn(parser.parse(markdown) as Root, markdown);
+}
+
+function itemsIn(tree: Root, markdown: string): readonly Item[] {
   const found: Item[] = [];
-  visit(tree, 'listItem', (node: ListItem) => {
+  visitParents(tree, 'listItem', (node: ListItem, ancestors) => {
     if (typeof node.checked !== 'boolean') return;
     found.push({
       checked: node.checked,
       box: boxOf(node, markdown),
       text: textOf(node, markdown),
+      moved: ancestors.some((ancestor) => ancestor.type === 'footnoteDefinition'),
     });
   });
   return found;
+}
+
+function hasRawInput(tree: Root): boolean {
+  let raw = false;
+  visit(tree, 'html', (node: { readonly value: string }) => {
+    if (RAW_INPUT.test(node.value)) raw = true;
+  });
+  return raw;
+}
+
+export function tickableShape(markdown: string): boolean {
+  const tree = parser.parse(markdown) as Root;
+  const items = itemsIn(tree, markdown);
+  return (
+    items.length > 0 &&
+    items.length <= MAX_CHECKLIST_ITEMS &&
+    items.every((item) => item.box !== null && !item.moved) &&
+    !hasRawInput(tree)
+  );
 }
 
 export function checklistOf(markdown: string): Checklist {
@@ -53,13 +84,7 @@ export function checklistItems(markdown: string): readonly string[] {
 }
 
 export function tickable(markdown: string, renderedBoxes: number): boolean {
-  const items = itemsOf(markdown);
-  return (
-    items.length > 0 &&
-    items.length === renderedBoxes &&
-    items.length <= MAX_CHECKLIST_ITEMS &&
-    items.every((item) => item.box !== null)
-  );
+  return tickableShape(markdown) && checklistOf(markdown).total === renderedBoxes;
 }
 
 export type Toggled =

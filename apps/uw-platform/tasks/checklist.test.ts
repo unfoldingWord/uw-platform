@@ -64,12 +64,25 @@ describe('a checklist written in a task description', () => {
     expect(toggledItem(body, 0, true)).toEqual({ ok: false, reason: 'stale_version' });
     expect(toggledItem(body, 9, true)).toEqual({ ok: false, reason: 'row_not_found' });
   });
+});
 
+describe('when a checklist can be ticked on the page', () => {
   it('can be ticked only when the page shows exactly its items, and no more than 500', () => {
     expect(tickable(body, 4)).toBe(true);
     expect(tickable(body, 5)).toBe(false);
     expect(tickable('No list here.', 0)).toBe(false);
     const long = Array.from({ length: 501 }, (_, n) => `- [ ] item ${String(n)}`).join('\n');
     expect(tickable(long, 501)).toBe(false);
+  });
+
+  it('cannot be ticked when a footnote moves an item out of reading order', () => {
+    const footnote = 'See[^1]\n\n[^1]: - [ ] in footnote\n\n- [ ] real';
+    expect(tickable(footnote, 2)).toBe(false);
+  });
+
+  it('cannot be ticked when the description writes a checkbox of its own in HTML', () => {
+    const raw = '<input type="checkbox">\n\n[^z]: - [ ] hidden footnote item';
+    expect(tickable(raw, 1)).toBe(false);
+    expect(tickable('Before <INPUT type=checkbox> after\n\n- [ ] one', 2)).toBe(false);
   });
 });

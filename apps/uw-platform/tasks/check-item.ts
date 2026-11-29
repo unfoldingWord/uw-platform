@@ -4,7 +4,7 @@ import { can } from '@uw/core/acl';
 import type { Transaction } from '@uw/db/client';
 import { tasks } from '@uw/db/schema';
 import { sha256Of } from '../pages/files.ts';
-import { toggledItem } from './checklist.ts';
+import { tickableShape, toggledItem } from './checklist.ts';
 import type { TaskWrite } from './columns.ts';
 
 export function descriptionRevision(description: string): Promise<string> {
@@ -25,6 +25,7 @@ export async function checkTaskItem(
   if (task === undefined || !can(write.actor, 'read', area, write.at)) return 'row_not_found';
   if (!can(write.actor, 'write', area, write.at)) return 'not_permitted';
   if ((await descriptionRevision(task.description)) !== command.revision) return 'stale_version';
+  if (!tickableShape(task.description)) return 'malformed_command';
   const toggled = toggledItem(task.description, command.item, command.checked);
   if (!toggled.ok) return toggled.reason;
   await tx

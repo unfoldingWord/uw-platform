@@ -12,6 +12,7 @@ import { taskComments } from '@uw/db/schema';
 import { ensureBuiltIns } from '../collections/builtins/seed.ts';
 import { setProperty } from '../collections/rows.ts';
 import { checkItem, commentTask } from '../collections/task-commands.ts';
+import { descriptionRevision } from '../tasks/check-item.ts';
 import {
   accepted,
   collectionsAt,
@@ -219,6 +220,19 @@ async function staleListRefused(w: World) {
   expect(await descriptionOf(w)).toBe(inserted);
 }
 
+async function forgedTickRefused(w: World) {
+  const footnote = 'See[^1]\n\n[^1]: - [ ] in footnote\n\n- [ ] real';
+  accepted(await setProperty(w.db, rewrite(w, footnote), requestOf(w.editor)));
+  const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  expect(document.querySelector('main [data-task-checklist]')).toBeNull();
+  const revision = await descriptionRevision(footnote);
+  const tick = ticked(w.task, { item: 0, checked: true, revision });
+  expect(await checkItem(w.db, tick, requestOf(w.editor))).toMatchObject({
+    reason: 'malformed_command',
+  });
+  expect(await descriptionOf(w)).toBe(footnote);
+}
+
 async function longListUntickable(w: World) {
   const long = Array.from({ length: 501 }, (_, n) => `- [ ] step ${String(n)}`).join('\n');
   accepted(await setProperty(w.db, rewrite(w, long), requestOf(w.editor)));
@@ -258,6 +272,8 @@ describe.skipIf(!testServer)('the task page', () => {
     inWorld(checklistTicks));
   it('refuses a tick made on a checklist someone changed after it was shown', () =>
     inWorld(staleListRefused));
+  it('refuses a tick on a checklist the page will not let anyone tick', () =>
+    inWorld(forgedTickRefused));
   it('turns ticking off for a checklist longer than the command can name', () =>
     inWorld(longListUntickable));
   it('opens a task from a list in a side panel, with a way to the full page', () =>
