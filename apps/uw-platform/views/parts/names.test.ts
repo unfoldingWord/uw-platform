@@ -24,6 +24,7 @@ const prototypeSidebar = [
   'JD Crosswalk',
   'Dashboards',
   'Internal Operations & Administration',
+  'My Assistant',
   'Finance',
   'Ledger',
   'Budgets & Charts',
