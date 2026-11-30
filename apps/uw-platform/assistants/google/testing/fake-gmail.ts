@@ -74,6 +74,16 @@ function listed(mail: StoredMail) {
   return { id: mail.id, threadId: mail.threadId, labelIds: [...mail.labelIds] };
 }
 
+function paged<T>(items: readonly T[], query: URLSearchParams, fallback: number) {
+  const from = Number(query.get('pageToken') ?? '0');
+  const most = Number(query.get('maxResults') ?? String(fallback));
+  const more = from + most < items.length;
+  return {
+    page: items.slice(from, from + most),
+    next: more ? { nextPageToken: String(from + most) } : {},
+  };
+}
+
 function history(state: State, box: Mailbox, query: URLSearchParams): Reply {
   const start = Number(query.get('startHistoryId') ?? '0');
   if (start < box.oldestHistory) return error(404, 'Requested entity was not found.');
@@ -82,18 +92,21 @@ function history(state: State, box: Mailbox, query: URLSearchParams): Reply {
     .filter((mail) => mail.history > start)
     .filter((mail) => label === null || mail.labelIds.includes(label))
     .map((mail) => ({ id: String(mail.history), messagesAdded: [{ message: listed(mail) }] }));
-  return { status: 200, body: { history: added, historyId: String(state.next) } };
+  const { page, next } = paged(added, query, 100);
+  return { status: 200, body: { history: page, historyId: String(state.next), ...next } };
 }
 
 function search(box: Mailbox, query: URLSearchParams): Reply {
   const processed = box.labels.get('uw/processed');
-  const most = Number(query.get('maxResults') ?? '100');
-  const messages = box.messages
-    .filter((mail) => mail.labelIds.includes('INBOX'))
+  const matching = box.messages
+    .filter((mail) => mail.labelIds.includes('INBOX') && !mail.labelIds.includes('SENT'))
     .filter((mail) => processed === undefined || !mail.labelIds.includes(processed))
-    .slice(0, most)
     .map((mail) => ({ id: mail.id, threadId: mail.threadId }));
-  return { status: 200, body: messages.length === 0 ? { resultSizeEstimate: 0 } : { messages } };
+  const { page, next } = paged(matching, query, 100);
+  return {
+    status: 200,
+    body: page.length === 0 ? { resultSizeEstimate: 0 } : { messages: page, ...next },
+  };
 }
 
 function oneMessage(box: Mailbox, id: string, query: URLSearchParams): Reply {

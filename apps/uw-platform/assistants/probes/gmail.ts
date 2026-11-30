@@ -32,7 +32,7 @@ type Mailbox = GoogleRig & { readonly mailbox: string };
 type Found = { readonly mail: RawMail; readonly headers: readonly MailHeader[] };
 
 async function listing(rig: Mailbox): Promise<ProbeResult[]> {
-  const recent = await mailSince(rig.tokens, rig.mailbox, null);
+  const recent = await mailSince(rig.tokens, rig.mailbox, null, 25);
   const listed = checked(
     's8.3',
     recent.ok,

@@ -89,24 +89,33 @@ async function handleOne(pass: Pass, box: Box, listed: Listed): Promise<Handled>
   return marked ? handled : 'failed';
 }
 
-function pendingOf(page: MailPage, labelId: string): readonly Listed[] {
-  const seen = new Set<string>();
-  return page.messages.filter((listed) => {
-    if (seen.has(listed.id)) return false;
-    seen.add(listed.id);
-    return !listed.labelIds.includes(labelId) && !listed.labelIds.includes(SENT);
-  });
+type Reached = { readonly done: boolean; readonly record: string | null };
+
+function settled(listed: Listed, labelId: string, seen: Set<string>): boolean {
+  if (seen.has(listed.id)) return true;
+  seen.add(listed.id);
+  return listed.labelIds.includes(labelId) || listed.labelIds.includes(SENT);
 }
 
-async function drained(pass: Pass, box: Box, page: MailPage, most: number): Promise<boolean> {
-  const pending = pendingOf(page, box.labelId);
-  for (const listed of pending.slice(0, most)) {
-    if (pass.deps.now().getTime() >= pass.stopAt) return false;
+async function drained(pass: Pass, box: Box, page: MailPage, most: number): Promise<Reached> {
+  const seen = new Set<string>();
+  let record: string | null = null;
+  let current: string | null = null;
+  let handledCount = 0;
+  for (const listed of page.messages) {
+    const at = listed.record ?? null;
+    if (at !== current) record = current;
+    current = at;
+    if (settled(listed, box.labelId, seen)) continue;
+    if (handledCount >= most || pass.deps.now().getTime() >= pass.stopAt) {
+      return { done: false, record };
+    }
     const handled = await handleOne(pass, box, listed);
     count(pass.swept, handled);
-    if (handled === 'failed') return false;
+    handledCount += 1;
+    if (handled === 'failed') return { done: false, record };
   }
-  return pending.length <= most && !page.more;
+  return { done: !page.more, record: current };
 }
 
 async function labelOf(pass: Pass, mailbox: SweptMailbox): Promise<string | null> {
@@ -119,16 +128,18 @@ async function sweepOne(pass: Pass, mailbox: SweptMailbox, most: number): Promis
   const { deps } = pass;
   const labelId = await labelOf(pass, mailbox);
   const page =
-    labelId === null ? null : await mailSince(deps.tokens, mailbox.address, mailbox.historyId);
+    labelId === null
+      ? null
+      : await mailSince(deps.tokens, mailbox.address, mailbox.historyId, most);
   if (labelId === null || page === null || !page.ok) {
     pass.swept.failed += 1;
     await saveCursor(deps.db, mailbox.harnessId, { ...mailbox, sweptAt: deps.now() });
     return;
   }
   const box = { ...mailbox, labelId };
-  const done = await drained(pass, box, page.value, most);
-  const keep = page.value.expired ? null : mailbox.historyId;
-  const historyId = done ? page.value.historyId : keep;
+  const reached = await drained(pass, box, page.value, most);
+  const keep = page.value.expired ? null : (reached.record ?? mailbox.historyId);
+  const historyId = reached.done ? page.value.historyId : keep;
   await saveCursor(deps.db, mailbox.harnessId, { historyId, labelId, sweptAt: deps.now() });
 }
 
