@@ -171,6 +171,18 @@ async function manyPagesAcrossPasses(rig: TurnRig): Promise<void> {
   expect(ids.every((id) => hasProcessedLabel(rig, id))).toBe(true);
 }
 
+async function oneRecordLargerThanAPass(rig: TurnRig): Promise<void> {
+  await sweep(rig);
+  const raws = Array.from({ length: 25 }, (_, index) =>
+    mailFrom(`together-${String(index)}`, 'fail'),
+  );
+  const ids = rig.google.gmail.deliverTogether(mailbox, raws);
+  for (const declined of [10, 10, 5, 0]) {
+    expect(await sweep(rig)).toMatchObject({ declined, failed: 0 });
+  }
+  expect(ids.every((id) => hasProcessedLabel(rig, id))).toBe(true);
+}
+
 async function manyPagesOfRecentMail(rig: TurnRig): Promise<void> {
   await sweep(rig);
   const ids = deliverMany(rig, 30);
@@ -191,6 +203,8 @@ describe.skipIf(!testServer)('PA-10 the mail sweep, end to end against fake Gmai
   it('follows every page of history in one pass', () => withRig(manyPagesInOnePass));
   it('resumes after the last mail it handled when a pass stops partway', () =>
     withRig(manyPagesAcrossPasses));
+  it('gets through one history record that holds more mail than a pass handles', () =>
+    withRig(oneRecordLargerThanAPass));
   it('follows every page of recent mail after the history id has expired', () =>
     withRig(manyPagesOfRecentMail));
 });

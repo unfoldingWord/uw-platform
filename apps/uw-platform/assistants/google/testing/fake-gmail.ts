@@ -6,6 +6,7 @@ type StoredMail = {
   readonly threadId: string;
   readonly history: number;
   readonly labelIds: string[];
+  readonly deliveredLabels: readonly string[];
   readonly internalDate: string;
   readonly raw: string;
 };
@@ -23,6 +24,7 @@ type SentMail = {
 
 export type FakeGmail = {
   deliver(mailbox: string, raw: string, threadId?: string): string;
+  deliverTogether(mailbox: string, raws: readonly string[]): readonly string[];
   sent(mailbox: string): readonly SentMail[];
   labelsOf(mailbox: string, id: string): readonly string[];
   expireHistory(mailbox: string): void;
@@ -91,7 +93,16 @@ function history(state: State, box: Mailbox, query: URLSearchParams): Reply {
   const added = box.messages
     .filter((mail) => mail.history > start)
     .filter((mail) => label === null || mail.labelIds.includes(label))
-    .map((mail) => ({ id: String(mail.history), messagesAdded: [{ message: listed(mail) }] }));
+    .reduce<{ id: string; messagesAdded: { message: ReturnType<typeof listed> }[] }[]>(
+      (records, mail) => {
+        const message = { ...listed(mail), labelIds: [...mail.deliveredLabels] };
+        const last = records.at(-1);
+        if (last?.id === String(mail.history)) last.messagesAdded.push({ message });
+        else records.push({ id: String(mail.history), messagesAdded: [{ message }] });
+        return records;
+      },
+      [],
+    );
   const { page, next } = paged(added, query, 100);
   return { status: 200, body: { history: page, historyId: String(state.next), ...next } };
 }
@@ -200,19 +211,25 @@ function routeIn(state: State, method: string, url: URL, box: Mailbox, body: unk
 
 export function createFakeGmail(): FakeGmail {
   const state: State = { boxes: new Map(), next: 1000 };
+  const store = (mailbox: string, raw: string, history: number, threadId?: string) => {
+    state.next += 1;
+    const id = `msg${String(state.next).padStart(13, '0')}`;
+    boxOf(state, mailbox).messages.push({
+      id,
+      threadId: threadId ?? id,
+      history,
+      labelIds: ['INBOX', 'UNREAD'],
+      deliveredLabels: ['INBOX', 'UNREAD'],
+      internalDate: String(Date.UTC(2026, 10, 27, 9, 0, 0)),
+      raw: base64Url(raw),
+    });
+    return id;
+  };
   return {
-    deliver: (mailbox, raw, threadId) => {
-      state.next += 1;
-      const id = `msg${String(state.next).padStart(13, '0')}`;
-      boxOf(state, mailbox).messages.push({
-        id,
-        threadId: threadId ?? id,
-        history: state.next,
-        labelIds: ['INBOX', 'UNREAD'],
-        internalDate: String(Date.UTC(2026, 10, 27, 9, 0, 0)),
-        raw: base64Url(raw),
-      });
-      return id;
+    deliver: (mailbox, raw, threadId) => store(mailbox, raw, state.next + 1, threadId),
+    deliverTogether: (mailbox, raws) => {
+      const history = state.next + 1;
+      return raws.map((raw) => store(mailbox, raw, history));
     },
     sent: (mailbox) => [...boxOf(state, mailbox).sent],
     labelsOf: (mailbox, id) =>

@@ -112,7 +112,7 @@ async function drained(pass: Pass, box: Box, page: MailPage, most: number): Prom
     }
     const handled = await handleOne(pass, box, listed);
     count(pass.swept, handled);
-    handledCount += 1;
+    if (handled !== 'skipped') handledCount += 1;
     if (handled === 'failed') return { done: false, record };
   }
   return { done: !page.more, record: current };
