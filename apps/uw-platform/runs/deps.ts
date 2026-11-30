@@ -6,7 +6,7 @@ import { hyperdriveDatabase, type DatabaseHandle } from '../database.ts';
 import { engineConfigOf } from '../engines/config.ts';
 import { gatewaySpend } from '../engines/gateway/spend.ts';
 import { engineRegistryOf, type EngineRegistry } from '../engines/registry.ts';
-import { commitOf, type Bindings } from '../env.ts';
+import { commitOf, type Bindings, type PdfExportBinding } from '../env.ts';
 import { githubAppOf } from '../github/app-config.ts';
 import { builderAppOf, builderTokens } from '../github/builder-app.ts';
 import { defaultBranchOf, openPullRequestFrom } from '../github/facts/queries.ts';
@@ -14,13 +14,16 @@ import { spendCapOf, type SpendCap } from '../health/spend-cap.ts';
 import { createGitHubReads } from '../github/client.ts';
 import { reviewerAppsOf } from '../github/reviewer-apps.ts';
 import { platformGitHubTransport } from '../github/transport.ts';
+import { directMessagesOf } from '../assistants/direct-messages.ts';
 import { hubWiring, platformKernel, runWiring } from '../kernel.ts';
+import type { MeasureRunBinding } from '../measures/sandbox.ts';
 import { systemClock } from '../ports/clock.ts';
 import { hubOf } from '../ports/hub.ts';
 import { notifierOf } from '../ports/notifier.ts';
 import { platformModelEngine } from '../ports/model-engine.ts';
 import { runsOf } from '../ports/runs.ts';
 import { bucketFiles, type FileStore } from '../pages/file-store.ts';
+import { pdfRendererOf, type PdfRenderer } from '../pdf/renderer.ts';
 
 export type BuilderGitHub = {
   readonly defaultBranch: (repository: string) => Promise<string | null>;
@@ -44,6 +47,10 @@ export type RunDeps = {
   readonly scout: { readonly model: string; readonly provider: string };
   readonly builder: BuilderGitHub;
   readonly files: FileStore | null;
+  readonly pdf?: PdfRenderer | null;
+  readonly pdfExport?: PdfExportBinding | null;
+  readonly measureRun?: MeasureRunBinding | null;
+  readonly origin?: string;
 };
 
 export type OpenedRunDeps = { readonly deps: RunDeps; release(): Promise<void> };
@@ -75,7 +82,14 @@ function runKernelOf(env: Bindings, database: DatabaseHandle, logger: Logger) {
   const engines = engineRegistryOf(config);
   const modelEngine = platformModelEngine(engines, gatewaySpend(config, now));
   const notifier = notifierOf(env, database, consoleSink);
-  const host = { hub: hubOf(env, logger), runs: runsOf(env), modelEngine, notifier };
+  const directMessages = directMessagesOf({ env, database, fetch: send });
+  const host = {
+    hub: hubOf(env, logger),
+    runs: runsOf(env),
+    modelEngine,
+    notifier,
+    directMessages,
+  };
   const kernel = platformKernel(database, systemClock, runWiring(host, reads, reviews));
   return { kernel, engines };
 }
@@ -98,7 +112,10 @@ export function runDepsOf(env: Bindings, traceId: string): OpenedRunDeps {
     verbKernel: platformKernel(
       database,
       systemClock,
-      hubWiring(hubOf(env, logger), { notifier: notifierOf(env, database, consoleSink) }),
+      hubWiring(hubOf(env, logger), {
+        notifier: notifierOf(env, database, consoleSink),
+        directMessages: directMessagesOf({ env, database, fetch: fetch.bind(globalThis) }),
+      }),
     ),
     runKernel: kernel,
     host: { actor: systemPrincipal(), traceId, requestId: null },
@@ -114,6 +131,10 @@ export function runDepsOf(env: Bindings, traceId: string): OpenedRunDeps {
     },
     builder: builderOf(env, database.db),
     files: env.FILES === undefined ? null : bucketFiles(env.FILES),
+    pdf: pdfRendererOf(env, logger),
+    pdfExport: env.PDF_EXPORT ?? null,
+    measureRun: env.MEASURE_RUN ?? null,
+    origin: env.APP_ORIGIN ?? '',
   };
   return { deps, release: () => database.release() };
 }

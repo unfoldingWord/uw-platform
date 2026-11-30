@@ -177,6 +177,77 @@ describe('confirmation is reached only from the page routes', () => {
   });
 });
 
+describe('a decision on a suggested change is reached only from the page routes and its screen', () => {
+  const decisions = { 'apps/uw-platform/pages/suggestion-decisions.ts': leaf };
+
+  it.each([
+    [
+      'the MCP verbs',
+      'apps/uw-platform/mcp/verbs/write-page.ts',
+      "import '../../pages/suggestion-decisions.ts';",
+    ],
+    [
+      'the agent page writer',
+      'apps/uw-platform/pages/agent-write.ts',
+      "import './suggestion-decisions.ts';",
+    ],
+  ])('refuses %s importing it', async (_name, path, source) => {
+    const found = await violations({ ...decisions, [path]: source });
+    expect(found.map((violation) => violation.rule)).toContain(
+      'suggestion-decisions-only-from-page-routes',
+    );
+  });
+
+  it('allows the page routes, the review screen and a test', async () => {
+    const found = await violations({
+      ...decisions,
+      'apps/uw-platform/pages/routes.ts': "import './suggestion-decisions.ts';",
+      'apps/uw-platform/views/screens/page-suggestion.tsx':
+        "import '../../pages/suggestion-decisions.ts';",
+      'apps/uw-platform/pages/suggestions.pg.test.ts': "import './suggestion-decisions.ts';",
+    });
+    expect(found).toEqual([]);
+  });
+});
+
+describe('#197 a decision on a review set is reached only from the page routes and its screen', () => {
+  const decisions = { 'apps/uw-platform/pages/review-decisions.ts': leaf };
+
+  it.each([
+    [
+      'the MCP verbs',
+      'apps/uw-platform/mcp/verbs/write-page.ts',
+      "import '../../pages/review-decisions.ts';",
+    ],
+    [
+      'the agent page writer',
+      'apps/uw-platform/pages/agent-write.ts',
+      "import './review-decisions.ts';",
+    ],
+    [
+      'the agent review holder',
+      'apps/uw-platform/pages/agent-review.ts',
+      "import './review-decisions.ts';",
+    ],
+  ])('refuses %s importing it', async (_name, path, source) => {
+    const found = await violations({ ...decisions, [path]: source });
+    expect(found.map((violation) => violation.rule)).toContain(
+      'review-decisions-only-from-page-routes',
+    );
+  });
+
+  it('allows the page routes, the review set screen and a test', async () => {
+    const found = await violations({
+      ...decisions,
+      'apps/uw-platform/pages/routes.ts': "import './review-decisions.ts';",
+      'apps/uw-platform/views/screens/page-review-set.tsx':
+        "import '../../pages/review-decisions.ts';",
+      'apps/uw-platform/pages/review-sets.pg.test.ts': "import './review-decisions.ts';",
+    });
+    expect(found).toEqual([]);
+  });
+});
+
 const appActivation = 'apps/uw-platform/commands/person/persona-activation.ts';
 const activationFiles = {
   [appActivation]: leaf,
@@ -223,6 +294,12 @@ const activationRefusals: [string, string, string, string][] = [
     'persona-activation-only-in-the-person-surface',
   ],
   [
+    'another assistant module reaching the flip',
+    'packages/harness/assistants/accounts.ts',
+    "import '../personas/flip.ts';",
+    'persona-activation-only-in-the-person-surface',
+  ],
+  [
     'the dispatcher reaching the person activation',
     'apps/uw-platform/commands/dispatch.ts',
     "import './person/persona-activation.ts';",
@@ -242,7 +319,7 @@ describe('persona activation is built only for the person activation command', (
     expect(found.map((violation) => violation.rule)).toContain(rule);
   });
 
-  it('allows the capabilities, the person activation, the activation module, the app test helpers and a test', async () => {
+  it('allows the capabilities, the person activation, the activation module, the assistant provisioner activation, the app test helpers and a test', async () => {
     const found = await violations({
       ...activationFiles,
       'apps/uw-platform/commands/capabilities.ts': "import './person/persona-activation.ts';",
@@ -250,6 +327,7 @@ describe('persona activation is built only for the person activation command', (
       'packages/harness/persona-activation.ts': "import './personas/commands.ts';",
       'packages/harness/personas/commands.ts': "import './activate.ts';",
       'packages/harness/personas/activate.ts': "import './flip.ts';",
+      'packages/harness/personas/assistant-activation.ts': "import './flip.ts';",
       'apps/uw-platform/testing/kernel.ts': "import '@uw/harness/persona-activation';",
       'apps/uw-platform/harness/a.pg.test.ts': "import '@uw/harness/persona-activation';",
     });

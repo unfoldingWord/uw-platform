@@ -3,9 +3,17 @@ import type { Page, PageStatus, verbIo } from '@uw/contracts';
 import type { Principal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
 import type { Kernel } from '@uw/harness';
+import { holdAsReviewSet } from './agent-review.ts';
 import { isGatedType } from './gating.ts';
 import type { ExternalWriter } from './provenance.ts';
-import { createPageAs, updateCheckedPage, type PageRefusal, type PageResult } from './store.ts';
+import {
+  createPageAs,
+  updateCheckedPage,
+  type Divert,
+  type PageRefusal,
+  type PageResult,
+} from './store.ts';
+import { agentSuggests } from './validate.ts';
 
 type AgentPage = z.infer<(typeof verbIo)['write_page']['input']>;
 
@@ -23,6 +31,19 @@ function refusedWith(reason: PageRefusal['reason'], detail: PageRefusal['detail'
 const ISSUE_MIRROR = 'issue';
 const issueMirror = (): PageRefusal => refusedWith('not_permitted', { why: 'issue_mirror' });
 
+export function agentEditOfActive(type: string): 'review_set' | 'refused' {
+  return agentSuggests(type) ? 'review_set' : 'refused';
+}
+
+function heldAsSuggestion(stored: Page): boolean {
+  return agentEditOfActive(stored.type) === 'review_set' && stored.status === 'active';
+}
+
+function divertFor(actor: Principal, at: Date): Divert {
+  return (tx, stored, full) =>
+    heldAsSuggestion(stored) ? holdAsReviewSet(tx, actor, stored, full, at) : null;
+}
+
 function statusFor(input: AgentPage, expectedVersion: number, instructions: boolean) {
   return (stored: Page): PageStatus | PageRefusal => {
     if (stored.type === ISSUE_MIRROR) return issueMirror();
@@ -33,6 +54,7 @@ function statusFor(input: AgentPage, expectedVersion: number, instructions: bool
     ];
     if (moved.length > 0) return refusedWith('malformed_command', { fields: moved });
     if (instructions) return refusedWith('not_permitted', { why: 'stage_instructions' });
+    if (heldAsSuggestion(stored)) return stored.status;
     if (isGatedType(stored.type) && stored.status !== 'suggested') {
       return refusedWith('not_permitted', { why: 'gated_page' });
     }
@@ -62,6 +84,10 @@ export async function writePageAsAgent(
     ...editable,
     expectedVersion,
   };
-  const checked = { command, statusFor: statusFor(input, expectedVersion, instructions) };
-  return updateCheckedPage(db, actor, checked, traceId, at);
+  const checked = {
+    command,
+    statusFor: statusFor(input, expectedVersion, instructions),
+    divert: divertFor(actor, at),
+  };
+  return updateCheckedPage(db, actor, checked, { traceId, at });
 }

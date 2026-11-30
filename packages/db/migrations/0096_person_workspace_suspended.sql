@@ -1,0 +1,4 @@
+ALTER TABLE "person_audit" DROP CONSTRAINT "person_audit_actor_is_human";--> statement-breakpoint
+ALTER TABLE "person_audit" DROP CONSTRAINT "person_audit_action_known";--> statement-breakpoint
+ALTER TABLE "person_audit" ADD CONSTRAINT "person_audit_actor_known" CHECK (("person_audit"."action" = 'workspace_suspended' AND "person_audit"."actor" = 'agent:system') OR ("person_audit"."action" <> 'workspace_suspended' AND "person_audit"."actor" ~ '^human:[A-Za-z0-9][A-Za-z0-9_-]*$'));--> statement-breakpoint
+ALTER TABLE "person_audit" ADD CONSTRAINT "person_audit_action_known" CHECK ("person_audit"."action" IN ('approve', 'decline', 'deactivate', 'workspace_suspended'));

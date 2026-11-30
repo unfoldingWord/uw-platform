@@ -14,11 +14,11 @@ import { readPage } from '../../pages/store.ts';
 import { ancestorsOf, type Ancestor } from '../../pages/tree.ts';
 import type { ScreenKernel } from './frame.tsx';
 import { moduleCodes, pageNames } from './names.ts';
-import { agentQueuesPath, pagePath, wikiPath } from './paths.ts';
+import { agentQueuesPath, pagePath, storiesPath, wikiPath, wikiPoliciesPath } from './paths.ts';
 import { wikiBranch } from './wiki-tree.ts';
 
 export const pageLink =
-  'font-heavy text-accent-text underline outline-offset-2 outline-accent-text focus-visible:outline-2';
+  'font-semibold text-accent-text underline outline-offset-2 outline-accent-text focus-visible:outline-2';
 
 export const typeWords: Readonly<Record<string, string>> = {
   skill: 'Instructions page',
@@ -26,6 +26,10 @@ export const typeWords: Readonly<Record<string, string>> = {
   learning: 'Learning',
   knowledge: 'Knowledge page',
   profile: 'Profile',
+  policy: 'Policy',
+  charter: 'Charter',
+  decision: 'Decision',
+  impact_story: 'Impact story',
 };
 
 const BACK = /^\/harnesses\/[0-9a-f-]{36}\/controls$/;
@@ -78,22 +82,52 @@ function knowledgeCrumbs(shown: ShownPage) {
   return [{ label: pageNames.wiki, href: wikiPath() }, ...category, ...parents];
 }
 
+const wikiCrumb = { label: pageNames.wiki, href: wikiPath() };
+
+const governanceCrumbs: ReadonlyMap<string, readonly { label: string; href: string }[]> = new Map([
+  ['policy', [wikiCrumb, { label: pageNames.wikiPolicies, href: wikiPoliciesPath() }]],
+  ['charter', [wikiCrumb]],
+  ['decision', [wikiCrumb]],
+]);
+
+type ModuleHome = { readonly label: string; readonly href: string; readonly code: string };
+
+const moduleHomes: ReadonlyMap<string, ModuleHome> = new Map([
+  ['impact_story', { label: pageNames.stories, href: storiesPath(), code: moduleCodes.stories }],
+]);
+
+function leadOf(shown: ShownPage) {
+  if (shown.page.type === 'knowledge') return knowledgeCrumbs(shown);
+  const home = moduleHomes.get(shown.page.type);
+  if (home !== undefined) return [{ label: home.label, href: home.href }];
+  return (
+    governanceCrumbs.get(shown.page.type) ?? [
+      { label: pageNames.agentQueues, href: agentQueuesPath() },
+    ]
+  );
+}
+
 export function pageSpec(shown: ShownPage, last: string | null) {
   const { page } = shown;
-  const wiki = page.type === 'knowledge';
-  const lead = wiki
-    ? knowledgeCrumbs(shown)
-    : [{ label: pageNames.agentQueues, href: agentQueuesPath() }];
+  const wiki = page.type === 'knowledge' || governanceCrumbs.has(page.type);
+  const home = moduleHomes.get(page.type);
+  const lead = leadOf(shown);
   const here =
     last === null
       ? [{ label: page.title }]
       : [{ label: page.title, href: pagePath(page.id) }, { label: last }];
   return {
     title: page.title,
-    current: wiki ? wikiPath() : pagePath(page.id),
-    code: wiki ? moduleCodes.pages : moduleCodes.agentQueues,
+    current: wiki ? wikiPath() : (home?.href ?? pagePath(page.id)),
+    code: wiki ? moduleCodes.pages : (home?.code ?? moduleCodes.agentQueues),
     crumbs: [...lead, ...here],
   };
+}
+
+export function markOf(page: Page): string {
+  const filed = knowledgeFrontmatterSchema.safeParse(page.frontmatter);
+  const jdId = page.type === 'knowledge' && filed.success ? filed.data.jd_id : null;
+  return jdId ?? typeWords[page.type] ?? page.type;
 }
 
 export function categoryOf(page: Page): JdCategory | null {

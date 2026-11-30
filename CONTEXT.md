@@ -5,12 +5,12 @@ The vocabulary of the harness, the module of the unfoldingWord platform that run
 ## The pipeline
 
 **Harness**:
-One instance of the pipeline, built from a template, scoped to a JD area. The software harness lives in area 80 to 89; a BML harness lives in the area of the program whose product it serves.
+One instance of the pipeline, built from a template, scoped to a JD area. The UI and conversation call it a **workflow**; the code says harness. The software harness lives in area 80 to 89; a BML harness lives in the area of the program whose product it serves.
 _Avoid_: pipeline (that is the drawing), queue (that is a screen, the Queue), board (the Queue's old name), work queue (the plan's older name)
 
 **Template**:
 The stage graph a harness is built from. Two in v1: software delivery and the BML product flywheel. Same eight stages, different names, workers and connectors.
-_Avoid_: workflow (that is a Cloudflare Workflow), process
+_Avoid_: workflow (that is a harness), process
 
 **Stage**:
 One row of `harness_stages`: a position, who may pick up work there, how an item leaves, what leaving does in the world, and which validators run. Eight per template: Package, Scope, Plan, Build, Check, Ship, Validate, Close.
@@ -63,7 +63,7 @@ _Avoid_: severity, priority (that is ordering), impact
 ## Who acts
 
 **Person**:
-A human principal with a Google login through Cloudflare Access and rows in the grants table. The only kind of identity that can write a gate decision.
+A human principal with a Google login through Cloudflare Access and rows in the grants table. The only kind of identity that can be the approver of a gate decision.
 _Avoid_: user, human (as a noun in code), approver (that is a role a person plays at one gate)
 
 **Person status**:
@@ -91,11 +91,11 @@ Where grants are seen, given and revoked, under 30-39 Infrastructure. An org adm
 _Avoid_: permissions page, user management, directory (that is the 10-19 module)
 
 **Principal**:
-The structured identity minted at the edge for every request: a person or agent id plus their resolved grants. It travels with every call, queue message and MCP invocation (plan §4).
+The structured identity minted at the edge for every request: a person or agent id plus their resolved grants. It travels with every call, queue message and MCP invocation.
 _Avoid_: session, token, actor (actor is the field name on an event, and holds a principal's id)
 
 **Grant**:
-One row of `role_grants`: a role (`admin`, `editor`, `viewer`) at a scope (the org, or one JD area), optionally expiring. `can(actor, verb, resource)` is the one function that reads them (plan §4).
+One row of `role_grants`: a role (`admin`, `editor`, `viewer`) at a scope (the org, or one JD area), optionally expiring. `can(actor, verb, resource)` is the one function that reads them.
 _Avoid_: permission, role (a role is one field of a grant), ACL entry
 
 **Read rule**:
@@ -112,7 +112,7 @@ _Avoid_: credential permission, secret access, credential role, read (a credenti
 
 **Reveal grant**:
 A person's time-limited leave to `reveal` one credential, given by a person who may `manage` it. It always expires, names one credential and one person, and adds to a grant on the credential's area without replacing it.
-_Avoid_: reveal permission, break-glass (that is a reveal outside the grants, by two org admins), share
+_Avoid_: reveal permission, break-glass (that is a reveal outside the grants, given by an org admin and confirmed by a second person), share
 
 **Break-glass reveal**:
 A reveal grant given by an org admin who is not an admin of the credential's area. It is not live until a second person who may `manage` the credential, never the one who gave it, confirms it; both are recorded on the grant and in the credential access log, and its time starts when it is confirmed (ADR 0021).
@@ -167,7 +167,7 @@ A job an agent does, defined as configuration: an identity, a harness subscripti
 _Avoid_: agent (an agent is the identity a persona runs as), bot, worker, role
 
 **Activation**:
-A person with `admin` on the harness's area turning a `suggested` persona page `active`, at the version they saw, after the tool check and the **dry run**. The only way a persona runs. It flips the page's status, writes the `personas` projection and records `persona_activated` in one transaction.
+A person with `admin` on the harness's area turning a `suggested` persona or measure page `active`, at the version they saw: a persona after the tool check and the **dry run**, a measure after its **trial run**, or a measure paused for any reason but retirement, when the person activating it becomes its activator. The only way a persona or a measure runs. For a persona it flips the page's status, writes the `personas` projection and records `persona_activated` in one transaction. On a **personal harness**, only the **assistant role**'s identity for that harness's person may be activated.
 _Avoid_: enable, publish, deploy (those are gate words), confirm (that is for learnings and skills)
 
 **Dry run**:
@@ -191,11 +191,11 @@ The first step of a Builder run: verify the item's premise against current code 
 _Avoid_: Scout (as a persona name in v1), explorer, triage
 
 **Scout verdict**:
-The fenced `harness-scout` block that ends a scout step: the premise holds or is held, with a one-line reason. Anything else is a held premise.
+The fenced `harness-scout` block that opens the answer of a scout step: the premise holds or is held, with a one-line reason. Anything else is a held premise.
 _Avoid_: scout result, triage outcome
 
 **Delegation**:
-A row that lets unattended work run: a person holding `admin` on the harness's area grants a persona one capability word for a bounded time. Every **beat** (an unattended claim, on any host) presents a live delegation or is refused.
+A row that lets unattended work run: a person holding `admin` on the harness's area grants a persona one capability word for a bounded time. Every **beat** (an unattended claim, on any host) presents a live delegation or is refused. An **assist** delegation is granted by the personal harness's person, not an area admin.
 _Avoid_: schedule, cron, impersonation, service token (that is how a routine authenticates; the delegation is what lets it act)
 
 **Lease**:
@@ -203,7 +203,7 @@ The time-boxed hold an agent takes on an item at claim, renewed by every run ste
 _Avoid_: lock, assignment (a person is assigned; an agent holds a lease), checkout
 
 **WIP limit**:
-The maximum number of items a stage may hold at once, applied to people and agents alike, and the maximum number of rows one Board group may hold (plan §13).
+The maximum number of items a stage may hold at once, applied to people and agents alike, and the maximum number of rows one Board group may hold.
 _Avoid_: capacity, quota, throttle
 
 ## How work runs
@@ -225,7 +225,7 @@ The pure core in `packages/harness`: the stage machine, the ship rule, the fold 
 _Avoid_: engine (that is the model-vendor seam), core (that is `packages/core`), service, backend
 
 **Port**:
-An interface the kernel needs from the world: Clock, Ids, Store, Grants, GitHubFacts, Connectors, ModelEngine, Hub, Notifier, Runs. Each has a platform adapter, a test adapter and one contract test run against both.
+An interface the kernel needs from the world: Clock, Ids, Store, Grants, GitHubFacts, Connectors, ModelEngine, Hub, Notifier, Runs, DirectMessages. Each has a platform adapter, a test adapter and one contract test run against both.
 _Avoid_: interface (too general), driver, provider, memory adapter (the test adapter for Store is real Postgres)
 
 **Adapter**:
@@ -241,7 +241,7 @@ The kernel on test adapters, run in Node: `sim/`. `pnpm sim -- <scenario>` runs 
 _Avoid_: simulator, harness (that is the pipeline), test bed
 
 **World**:
-What a scenario runs in: one embedded Postgres with the real migrations, the ten test adapters, one clock, and the kernel built over them. Built by `createWorld()`.
+What a scenario runs in: one embedded Postgres with the real migrations, the eleven test adapters, one clock, and the kernel built over them. Built by `createWorld()`.
 _Avoid_: fixture (that is data), context, environment
 
 **Scenario**:
@@ -285,7 +285,7 @@ The platform hook a sandbox's outbound traffic passes through: it injects the mo
 _Avoid_: firewall, gateway (that is a Store gateway or AI Gateway)
 
 **Review verdict**:
-The fenced `harness-verdict` block that ends a review run's work: approve or request changes, then the findings.
+The fenced `harness-verdict` block that opens a review run's answer: approve or request changes, then the findings.
 _Avoid_: review result, approval (only a person approves a gate)
 
 **Review round**:
@@ -337,15 +337,15 @@ The rendering of an item's events in order, with actor, host, cost basis and lin
 _Avoid_: timeline, activity, log, history
 
 **Gate decision**:
-One row of `gate_decisions`: a person's approve, reject, take over or override at a gate, with reason and evidence, kept seven years. Written only by a human principal, inside a transaction that locks and re-reads the approver's grants.
+One row of `gate_decisions`: a person's approve, reject, take over or override at a gate, with reason and evidence, kept seven years. Written only by a human principal, inside a transaction that locks and re-reads the approver's grants, or by the delegated Ship exit with the granting person as approver (ADR 0010).
 _Avoid_: approval (that is one kind of decision), sign-off, review
 
 **Learning**:
-A page of type `learning`: a measured fact or working rule with a confidence label (`observed`, `confirmed`, `inferred`, `assumed`), an as-of date and what it supersedes (plan §6). Close refuses an item that attaches neither a learning nor a signed `nothing_learned`.
+A page of type `learning`: a measured fact or working rule with a confidence label (`observed`, `confirmed`, `inferred`, `assumed`), an as-of date and what it supersedes Close refuses an item that attaches neither a learning nor a signed `nothing_learned`.
 _Avoid_: note, insight, lesson, memory (the plan's phrase is institutional memory; a learning is one unit of it)
 
 **Confirmation**:
-A person turning a `suggested` learning or skill page `active` at the version they read, with `write` on its area. Agents cannot confirm. A persona is not confirmed but activated.
+A person turning a `suggested` learning, skill, policy, charter or decision page `active` at the version they read, with `write` on its area. Agents cannot confirm. A persona is not confirmed but activated.
 _Avoid_: approval (that is a gate decision), activation (that is for personas), sign-off
 
 **Contradiction**:
@@ -377,7 +377,7 @@ The Zod-validated message `uw-ingest` puts on the queue for one verified webhook
 _Avoid_: event (that is a row of `harness_events`), message (the message queue's word for the transport), job
 
 **Page type**:
-One entry of the page-type registry in `packages/contracts`: a frontmatter schema, a classification and an offline eligibility. Fifteen: `skill`, `learning`, `persona`, `product`, `system_goal`, `product_strategy`, `data_sources`, `issue`, `platform`, `knowledge`, and the collection row types `entry`, `portfolio`, `program`, `project` and `okr`, whose frontmatter is checked by their collection's definition.
+One entry of the page-type registry in `packages/contracts`: a frontmatter schema, a classification and an offline eligibility. The types are listed in `packages/contracts/page-types.ts`; the frontmatter of a collection row type is checked by its collection's definition.
 _Avoid_: template (that is a stage graph), kind, category (that is where a knowledge page is filed)
 
 ## The knowledge base
@@ -411,8 +411,8 @@ The branch of the sidebar under "Pages & Wiki" on wiki and knowledge page screen
 _Avoid_: file tree, outline, navigator, explorer
 
 **Edit mode**:
-What `/pages/:pageId/edit` shows to a person who may write the page, reached by the pencil: the page's title and text on one editable sheet, full window, with no sidebar, under one bar holding Back to reading, Discard draft and Save. Leaving it asks first when what was typed is not in a working draft. Nothing in it reaches the read view until Save.
-_Avoid_: editor (that is the Milkdown Crepe component inside it), editing view, focus mode (in the UI)
+What `/pages/:pageId/edit` shows to a person who may write the page, reached by Edit: the read view's own frame and layout, with the title and text turned into fields where they stood and the band's actions replaced by Cancel and Save. Nothing on the page moves on the way in or out (ADR 0029). Leaving it asks first when what was typed is not in a working draft. Nothing in it reaches the read view until Save.
+_Avoid_: editor (that is the Milkdown Crepe component inside it), editing view, focus mode
 
 **Working draft**:
 The unsaved text of a page in edit mode, shared live by everyone editing it and held by the page's **sync hub**. Save publishes it as one version; Discard throws it away.
@@ -427,7 +427,7 @@ A person's statement, on a knowledge page, that they read it and it is still rig
 _Avoid_: approval (that is a gate decision), review (alone), sign-off
 
 **Template**:
-A knowledge page tagged `template`. A new page can start from its text; the template itself is an ordinary page.
+A knowledge page tagged `template`. A new page can start from its text; the template itself is an ordinary page. A policy whose enforcement is `template` is a **template policy**, not a template in this sense.
 _Avoid_: blueprint, boilerplate
 
 **Favourite**:
@@ -458,10 +458,26 @@ _Avoid_: reference, incoming link, linked mention
 `![[Page title]]` or `![[Page title#Heading]]`: another page's saved text, or one section of it, shown in place and edited only at its source. Access is checked for the reader.
 _Avoid_: transclusion (in the UI; the design documents use it), synced block, include, snippet
 
+**PDF export**:
+A PDF printed from the platform's own HTML by Cloudflare Browser Run (ADR 0028). Any screen prints with `?format=pdf` and streams back at once; a **binder**, or an export the agent verb `render_pdf` asks for, is a row of `pdf_exports` with its file in the `uw-files` bucket, downloaded only through `/api/exports/:exportId/file` by a signed-in person who may read every area it covers, for seven days. A PDF is an output, never a record: the page version or view it was printed from is.
+_Avoid_: report (that is a page or a view), printout, document, snapshot (that is a page version)
+
+**Binder**:
+An ordered set of pages printed as one PDF export, with a cover, a contents list and continuous page numbers. It is named by a titled list of up to fifty pages, or by a root page with the pages under it, depth-first. A page the requester may not read is left out, as a missing one is. A binder always prints in the background (`PdfExportRun`) and opens at `/exports/:exportId`.
+_Avoid_: document set (the plan's word), packet, bundle, book, document
+
+**Provenance footer**:
+What every PDF export says about where it came from: the running footer's short line (reference, export date, the first twelve characters of the source sha256, page n of N), and the full Provenance block that closes the body: source address, reference, filters, who exported it, the date and the whole source sha256. The source sha256 hashes what was printed from, never the file; the file sha256 is the hash of the PDF bytes, recorded for a stored export and sent with every download. For a page the reference is `<area>/<slug>@v<version>` and the source sha256 is recomputable from that version in `page_versions`, over the fields shown to the exporter; for a saved view it is `<collection>/<view>` with the filters in words and a source sha256 over the view, its settings, the place and the rows printed.
+_Avoid_: watermark, stamp, signature (nothing is signed), checksum (alone)
+
+**Print stylesheet**:
+`packages/ui/print.css`, the part of the app stylesheet that applies only on paper: light tokens whatever the theme, controls and anything marked `data-pdf-hidden` left out, table headers repeated on each page, and nothing split across a page that should stay whole. Paper size and margins are tokens (`--uw-print-*`).
+_Avoid_: print theme, PDF CSS
+
 ## Collections
 
 **Collection**:
-A stored definition that lists pages or typed records as rows and lets them be queried and shown in saved views: a row of `collections` with its properties. A **page collection** lists pages (each page names its collection in `pages.collection_id`); a **record collection** lists the rows of a typed table (`tasks`, `people`). Built-in collections (tasks, directory, portfolio, program, project, OKR) are seeded through the same path an area admin uses (ADR 0023).
+A stored definition that lists pages or typed records as rows and lets them be queried and shown in saved views: a row of `collections` with its properties. A **page collection** lists pages (each page names its collection in `pages.collection_id`); a **record collection** lists the rows of a typed table (`tasks`, `people`). Built-in collections (tasks, directory, portfolio, program, project, OKR, resources) are seeded through the same path an area admin uses (ADR 0023).
 _Avoid_: database (Notion's word, and Postgres is the database), table (that is a layout, or a Postgres table), list (that is a layout), category (that is where a knowledge page is filed)
 
 **Row**:
@@ -566,6 +582,176 @@ _Avoid_: mapping table, link, crosswalk (that is the screen)
 The screen at `/crosswalk` that shows both axes at once: areas down, cascade tiers across. Each cell counts the pages, tasks and items in that area placed at that tier, and lists the JD map relations between the area and that tier's nodes. A cell opens the entities it counts; a node opens every area it touches. It counts only areas the reader can read.
 _Avoid_: matrix, pivot, JD/cascade report
 
+**Policy**:
+A page of type `policy`: a rule that binds work at one **policy level**, with an **enforcement**, what it supersedes, and the dates it holds from and until. It applies to the whole organization or to one cascade node or product page (`applies_to`); its level is that page's type, never typed separately. An agent's policy lands `suggested` and only a person confirms it.
+_Avoid_: rule (alone), guideline, setting
+
+**Policy level**:
+Where a policy binds: `organization`, `portfolio`, `program`, `project` or `product`. Not a cascade tier: the organization and products are policy levels but not cascade nodes.
+_Avoid_: tier (that is the cascade's), scope (that is a grant's)
+
+**Enforcement**:
+How a policy binds below its level. `required` holds whatever a descendant says; `default` holds until a descendant supersedes it; `template` is a starting text to copy, not an obligation in force.
+_Avoid_: severity, strength, mandatory/optional
+
+**Policy resolution**:
+Working out the policies in force for an entity on a date: walk its **policy chain**, product, then its placement's node and that node's parents, then the organization; keep each policy in force on that date; drop a `default` that a policy further down supersedes; keep a `required` one whatever supersedes it, and record the attempt as a **policy conflict**. A supersession from the same level or above changes nothing and is a conflict too. The pure function is `resolvePolicies` in `packages/harness/policies/`; a policy's page and the Policies screen show its conflicts.
+_Avoid_: inheritance, cascade (that is the axis), merge
+
+**Template copy**:
+A policy made from a template policy, whose `copied_from` names the template page and the version copied. Its text is its own: a later change to the template reaches it only when a person adopts it, as one new version.
+_Avoid_: instance, clone, inherited policy
+
+**Template drift**:
+A template copy whose template has a newer version, or is retired or gone. Listed on the Policies screen and worked out by `templateDrift` in `packages/harness/policies/`.
+_Avoid_: out of sync, stale copy
+
+**Charter**:
+A page of type `charter` in the NISO format: level-two headings Need, Idea, Strategy, Outcomes, Risks and Roadmap, in that order, so any level's charter can be read by a machine. A save without them is refused with `sections_missing`. It names the node or product it charters, or none for the organization.
+_Avoid_: brief, proposal, one-pager
+
+**Decision page**:
+A page of type `decision`: level-two headings Context, Decision and Consequences, the date it was decided, what it applies to and what it supersedes. `resolve_context` answers the decision pages on an item's policy chain that the caller may read, most specific and then newest first, leaving out any a later decision page supersedes. Not a **Decision** (an entry of `docs/decisions.md`).
+_Avoid_: ADR (that is a Decision), ruling, minute
+
+**Suggestion set**:
+A whole proposed new title, properties and text for one page over a base version, waiting for a person: a row of `page_suggestion_sets` (ADR 0035). Agents made them before review sets; none is made now, and those still pending are decided as before: a person accepts one as one new version or rejects it, and once decided it never changes. A set whose base is no longer the page's version can only be rejected.
+_Avoid_: draft (that is a working draft), revision, proposal, pull request
+
+**Suggested change**:
+One proposed edit inside one page version, waiting in a **review set**: an insertion, a deletion, a replacement or a comment, anchored to a span of the base version's text by its start and end offsets and by a quote of that text with up to 32 characters either side (ADR 0037); the offsets span exactly the quote. Where the offsets no longer hold, the quote finds the span again; where the quote is gone or appears more than once, the change is **orphaned** and nothing is guessed. A row of `page_suggested_changes`. A comment changes no text.
+_Avoid_: revision (that is an Iterate run's draft page), edit, patch, annotation, tracked change (that is Word's)
+
+**Review set**:
+A named group of suggested changes over one base version of one page, such as "Board review 2026-12-01", accepted or rejected as a whole: a row of `page_review_sets`. Accepting applies every change in one save, under the rules of an ordinary edit (an issue mirror refuses it; an active measure or dashboard returns to suggested), making exactly one new version and one row of `page_review_decisions`; rejecting makes the row and no version. Only a person who may write the page decides, and a set whose base is no longer the page's version can only be rejected. An agent's save to an active decision page, policy, charter or impact story becomes one, worked out word by word, and each agent holds at most one pending set per page, which its next save replaces; an agent's save to any other active gated page is refused, because that type has its own path (a person confirms a skill, persona or learning whole; a measure or dashboard is trialled and activated again; the platform page is a person's alone). The review set screen shows each readable property it would change, with its value now and the value proposed. Changes in one set never overlap.
+_Avoid_: suggestion set (that is the older whole-page set), change request, changeset, batch, pull request
+
+**Marked export**:
+A page's markdown export in `marked` mode: the current version's text with the suggested changes of its pending review sets written in CriticMarkup (`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`, `{== ==}{>> <<}`), which reads back into the same suggested changes. The other modes are `accepted`, the clean current text and the default, and `original`, the stored text the marks are over. Delimiters in the page's own text, a proposed text or a note are escaped with a backslash, so the text and the changes read back exactly. Every export is stamped with `source` (`slug@version`), `exported`, `sha256` (of the stored version, as in a provenance footer) and `mode`, and a marked export also with `changes_sha256` (of the suggested changes it carries); `verifyExport` checks a file against the stored version and the stored changes. A marked export pasted back on the review set form is taken only when its stamp names this page at the open version and its text under the marks is the stored text.
+_Avoid_: redline (that is the PDF mode, not built), tracked changes, diff
+
+## Charts
+
+**Chart spec**:
+What a chart is, declared rather than drawn by hand: a type from a closed set (bar, line, stacked area, graph, or a two-column graph), one **chart query** with its typed parameters, its encodings (the column on x, the columns on y, an optional column that splits the series, which then allows one column on y, and for a graph the column its edges point to and, for a two-column graph, the column that groups their targets) and its formatting (`YYYY-MM-DD` dates, counts, days, percents, or money in minor units with its currency). Validated by Zod in `packages/contracts/chart-spec.ts` and drawn on the server to SVG. A **standard chart** is a chart spec defined once by key, such as `cumulative_flow`.
+_Avoid_: chart config, widget, panel (that is a dashboard's), view (that is a collection's)
+
+**Chart query**:
+One entry of the whitelist a chart spec may name, by key: its parameters' schema, its columns and its source, run under the reader's access. A spec naming any other key is refused with `chart_query_not_allowed`; there is no free query.
+_Avoid_: data source (that is a Package page), report query, SQL
+
+**Lineage**:
+What every drawn chart says about its rows: the source, the chart query, the as-of time, the filters, the rows left out with a count per closed-set reason and, where the reader may see them, the entries themselves, whether its history read was capped and at how many of the newest events, and, when its source is behind or unreadable, since when. A downloaded SVG or PNG carries the source, as-of time and filters under its picture. A stale source is drawn with a note, never as a short series passed off as whole.
+_Avoid_: provenance (that is a page export's footer), metadata, audit trail
+
+**Data-quality note**:
+The lines a chart draws under its picture and shows on its screen for what its **lineage** left out: each ambiguous entry with the people it could name (the first 20 by name, and a count of the rest), each unresolved entry, each entry on a retired page or a page the reader cannot read, and a count of the rest. Ambiguous entries are left out and listed, never guessed (ADR 0039).
+_Avoid_: quality report, warnings, errors
+
+**Commitment**:
+A person's commitment to a colleague, a row of `person_commitments` owned by the people module: from one person to another person by id, or to a text such as a name copied from prose. A text is resolved each time a chart is drawn, by full name, loose name or a unique first name; two or more matches make it ambiguous and none makes it unresolved (ADR 0039).
+_Avoid_: CLOU (the reference dashboard's word), relationship, link
+
+**Staff allocation**:
+A person's share of time on exactly one program or portfolio, a row of `staff_allocations` owned by the people module, with a whole percent from 0 to 100 or none when it is not known ("unspecified"). Written only by the directory steward (`admin` on `10-19`) or an org admin.
+_Avoid_: assignment, FTE, capacity
+
+**Team Charts**:
+The screen at `/team-charts`, beside the Colleague Directory, that draws the commitments network, staff allocation, and people and portfolios as **standard charts** of the chart spec, each with its data-quality note, rows and downloads, and prints as a PDF. A graph's nodes are people and pages by id, labelled by name, so two colleagues or two programs with one name are two nodes. The directory steward chooses whose commitments to edit there (`?person=<id>`); a colleague edits only their own.
+_Avoid_: org chart, team dashboard
+
+## Measures and dashboards
+
+**Resource**:
+A measured thing with a stable address, such as a website or a mobile app: a page of type `resource`, a row of the built-in Resources collection.
+_Avoid_: asset, property (that is a collection's typed field), site (alone; a site is one kind of resource)
+
+**Serves**:
+The relation from a resource to the portfolio, program and project pages it belongs to, kept as three properties of the Resources collection (`serves_portfolio`, `serves_program`, `serves_project`) and read from the other side as a backlink. It is how a report card finds the pages it is shown on. Product pages are not served in the first version.
+_Avoid_: belongs to, linked project, owner (that is a person)
+
+**Measure**:
+A page of type `measure` that says how to measure a set of resources: a pinned tool and its command, a saved view of resources, a schedule, the values kept, an optional **failure path** and the metrics worked out from them. An agent saves one with `save_measure`. It runs only once **activated** (ADR 0036).
+_Avoid_: collector, probe, job, check (that is a validator's), data source (that is a Package page)
+
+**Failure path**:
+The JSON pointer in a measure where its tool reports a failure while still exiting 0, such as `/error` for `geo audit`. Anything there but null, false or empty text makes the observation failed, with no values.
+_Avoid_: error field, status path
+
+**Trial run**:
+A measure's tool run once on up to three of its resources, started by a person with `admin` on its area with Run trial, keeping only the trial's own record, its observations and the dependency lock. It runs the tool for real, unlike a **dry run**.
+_Avoid_: dry run (that is a persona's, and runs nothing), test run, preview (that is `preview_dashboard`)
+
+**Tool hash**:
+The SHA-256 of a measure's runtime, package, command and resources. A trial counts for activation only at the current tool hash, so changing any of them needs a new trial.
+_Avoid_: version (that is the page's), lock (that is the resolved dependencies)
+
+**Measure run**:
+One scheduled or requested run of an active measure over its resources, done as its activator, a row of `measure_runs`. It starts only into one of the four sandbox slots, as a trial does, and waits `queued` until one is free; once started, one that makes no progress for an hour is closed as `stalled`.
+_Avoid_: run (alone, that is a hosted agent run), job, sync
+
+**Observation**:
+What one measure run recorded about one resource: the values, the raw output and its hash, and an outcome, a row of `observations` read through the measures module. A failed observation keeps its reason and is never counted as zero.
+_Avoid_: data point, sample, result, row (that is a collection's)
+
+**Metric**:
+A named figure read from observations by a rule from a closed set (latest, previous, change, average, minimum, maximum, count or share meeting a condition, value over time), with a unit and an optional target.
+_Avoid_: KPI, formula, computed property (that is a collection's), indicator (that is health's)
+
+**Dashboard**:
+A page of type `dashboard`: panels over metrics for one context, saved by an agent with `save_dashboard` and made active by a person. Home, Agent Queues, the persona view and the Measures screen are screens, not dashboards; the seeded area home "00 Dashboard for unfoldingWord" is a knowledge page, not a dashboard.
+_Avoid_: report (that is an export or a compliance artifact), board (that is a layout)
+
+**Dashboard context**:
+The saved set of resources a dashboard describes: the organization, a page with or without its descendants, a named set, or the page it is shown on. It selects; it never grants access.
+_Avoid_: scope (that is a grant's), filter (that is a saved view's)
+
+**Panel**:
+One fenced `panel` block of YAML on a dashboard, written by the platform, of a kind from a closed set: figure, bars, table, trend, list or status.
+_Avoid_: widget, tile, chart (a chart is drawn by a panel), card (that is the Queue's)
+
+**Report card**:
+The dashboard a measure names to be shown, with the host page as its context, in the Measures section of every page its resources serve.
+_Avoid_: scorecard, summary, embed (alone, that is another page's text)
+
+## Story Bank
+
+**Impact story**:
+A page of type `impact_story`: one account from the field, filed under its area's `xx.96` home, tagged with a country, a region and languages as codes and with the pages it illustrates. Its sensitivity level and its consent record live beside it in the stories module, never in its frontmatter, so no page save can change them. An agent's save lands `suggested` (ADR 0040).
+_Avoid_: testimonial, case study, anecdote, story (alone, in code)
+
+**Story record**:
+The parent of everything said about one impact story: the `impact_story` page, whose title is the story's name and whose frontmatter holds who, when (`occurred_on`), where (`place`, `country`, `region`), in which languages and for which programs (ids of program pages its writer may read). Its consent record and sensitivity level hang from it. Its body is the staff summary and research notes, not a telling; the story is told in its expressions (ADR 0041).
+_Avoid_: master story, canonical story, story page (alone, any page is a page)
+
+**Story expression**:
+One telling of a story in one format and venue: a social post, a newsletter article, an annual report, a video and so on, each a row of `story_expressions` with its format, venue, channel (the audience it reached or is meant for), language, the day it was told (none while drafted or planned), a short excerpt and a status (`suggested`, `confirmed`, `retired`). Today an expression is a link to an https address outside the platform; a native expression, a platform page of its own, is reserved and not built. A telling above its story's level or without valid consent is kept and flagged, never refused. An agent adds expressions as `suggested`; only a person confirms or retires one.
+_Avoid_: version, variant, draft, revision (each is a page's), copy, post (alone, that is one format)
+
+**Sensitivity level**:
+How widely an impact story may be told, from an ordered ladder where each level includes those below it: `internal` < `private_circulation` < `newsletter` < `public`. A story is created `internal`. Raising it needs `admin` on its area and a valid consent record; lowering it is open to anyone who may write the page. An agent never sets or raises one. It is a permission, not a label.
+_Avoid_: visibility, privacy setting, tier (that is a risk tier), classification (that is a table's)
+
+**Consent record**:
+The release behind a story: a reference to the stored release, who consented, in what form and on what day, when it expires, whether the subject is anonymised, how names are used (`real`, `pseudonym`, `none`), how precise the location is (`country`, `region`, `none`), a separate photo release, a review date and, once withdrawn, when. It is **in effect** on a day from its start day up to, not including, its expiry day, unless withdrawn on or before that day; one rule decides raising, rendering and flagging. A row of the restricted `story_consents` table, read by its area's readers and org admins only; it holds the current release.
+_Avoid_: permission (that is a grant's), release form (that is the stored document), waiver
+
+**Consent history**:
+Every release interval a story has had and every withdrawal, in the order recorded, as append-only rows of the restricted `story_consent_history` table. A telling is judged against the release that covered its day, so a renewal does not flag what was told under the original release (ADR 0041).
+_Avoid_: consent log, audit trail (that is the grant's)
+
+**Render channel**:
+Where a rendering will be seen, from a closed set: `platform` (staff screens behind sign-in, the same reach as `internal`), `private_circulation`, `newsletter` and `public`. Every render path declares one; exports and verbs take it as a parameter that defaults to `platform`. A story appears in a channel only when `storyMayAppear(level, channel)` says so, and everything a rendering pulls in, embeds and images included, obeys the same channel.
+_Avoid_: audience, destination, target (that is a PDF export's), visibility
+
+**Media level**:
+The sensitivity level of one file attached to an impact story, kept apart from the story's own level, so a story can be `public` while one photograph in it stays `internal`. A file with no level of its own is `internal`; raising one also needs the consent record's photo release, and it appears above `platform` only while the current consent still holds it.
+_Avoid_: image privacy, photo tier
+
+**Story use**:
+One line of the append-only `story_uses` log: which story, at which version, went into which channel, by which kind of rendering (a markdown export, a PDF of a page or a binder, an agent read), where, by whom and when. Every story expression with a day told counts as a use too. A page's Print as PDF is a use at `platform`. Withdrawing consent drops the story to `internal` and answers with every recorded use and every expression, the **withdrawal report**; a stored PDF that drew the story into a wider channel can no longer be downloaded.
+_Avoid_: view (that is a page view), impression, citation
+
 ## What GitHub says
 
 **GitHub facts**:
@@ -638,6 +824,14 @@ _Avoid_: variable, style constant
 The page frame every screen renders inside: sidebar, top bar and content, fluid from phone width up.
 _Avoid_: layout, chrome, template (that is a stage graph)
 
+**Page shape**:
+One of the five arrangements of a screen's content inside the shell: List, Document, Form, Board and Overview, each a component in `packages/ui/shapes/` (ADR 0029). Every screen is one of them.
+_Avoid_: template (that is a stage graph), layout, page type
+
+**Side panel**:
+The panel that opens on the right of a List when a person opens a row, keeping the list in view and the row in the address as `?peek=`. Read and act there; a full page is for long work.
+_Avoid_: peek view, drawer, modal, flyout
+
 **Home**:
 The app root, where "Waiting on you" lists what the person can act on, ranked.
 _Avoid_: dashboard, inbox
@@ -678,30 +872,184 @@ _Avoid_: widget, client app, SPA
 Re-rendering `<main>` from the server after a wake, merged into the page without a reload.
 _Avoid_: hot reload, polling (that is the hub's fallback)
 
+## Assistants
+
+**Assistant**:
+A person's own persona, `agent:assistant-<personId>`, one per person, working only for that person, on that person's **personal harness**. Its display name is the person's choice.
+_Avoid_: bot, personal agent, secretary, role
+
+**Personal harness**:
+A harness whose `person_id` is set: an `assistant` harness with no stages, holding one person's assistant persona, its **assist** delegation and its content-free events. Its person, not the area's admins, lends it authority and decides its **proposals**.
+_Avoid_: private workflow, my harness
+
+**Assistant role**:
+The predefined persona fixture every assistant starts from: instructions, toolset, engine, model and monthly budget, versioned in code.
+_Avoid_: role (alone), template persona, preset
+
+**Customisation**:
+The person's owner-only overlay on the assistant role: display name, instructions addendum (at most 8,000 characters) and timezone. It is appended after the role and never removes the role's rules.
+_Avoid_: settings, profile, prompt
+
+**Assist**:
+The capability word a person grants their own assistant on their personal harness. It reaches no stage.
+_Avoid_: assistant delegation (say "an `assist` delegation"), enablement, standing
+
+**Request**:
+One instruction from an assistant's person, by Zulip direct message or email. The person's own text is the instruction. Anything forwarded, quoted or attached is untrusted content. Stored owner-only.
+_Avoid_: command (that is a person's action on a harness), message (alone), ticket, conversation
+
+**Assistant turn**:
+One model loop answering one request, hosted by the `AssistantTurn` Workflow named by that request. Not a **run**: it has no item and no stage. A turn whose host died is **abandoned** when the minute cron closes it.
+_Avoid_: run, session, job
+
+**Assistants pool**:
+The month's spend allowance all assistants share, outside the platform's AI spend cap: the sum of the budgets of every assistant with a live `assist` delegation or that spent this month, under an optional ceiling. A turn is refused once it is spent.
+_Avoid_: sub-cap, assistant cap (say "the assistants pool"), quota
+
+**Direct effect**:
+An effect in the closed low-risk set (ADR 0042), done at the end of a turn with no person deciding.
+_Avoid_: auto-action, safe action, low-risk action (say "direct effect")
+
+**Proposal**:
+An effect outside the closed set, drafted by an assistant, which runs only after its person decides it on the web app: an email to other people, an invitation from the person's calendar, or text added at the end of a page the person can edit. It waits seven days, then expires.
+_Avoid_: draft (that is a private copy of a harness's stages, or a working draft of a page), suggestion, pending action
+
+**Proposal digest**:
+The SHA-256 of a proposal's stored payload, computed by the database. The person's decision names the digest of what their page showed, and a decision on any other digest is refused.
+_Avoid_: hash, checksum, version (a page's version is a different thing)
+
+**Page addition**:
+Text an accepted proposal adds at the end of a page, saved by the person who accepted it as a new version, with a line naming the assistant and the day.
+_Avoid_: append (in prose), page edit, transcript import
+
+**Meeting transcript**:
+A transcript of a meeting, pasted into a direct message or attached to an email, which reaches the assistant fenced as untrusted `meeting_transcript` text.
+_Avoid_: recording, notes (the notes are the page it may be added to)
+
+**Web research**:
+What an assistant does with `search_web`, `read_web_page` and `find_flights`: read-only searches of the public web (Brave), reads of one public page (rendered by Browser Run only when it needs a browser) and priced flight offers (Duffel), each counted as `assistant_research_used`, capped per request and per day, fenced as untrusted and cited in the reply.
+_Avoid_: browsing, booking, scraping
+
+**Web address guard**:
+The check every page address passes before the platform fetches it, and again after each redirect: `http` or `https`, no user name or password, port 80 or 443, and a host that, as written and as it resolves, is not private, loopback, link-local, a metadata address or a local name. A refused address is `blocked` with a closed reason (`webAddressRefusal`). A rendered page is held to the checked site.
+
+**Offered address**:
+An address a research read may take: one of this request's search results, or one written in the person's own message. Any other is refused `address_not_offered` before anything is fetched, so an injected instruction cannot choose where the assistant sends a request.
+_Avoid_: allowlist, whitelist
+_Avoid_: allowlist, firewall
+
+**Flight offer**:
+One priced way to fly a route on given dates, from Duffel, with its airline, legs, total in minor units and currency, and the time it expires. An assistant shows offers and never books one; their text is fenced as untrusted `flight_offer`.
+_Avoid_: booking, ticket, fare (a fare is part of an offer)
+
+**Staging probe**:
+One check that an external service answers the way the platform's code assumes, run against staging with `pnpm probe:assistants` and reported as pass, fail, skip or manual. Each is a numbered entry of the assistants' staging-probes list.
+_Avoid_: smoke test, health check (that is `/health/probe`, the Worker's own indicators)
+
+**Reminder**:
+A note to an assistant's person, due at an instant, delivered only to that person. It is set when the turn that drafted it ends, fires once, and is recorded undelivered, never sent, when the person's `assist` delegation has lapsed by then.
+_Avoid_: alarm (that word belongs to the silence alarm), task, due date
+
+**Hold**:
+A private event an assistant places on its person's own calendar, with no attendees and no notice to anyone, carrying a marker that names that assistant. The assistant can remove only its own holds.
+_Avoid_: booking, invite, reservation, block
+
+**Pairing**:
+Binding a person's Zulip account to their assistant: by the person's email when the assistant's bot is created, or by sending the bot a one-time code the person started on the platform.
+_Avoid_: linking, verification
+
+**Binding**:
+The one verified address an assistant's person has on a channel, such as their Zulip user id. A request counts only from it, and a reply goes only to it.
+_Avoid_: pairing (the act; the binding is what it leaves), contact, handle
+
+**Assistant bot**:
+The Zulip bot user that is one person's assistant in Zulip, with its own name and key. The bot that posts wakes to streams is not an assistant bot.
+_Avoid_: the bot (say which), service bot
+
+**Assistant mailbox**:
+The assistant's own Google Workspace address, from which it receives forwarded mail and sends replies.
+_Avoid_: service account, bot email
+
+**Mail sweep**:
+The minute cron's pass over the assistant mailboxes that turns each new message into a request or a declined mail, and labels it processed.
+_Avoid_: mail poll, inbox sync, Gmail watch (a push the platform does not use)
+
+**Sender verdict**:
+Whether a mail may instruct an assistant: automatic, from someone else, unproven, or passing. Only the topmost `Authentication-Results` header that Google's own mail server wrote is read, and it must show SPF passing for the person's exact address as the envelope sender.
+_Avoid_: spam check, trust score
+
+**Declined mail**:
+A mail to an assistant that started nothing, recorded without content as `assistant_mail_declined` with its closed reason.
+_Avoid_: rejected mail, bounce (the platform sends none)
+
+**Assistant name**:
+The name a person picks when they turn their assistant on. It is the assistant mailbox's address exactly (`<name>@unfoldingword.org`, no suffix) and its bot's name: lowercase letters, digits, dots and hyphens, 2 to 30 characters, free in Google Workspace and among assistants.
+_Avoid_: handle, username, display name (that is the **customisation**'s)
+
+**Assistant number**:
+The JD id an assistant holds in area 10-19, the lowest free one from 10.51 upward when it is turned on. It stays while the assistant is turned off and is freed only by **final deletion**.
+_Avoid_: assistant id, slot
+
+**Turning on**, **turning off**:
+What a person does to their own assistant. Turning on numbers it and starts **provisioning**; turning off suspends its mailbox, deactivates its bot and revokes its `assist` delegation at once. Turning back on within 30 days restores both. Only the person turns it on; it is also turned off by the platform when its person is no longer active (a **leaver**), and by an org admin.
+_Avoid_: enable, activate (activation is a persona's), install
+
+**Leaver**:
+A person whose status is no longer `active`, because an org admin **deactivated** them (`deactivate_person`) or because Google Workspace lists them as suspended (the hourly **Workspace suspension sweep**). Every minute the platform turns off a leaver's assistant through the same path as the person's own turning off.
+_Avoid_: offboarded, departed
+
+**Workspace suspension sweep**:
+The hourly job that deactivates each active person Google Workspace lists as suspended, never an assistant mailbox, never the last active org admin, and nothing at all when Google's list is incomplete. It is recorded in `person_audit` as `workspace_suspended` by the platform. A person restored in Google stays deactivated until an org admin approves them again.
+_Avoid_: Google sync, offboarding sync
+
+**Provisioning**:
+The platform's resumable steps after turning on or off: the Workspace user, the bot and its pairing, the active persona, then waiting for the `assist` delegation; or suspending the user and deactivating the bot. Each step is idempotent and run by `agent:assistant-provisioner`, a platform identity no persona can take.
+_Avoid_: setup, onboarding
+
+**Final deletion**:
+Deleting an assistant's Workspace user 30 days after it was turned off, which frees its **assistant number**. Its bot stays deactivated and its events stay.
+_Avoid_: purge, retire (the kernel's name for the step)
+
+**Workspace key**:
+The platform secret (`GOOGLE_WORKSPACE_KEY`) holding the one domain-wide-delegated Google service account the platform signs tokens with: for Gmail only as an active assistant mailbox, for the calendar only as an active person in the organization's domain, and for the directory only as the one configured admin subject (ADR 0045).
+_Avoid_: service account, OAuth token
+
+**My Assistant**:
+The person's own screen for their assistant (`/assistant`): turning it on or off, its accounts and pairing, its `assist` permission, its **customisation**, spend against budget, recent requests and what it did, undo, what waits for the person, and deleting their history. An org admin sees another person's assistant there without its content.
+_Avoid_: assistant settings, assistant admin
+
+**Undo**:
+The person's one-step reversal of an assistant effect still in force: cancelling a reminder that has not fired, or removing a hold that has not ended. It is the person's action, recorded as `assistant_effect_undone`, never an assistant effect.
+_Avoid_: revert, rollback
+
+**Redaction**:
+Emptying an assistant's stored text (a request's note and untrusted parts, its effects' payloads, a passed reminder's text or hold's title) while keeping the row and its events. It happens 365 days after a request was recorded (**retention**) or when the person deletes their history.
+_Avoid_: purge, delete (the rows stay)
+
 ## The repo and the build
 
 **PRD**:
-`docs/PRD.md`, the list of what v1 is: every requirement with a stable ID, the build order, the release criteria and the decision log. The list of work; there is no other.
-_Avoid_: backlog, issues (they are history), roadmap
+`docs/PRD.md`: what the platform does, module by module, for the whole platform and not only what exists so far. Kept current with the code. It carries no status.
+_Avoid_: backlog, roadmap, spec, plan
 
 **Requirement**:
-One row of the PRD with a stable ID such as `KN-13`. Scenarios, tests, commits and the progress tracker name requirements by ID.
+One row of the PRD with a stable ID such as `KN-13`. Scenarios, tests and commits name requirements by ID.
 _Avoid_: issue, ticket, story, task
 
-**Spec**:
-`prd/Harness v1 - Architecture.md`, the ratified design. The source of truth for how the harness is designed and why. Its Decisions table is where a design change is recorded.
-_Avoid_: PRD (that is `docs/PRD.md`), design doc, RFC
+**Architecture document**:
+`docs/architecture.md`: how the platform is built as it runs today, and the planned shape of what is not there yet.
+_Avoid_: spec, design doc, RFC
 
-**Plan**:
-`prd/An App For Everything - Platform Architecture Plan.md`, the sponsor's design for the whole platform. The harness sits one level below it and consumes its ACL, pages and topology.
-_Avoid_: roadmap, vision (that is the Executive Brief, which is not in this repository)
+**Decision**:
+One entry of `docs/decisions.md`: a settled ruling, its reason and what was rejected, cited as "ADR NNNN". A later entry that changes an earlier one says so on both.
+_Avoid_: RFC, proposal
 
-**Build-order step**:
-One of the eleven steps in PRD section 13. Each needs the ones before it; the progress tracker reports by step.
-_Avoid_: milestone (the GitHub milestones M0 to M9 are history), phase (that is the plan's word for platform rollout), sprint, epic
+**Platform epic**:
+The GitHub issue whose sub-issues are the PRD's features. The only place that says what is built and what is outstanding.
+_Avoid_: tracker, roadmap, milestone, build step, phase (that is the PRD's word for the order of rollout)
 
 **Verify**:
-`pnpm verify`, the whole check chain, the same one CI runs.
+`pnpm verify`, the whole check chain. CI runs the same checks as separate jobs, and the dependency audit besides.
 _Avoid_: build, test (one part of it), lint (one part of it)
 
 **Go-live wiring**:

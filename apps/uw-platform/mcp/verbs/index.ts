@@ -1,4 +1,17 @@
 import type { VerbHandler } from '../handler.ts';
+import {
+  findFreeTimeVerb,
+  holdTimeVerb,
+  readMyCalendarVerb,
+  releaseHoldVerb,
+} from './assistant-calendar.ts';
+import {
+  proposeEmailVerb,
+  proposeInviteVerb,
+  proposePageAppendVerb,
+} from './assistant-proposals.ts';
+import { cancelReminderVerb, listRemindersVerb, setReminderVerb } from './assistant-reminders.ts';
+import { findFlightsVerb, readWebPageVerb, searchWebVerb } from './assistant-research.ts';
 import { attachFileVerb } from './attach-file.ts';
 import { claimItem } from './claim-item.ts';
 import { createRowVerb, readCollectionVerb, readViewVerb, setPropertyVerb } from './collections.ts';
@@ -6,10 +19,21 @@ import { createTaskVerb } from './create-task.ts';
 import { getHealth } from './get-health.ts';
 import { pollQueue } from './poll-queue.ts';
 import { queryEntities } from './query-entities.ts';
+import { previewDashboardVerb } from './preview-dashboard.ts';
+import { readMeasureRunVerb } from './read-measure-run.ts';
+import { readMetricVerb } from './read-metric.ts';
+import { readObservationsVerb } from './read-observations.ts';
 import { readPageVerb } from './read-page.ts';
 import { recordRunStep } from './record-run-step.ts';
+import { renderChartVerb } from './render-chart.ts';
+import { renderPdfVerb } from './render-pdf.ts';
 import { resolveContext } from './resolve-context.ts';
+import { runMeasureVerb } from './run-measure.ts';
+import { saveDashboardVerb } from './save-dashboard.ts';
+import { saveMeasureVerb } from './save-measure.ts';
 import { searchPagesVerb } from './search-pages.ts';
+import { listStoriesVerb } from './list-stories.ts';
+import { addStoryExpressionVerb, readStoryVerb, updateStoryExpressionVerb } from './stories.ts';
 import { submitToGate } from './submit-to-gate.ts';
 import { writePageVerb } from './write-page.ts';
 
@@ -23,6 +47,7 @@ const handlers: readonly VerbHandler[] = [
   readPageVerb,
   writePageVerb,
   attachFileVerb,
+  renderPdfVerb,
   resolveContext,
   queryEntities,
   createTaskVerb,
@@ -30,6 +55,31 @@ const handlers: readonly VerbHandler[] = [
   readViewVerb,
   createRowVerb,
   setPropertyVerb,
+  setReminderVerb,
+  cancelReminderVerb,
+  listRemindersVerb,
+  readMyCalendarVerb,
+  findFreeTimeVerb,
+  holdTimeVerb,
+  releaseHoldVerb,
+  proposeEmailVerb,
+  proposeInviteVerb,
+  proposePageAppendVerb,
+  searchWebVerb,
+  readWebPageVerb,
+  findFlightsVerb,
+  saveMeasureVerb,
+  saveDashboardVerb,
+  runMeasureVerb,
+  readMeasureRunVerb,
+  readMetricVerb,
+  readObservationsVerb,
+  previewDashboardVerb,
+  renderChartVerb,
+  addStoryExpressionVerb,
+  updateStoryExpressionVerb,
+  readStoryVerb,
+  listStoriesVerb,
 ];
 
 export const verbHandlers: ReadonlyMap<string, VerbHandler> = new Map(

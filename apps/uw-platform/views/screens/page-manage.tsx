@@ -7,18 +7,19 @@ import {
   type PageEntry,
 } from '@uw/contracts';
 import { formatDate } from '@uw/core/dates';
-import { Card } from '@uw/ui/components/card.tsx';
-import { commandButton } from '@uw/ui/components/command-form.tsx';
+import { Button } from '@uw/ui/components/button.tsx';
 import { SelectField, TextField } from '@uw/ui/components/field.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
-import { PageHead } from '@uw/ui/components/page-head.tsx';
+import { Hairline, Section } from '@uw/ui/components/section.tsx';
+import { FormActions, FormShape } from '@uw/ui/shapes/form.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
 import type { Child } from 'hono/jsx';
 import type { AppEnv } from '../../deps.ts';
 import { pagesInCategory } from '../../pages/categories.ts';
 import { copyPage } from '../../pages/copy.ts';
 import { movePage } from '../../pages/move.ts';
-import { updatePage, type PageRefusal, type PageResult } from '../../pages/store.ts';
+import { measurePauses } from '../../measures/activations.ts';
+import { updatePageWith, type PageRefusal, type PageResult } from '../../pages/store.ts';
 import { renderScreen, screenKernel, screenRefusal, type ScreenKernel } from '../parts/frame.tsx';
 import { pageNames } from '../parts/names.ts';
 import { pageLink, pageScreenSpec, shownPage, type ShownPage } from '../parts/page-shown.ts';
@@ -58,7 +59,7 @@ function MoveCard(props: { readonly managed: Managed; readonly siblings: readonl
       .map((entry) => ({ value: entry.id, label: entry.title })),
   ];
   return (
-    <Card title="Move" sub="Links to this page keep working">
+    <Section title="Move" sub="Links to this page keep working">
       <Action page={page} intent="move">
         <TextField
           name="category"
@@ -76,13 +77,11 @@ function MoveCard(props: { readonly managed: Managed; readonly siblings: readonl
           choices={choices}
           selected={page.parentId ?? TOP}
         />
-        <p class="m-0">
-          <button type="submit" class={commandButton}>
-            Move page
-          </button>
-        </p>
+        <FormActions>
+          <Button type="submit">Move page</Button>
+        </FormActions>
       </Action>
-    </Card>
+    </Section>
   );
 }
 
@@ -94,7 +93,7 @@ const periods = [
 
 function VerifyCard(props: { readonly page: Page }) {
   return (
-    <Card title="Verify" sub="Says you read this page and it is still right">
+    <Section title="Verify" sub="Says you read this page and it is still right">
       <Action page={props.page} intent="verify">
         <SelectField
           name="days"
@@ -103,13 +102,11 @@ function VerifyCard(props: { readonly page: Page }) {
           choices={periods}
           selected="90"
         />
-        <p class="m-0">
-          <button type="submit" class={commandButton}>
-            Mark as verified
-          </button>
-        </p>
+        <FormActions>
+          <Button type="submit">Mark as verified</Button>
+        </FormActions>
       </Action>
-    </Card>
+    </Section>
   );
 }
 
@@ -118,16 +115,15 @@ function OtherCards(props: { readonly page: Page }) {
   const retired = page.status === 'retired';
   return (
     <>
-      <Card title="Copy" sub="A new page with the same text, filed beside this one">
+      <Section title="Copy" sub="A new page with the same text, filed beside this one">
         <Action page={page} intent="copy">
-          <p class="m-0">
-            <button type="submit" class={commandButton}>
-              Copy page
-            </button>
-          </p>
+          <FormActions>
+            <Button type="submit">Copy page</Button>
+          </FormActions>
         </Action>
-      </Card>
-      <Card
+      </Section>
+      <Hairline />
+      <Section
         title={retired ? 'Restore' : 'Retire'}
         sub={
           retired
@@ -136,13 +132,11 @@ function OtherCards(props: { readonly page: Page }) {
         }
       >
         <Action page={page} intent={retired ? 'restore' : 'retire'}>
-          <p class="m-0">
-            <button type="submit" class={commandButton}>
-              {retired ? 'Restore page' : 'Retire page'}
-            </button>
-          </p>
+          <FormActions>
+            <Button type="submit">{retired ? 'Restore page' : 'Retire page'}</Button>
+          </FormActions>
         </Action>
-      </Card>
+      </Section>
     </>
   );
 }
@@ -171,17 +165,18 @@ async function readOnly(c: Context<AppEnv>, found: Found): Promise<Response> {
   return renderScreen(
     c,
     await pageScreenSpec(c, found.screen, found.shown, pageNames.pageManage),
-    <>
-      <PageHead eyebrow={pageNames.wiki} title={page.title} lede="Nothing to manage here." />
-      <Card title="Read only">
+    <FormShape
+      head={{ eyebrow: pageNames.wiki, title: page.title, lede: 'Nothing to manage here.' }}
+    >
+      <Section title="Read only">
         <p class="m-0 text-sm text-text-2">{why}</p>
         <p class="m-0">
           <a href={pagePath(page.id)} class={pageLink}>
             Back to the page
           </a>
         </p>
-      </Card>
-    </>,
+      </Section>
+    </FormShape>,
   );
 }
 
@@ -200,25 +195,26 @@ async function render(
   return renderScreen(
     c,
     await pageScreenSpec(c, screen, shown, pageNames.pageManage, siblings),
-    <>
-      <PageHead
-        eyebrow={pageNames.wiki}
-        title={shown.page.title}
-        lede="Move, copy or retire this page. To change its title or text, edit it."
-      />
-      <div class="flex flex-col gap-5">
-        {refused === null ? null : <Note>{`Not done: ${reasonText(refused)}.`}</Note>}
-        <p class="m-0">
-          <a href={pagePath(shown.page.id)} class={pageLink}>
-            Back to the page
-          </a>
-        </p>
-        <VerifyCard page={shown.page} />
-        <MoveCard managed={managed} siblings={siblings} />
-        <OtherCards page={shown.page} />
-        <AreaHomeCard page={shown.page} state={await homeStateOf(c, screen, shown.page)} />
-      </div>
-    </>,
+    <FormShape
+      head={{
+        eyebrow: pageNames.wiki,
+        title: shown.page.title,
+        lede: 'Move, copy or retire this page. To change its title or text, edit it.',
+      }}
+    >
+      {refused === null ? null : <Note>{`Not done: ${reasonText(refused)}.`}</Note>}
+      <p class="m-0">
+        <a href={pagePath(shown.page.id)} class={pageLink}>
+          Back to the page
+        </a>
+      </p>
+      <VerifyCard page={shown.page} />
+      <Hairline />
+      <MoveCard managed={managed} siblings={siblings} />
+      <Hairline />
+      <OtherCards page={shown.page} />
+      <AreaHomeCard page={shown.page} state={await homeStateOf(c, screen, shown.page)} />
+    </FormShape>,
   );
 }
 
@@ -270,7 +266,11 @@ async function statusSet(c: Context<AppEnv>, managed: Managed, posted: Posted): 
   });
   if (!command.success || database === null) return malformed;
   const { actor, traceId } = managed.screen.caller;
-  return updatePage(database.db, actor, command.data, traceId, managed.screen.at);
+  return updatePageWith(database.db, actor, command.data, {
+    traceId,
+    at: managed.screen.at,
+    effects: measurePauses,
+  });
 }
 
 const DAY_MS = 86_400_000;
@@ -297,7 +297,11 @@ async function verified(c: Context<AppEnv>, managed: Managed, posted: Posted): P
     status: page.status,
   });
   if (!command.success) return malformed;
-  return updatePage(database.db, actor, command.data, traceId, managed.screen.at);
+  return updatePageWith(database.db, actor, command.data, {
+    traceId,
+    at: managed.screen.at,
+    effects: measurePauses,
+  });
 }
 
 async function copied(c: Context<AppEnv>, managed: Managed, posted: Posted): Promise<Outcome> {

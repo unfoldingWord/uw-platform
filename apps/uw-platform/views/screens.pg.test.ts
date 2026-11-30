@@ -2,18 +2,21 @@ import { readdirSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import type { Database } from '@uw/db/client';
+import { pageReviewSets, pageSuggestedChanges, pageSuggestionSets } from '@uw/db/schema';
 import { rewriteItem, seedPage } from '@uw/db/test-seed';
 import { clock } from '../github/testing/ship-rig.ts';
 import { advanced, enqueuedItem, meteredRun, subscriptionRun } from '../testing/board-world.ts';
 import { accepted, callerOf } from '../testing/commands.ts';
 import { credentialFor } from '../testing/credentials-scene.ts';
 import { gateWorld, type GateWorld } from '../testing/gate-world.ts';
-import { kernelOn } from '../testing/kernel.ts';
+import { kernelOn, personOn } from '../testing/kernel.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import { screenProblems } from '../testing/screen-checks.ts';
 import { getHtml, type Html } from '../testing/views.ts';
 import { ensureBuiltIns } from '../collections/builtins/seed.ts';
 import { personWith, rowIn } from '../testing/collections.ts';
+import { personByEmail } from '../people/directory.ts';
+import { queueExport } from '../pdf/exports.ts';
 import { screens, type ScreenEntry } from './registry.ts';
 
 const HOUR = 3_600_000;
@@ -23,6 +26,7 @@ type Seeded = GateWorld & {
   readonly runId: string;
   readonly credentialId: string;
   readonly programRow: string;
+  readonly exportIds: ReadonlyMap<string, string>;
 };
 
 type Rendered = { readonly name: string; readonly email: string; readonly page: Html };
@@ -34,6 +38,59 @@ async function programRowIn(db: Database): Promise<string> {
     { role: 'viewer', area: '00-09' },
   ]);
   return rowIn(db, writer, { collection: 'program', jdArea: '80-89', title: 'Gateway languages' });
+}
+
+async function seedPersona(db: Database, harnessId: string, at: Date): Promise<void> {
+  await seedPage(db, {
+    id: personaPageId,
+    type: 'persona',
+    status: 'suggested',
+    jdArea: '80-89',
+    title: 'Builder',
+    bodyMd: '---\nname: builder\ndescription: Builder builds.\n---\nBuild the item.',
+    frontmatter: personaFrontmatter(harnessId),
+    slug: 'screens-persona',
+  });
+  await db.insert(pageSuggestionSets).values({
+    id: suggestionId,
+    pageId: personaPageId,
+    baseVersion: 1,
+    title: 'Builder',
+    frontmatter: personaFrontmatter(harnessId),
+    bodyMd: 'Build the item, then check it.',
+    proposedBy: 'agent:builder',
+    proposedAt: at,
+    status: 'pending',
+  });
+  await seedReviewSet(db, at);
+}
+
+async function seedReviewSet(db: Database, at: Date): Promise<void> {
+  await db.insert(pageReviewSets).values({
+    id: reviewSetId,
+    pageId: personaPageId,
+    name: 'Builder review',
+    baseVersion: 1,
+    status: 'pending',
+    createdBy: 'agent:builder',
+    createdAt: at,
+    requestId: crypto.randomUUID(),
+  });
+  await db.insert(pageSuggestedChanges).values({
+    id: crypto.randomUUID(),
+    reviewSetId,
+    position: 0,
+    kind: 'replacement',
+    startOffset: 51,
+    endOffset: 66,
+    exact: 'Build the item.',
+    prefix: '',
+    suffix: '',
+    proposedText: 'Build the item, then check it.',
+    note: null,
+    author: 'agent:builder',
+    createdAt: at,
+  });
 }
 
 async function seededWorld(db: Database): Promise<Seeded> {
@@ -72,21 +129,36 @@ async function seededWorld(db: Database): Promise<Seeded> {
     frontmatter: { confidence: 'assumed', as_of: '2026-01-01', supersedes: [], review_by: null },
     slug: 'screens-stale-learning',
   });
-  await seedPage(db, {
-    id: personaPageId,
-    type: 'persona',
-    status: 'suggested',
-    jdArea: '80-89',
-    title: 'Builder',
-    bodyMd: '---\nname: builder\ndescription: Builder builds.\n---\nBuild the item.',
-    frontmatter: personaFrontmatter(harnessId),
-    slug: 'screens-persona',
-  });
+  await seedPersona(db, harnessId, at);
   const credentialId = await credentialFor(db, world.kimEmail, clock);
-  return { ...world, runId, credentialId, programRow: await programRowIn(db) };
+  const exportIds = await seededExports(db, [world.kimEmail, world.viewerEmail]);
+  return { ...world, runId, credentialId, exportIds, programRow: await programRowIn(db) };
+}
+
+async function seededExports(db: Database, emails: readonly string[]) {
+  const exportIds = new Map<string, string>();
+  for (const email of emails) exportIds.set(email, await seededExport(db, email));
+  return exportIds;
+}
+
+async function seededExport(db: Database, email: string): Promise<string> {
+  const personId = (await personByEmail(db, email))?.personId ?? '';
+  const actor = await personOn(db, personId, email, clock.now());
+  const { exportId } = await queueExport(db, {
+    kind: 'binder',
+    title: 'Seeded export',
+    reference: 'Seeded export',
+    areas: ['80-89'],
+    request: { kind: 'binder', rootPageId: personaPageId },
+    actor,
+    at: clock.now(),
+  });
+  return exportId;
 }
 
 const personaPageId = '00000000-0000-4000-8000-00000000be11';
+const suggestionId = '00000000-0000-4000-8000-00000000be12';
+const reviewSetId = '00000000-0000-4000-8000-00000000be13';
 
 function personaFrontmatter(harnessId: string) {
   return {
@@ -105,23 +177,26 @@ function personaFrontmatter(harnessId: string) {
   };
 }
 
-function pathOf(entry: ScreenEntry, world: Seeded): string {
+function pathOf(entry: ScreenEntry, world: Seeded, email: string): string {
   return entry.path
     .replace(':harnessId', world.item.harnessId)
     .replace(':itemId', world.item.itemId)
     .replace(':runId', world.runId)
     .replace(':indicator', 'spend')
     .replace(':pageId', personaPageId)
+    .replace(':suggestionId', suggestionId)
+    .replace(':reviewSetId', reviewSetId)
     .replace(':category', '81')
     .replace(':area', '80-89')
     .replace(':version', '1')
+    .replace(':chart', 'cumulative_flow')
     .replace(':key', 'program')
     .replace(':viewId', 'c0110000-0000-4000-8000-000000000401')
     .replace(':tier', 'program')
     .replace(':nodeId', world.programRow)
     .replace(':rowId', world.programRow)
     .replace(':personId', world.kim.personId ?? '')
-
+    .replace(':exportId', world.exportIds.get(email) ?? '')
     .replace(':credentialId', world.credentialId);
 }
 
@@ -129,7 +204,7 @@ async function renderAll(world: Seeded): Promise<readonly Rendered[]> {
   const rendered: Rendered[] = [];
   for (const email of [world.kimEmail, world.viewerEmail]) {
     for (const entry of screens) {
-      const page = await getHtml(world.db, email, pathOf(entry, world), {}, clock);
+      const page = await getHtml(world.db, email, pathOf(entry, world, email), {}, clock);
       rendered.push({ name: entry.name, email, page });
     }
   }

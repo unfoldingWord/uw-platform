@@ -10,6 +10,7 @@ import type { Caller } from '../caller.ts';
 import { gateView } from '../gates/view.ts';
 import type { KernelOutcome } from '../outcome.ts';
 import type { Ports } from '../ports.ts';
+import { overview, type AssistantOverview, type OverviewInput } from '../assistants/overview.ts';
 import { readOnly } from '../store-read.ts';
 import type { PageFacts, StoreTransaction } from '../store-ports.ts';
 import type { ReadableAreas } from '@uw/core/acl';
@@ -32,6 +33,7 @@ import {
   type MyItems,
 } from './look.ts';
 import { holdsOf, type Holds } from './holds.ts';
+import { itemHistoryView, type ItemHistoryRead } from './item-history.ts';
 import { decidableGates, decideAbility, gateDecided, workflowGates } from './gates.ts';
 import { planeList } from './plane-list.ts';
 import { planeTotals } from './plane.ts';
@@ -65,6 +67,7 @@ type Gate = { readonly harness: Harness; readonly stage: Stage; readonly item: I
 
 export type ViewReads = {
   harnesses(caller: Caller, options?: ReadOptions): Promise<readonly Harness[]>;
+  myAssistant(caller: Caller, input: OverviewInput): Promise<KernelOutcome<AssistantOverview>>;
   frame(caller: Caller, options?: ReadOptions): Promise<FrameCounts>;
   queues(caller: Caller, options?: ReadOptions): Promise<Queues>;
   creatableAreas(caller: Caller, options?: ReadOptions): Promise<ReadableAreas>;
@@ -78,6 +81,11 @@ export type ViewReads = {
     input: { readonly itemIds: readonly string[] },
     options?: ReadOptions,
   ): Promise<readonly HarnessEvent[]>;
+  itemHistory(
+    caller: Caller,
+    input: { readonly harnessId: string },
+    options?: ReadOptions,
+  ): Promise<KernelOutcome<ItemHistoryRead>>;
   refusals(
     caller: Caller,
     input: { readonly itemIds: readonly string[] },
@@ -197,7 +205,15 @@ function frameRead(
   ports: ViewPorts,
 ): Pick<
   ViewReads,
-  'frame' | 'queues' | 'daily' | 'lastEvents' | 'refusals' | 'mine' | 'flowCards' | 'creatableAreas'
+  | 'frame'
+  | 'queues'
+  | 'daily'
+  | 'lastEvents'
+  | 'itemHistory'
+  | 'refusals'
+  | 'mine'
+  | 'flowCards'
+  | 'creatableAreas'
 > {
   const at = (options?: ReadOptions): Date => options?.at ?? ports.clock.now();
   const read = <T>(work: (tx: StoreTransaction) => Promise<T>) => readOnly(ports.store, work);
@@ -206,6 +222,10 @@ function frameRead(
       read((tx) => dailyView(ports, tx, caller, { harnessId: input.harnessId, at: at(options) })),
     lastEvents: (caller, input, options) =>
       read((tx) => lastEventsView(ports, tx, caller, { itemIds: input.itemIds, at: at(options) })),
+    itemHistory: (caller, input, options) =>
+      read((tx) =>
+        itemHistoryView(ports, tx, caller, { harnessId: input.harnessId, at: at(options) }),
+      ),
     refusals: (caller, input, options) =>
       read((tx) => refusalsView(ports, tx, caller, { itemIds: input.itemIds, at: at(options) })),
     mine: (caller, options) => read((tx) => myItemsView(ports, tx, caller, at(options))),
@@ -252,6 +272,7 @@ export function createViewReads(ports: ViewPorts): ViewReads {
       const at = instant(options);
       return readOnly(store, (tx) => readableHarnesses(ports, tx, caller, at));
     },
+    myAssistant: (caller, input) => overview(ports, caller, input),
     ...frameRead(ports),
     flow: (caller, input, options) => {
       const at = instant(options);

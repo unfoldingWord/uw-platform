@@ -63,7 +63,7 @@ const networkGlobals = [
 }));
 
 export default defineConfig([
-  { ignores: ['**/node_modules/**', '**/.wrangler/**', '**/dist/**', 'prd/**', 'ui-design/**'] },
+  { ignores: ['**/node_modules/**', '**/.wrangler/**', '**/dist/**', 'ui-design/**'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   security.configs.recommended,
@@ -121,7 +121,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['sim/runner/**', 'sim/cli/**', 'vitest.config.ts'],
+    files: [
+      'sim/runner/**',
+      'sim/cli/**',
+      'sim/mail-fixtures.ts',
+      'apps/uw-platform/bin/**',
+      'vitest.config.ts',
+    ],
     rules: { 'security/detect-non-literal-fs-filename': 'off' },
   },
   {

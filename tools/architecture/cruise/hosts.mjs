@@ -37,11 +37,11 @@ export const hostRules = [
   {
     name: 'verb-server-only-in-the-hosts',
     comment:
-      'The verb server is built only by the HTTP route and the in-process host (and the test helpers), so no third site serves verbs under a principal of its choosing.',
+      "The verb server is built only by the HTTP route, the in-process host and the assistant turn's host (and the test helpers), so no other site serves verbs under a principal of its choosing.",
     severity: 'error',
     from: {
       pathNot: [
-        '^apps/uw-platform/mcp/(routes|in-process|server)\\.ts$',
+        '^apps/uw-platform/mcp/(routes|in-process|assistant-host|server)\\.ts$',
         '^apps/uw-platform/testing/',
         testFile,
       ],
@@ -75,13 +75,13 @@ export const hostRules = [
   {
     name: 'persona-activation-only-in-the-person-surface',
     comment:
-      'Only an admin makes a persona active, so the kernel and its package index carry no activation: the activation module is built only by the person activation, the app test helpers, the simulator and tests (S10-R18).',
+      'Only an admin makes a persona active, so the kernel and its package index carry no activation: the activation module is built only by the person activation, the app test helpers, the simulator and tests (S10-R18). The one exception is the assistant provisioner activation, which flips only the suggested persona of a personal assistant harness, only for agent:assistant-provisioner (ADR 0046, docs/exceptions.md).',
     severity: 'error',
     from: {
       pathNot: [
         personActivation,
         '^packages/harness/persona-activation\\.ts$',
-        '^packages/harness/personas/(commands|activate)\\.ts$',
+        '^packages/harness/personas/(commands|activate|assistant-activation)\\.ts$',
         appTesting,
         '^sim/',
         testFile,
@@ -140,6 +140,50 @@ export const hostRules = [
     severity: 'error',
     from: { pathNot: ['^apps/uw-platform/pages/routes\\.ts$', testFile] },
     to: { path: '^apps/uw-platform/pages/confirm\\.ts$' },
+  },
+  {
+    name: 'measure-activation-only-from-measure-routes',
+    comment:
+      'Only a person runs the trial of a measure or makes a measure or a dashboard active, so only the measure command routes, the app test helpers and tests import the trial and the activation, and no agent host, cron or Workflow reaches them.',
+    severity: 'error',
+    from: { pathNot: ['^apps/uw-platform/measures/routes\\.ts$', appTesting, testFile] },
+    to: { path: '^apps/uw-platform/measures/(trial|activation)\\.ts$' },
+  },
+  {
+    name: 'gated-flip-only-from-measure-activation',
+    comment:
+      'The flip that turns a suggested measure or dashboard active is reached only from the measure activation and tests, so no verb or agent page writer makes a gated page active.',
+    severity: 'error',
+    from: { pathNot: ['^apps/uw-platform/measures/activation\\.ts$', testFile] },
+    to: { path: '^apps/uw-platform/pages/gated-flip\\.ts$' },
+  },
+  {
+    name: 'suggestion-decisions-only-from-page-routes',
+    comment:
+      'Accepting or rejecting a suggested change is a person deciding, so only the page routes, the review screen and tests import it and no agent host reaches it.',
+    severity: 'error',
+    from: {
+      pathNot: [
+        '^apps/uw-platform/pages/routes\\.ts$',
+        '^apps/uw-platform/views/screens/page-suggestion\\.tsx$',
+        testFile,
+      ],
+    },
+    to: { path: '^apps/uw-platform/pages/suggestion-decisions\\.ts$' },
+  },
+  {
+    name: 'review-decisions-only-from-page-routes',
+    comment:
+      'Accepting or rejecting a review set is a person deciding, so only the page routes, the review set screen and tests import it and no agent host reaches it.',
+    severity: 'error',
+    from: {
+      pathNot: [
+        '^apps/uw-platform/pages/routes\\.ts$',
+        '^apps/uw-platform/views/screens/page-review-set\\.tsx$',
+        testFile,
+      ],
+    },
+    to: { path: '^apps/uw-platform/pages/review-decisions\\.ts$' },
   },
   {
     name: 'cron-imports-only-the-request-ledger',

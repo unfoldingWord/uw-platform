@@ -48,6 +48,13 @@ VAPID_PUBLIC_KEY = "set-at-go-live"
 VAPID_SUBJECT = "set-at-go-live"
 ZULIP_SITE = "set-at-go-live"
 ZULIP_BOT_EMAIL = "set-at-go-live"
+ZULIP_ADMIN_EMAIL = "set-at-go-live"
+ASSISTANT_WEBHOOK_BASE = "set-at-go-live"
+GOOGLE_WORKSPACE_DOMAIN = "unfoldingword.org"
+GOOGLE_WORKSPACE_ADMIN_SUBJECT = "set-at-go-live"
+GOOGLE_ASSISTANT_OU = "/Assistants"
+ASSISTANT_EMAIL_INSTRUCTIONS = "on"
+ASSISTANT_SPEND_CAP_MINOR = ""
 ZULIP_CHANNELS = "{}"
 AI_GATEWAY_ACCOUNT_ID = "5a3ffd86280d3ed086be76d955829242"
 AI_GATEWAY_ID = "uw-platform-staging"
@@ -65,7 +72,7 @@ enabled = true
 region = "aws:us-west-2"
 
 [env.staging.triggers]
-crons = ["17 3 * * *", "* * * * *"]
+crons = ["17 3 * * *", "* * * * *", "41 * * * *"]
 
 [[env.staging.hyperdrive]]
 binding = "HYPERDRIVE"
@@ -92,10 +99,28 @@ class_name = "PageDraft"
 binding = "FILES"
 bucket_name = "uw-files-staging"
 
+[env.staging.browser]
+binding = "BROWSER"
+
 [[env.staging.workflows]]
 name = "harness-run-staging"
 binding = "HARNESS_RUN"
 class_name = "HarnessRun"
+
+[[env.staging.workflows]]
+name = "pdf-export-staging"
+binding = "PDF_EXPORT"
+class_name = "PdfExportRun"
+
+[[env.staging.workflows]]
+name = "assistant-turn-staging"
+binding = "ASSISTANT_TURN"
+class_name = "AssistantTurn"
+
+[[env.staging.workflows]]
+name = "measure-run-staging"
+binding = "MEASURE_RUN"
+class_name = "MeasureRun"
 
 [[env.staging.containers]]
 class_name = "ClaudeCodeSandbox"
@@ -109,6 +134,12 @@ image = "../containers/codex/Dockerfile"
 max_instances = 4
 instance_type = "basic"
 
+[[env.staging.containers]]
+class_name = "MeasureSandbox"
+image = "../containers/measure/Dockerfile"
+max_instances = 6
+instance_type = "basic"
+
 [[env.staging.durable_objects.bindings]]
 name = "CLAUDE_CODE_SANDBOX"
 class_name = "ClaudeCodeSandbox"
@@ -116,6 +147,10 @@ class_name = "ClaudeCodeSandbox"
 [[env.staging.durable_objects.bindings]]
 name = "CODEX_SANDBOX"
 class_name = "CodexSandbox"
+
+[[env.staging.durable_objects.bindings]]
+name = "MEASURE_SANDBOX"
+class_name = "MeasureSandbox"
 
 [env.production]
 name = "uw-platform"
@@ -134,6 +169,13 @@ VAPID_PUBLIC_KEY = "set-at-go-live"
 VAPID_SUBJECT = "set-at-go-live"
 ZULIP_SITE = "set-at-go-live"
 ZULIP_BOT_EMAIL = "set-at-go-live"
+ZULIP_ADMIN_EMAIL = "set-at-go-live"
+ASSISTANT_WEBHOOK_BASE = "set-at-go-live"
+GOOGLE_WORKSPACE_DOMAIN = "unfoldingword.org"
+GOOGLE_WORKSPACE_ADMIN_SUBJECT = "set-at-go-live"
+GOOGLE_ASSISTANT_OU = "/Assistants"
+ASSISTANT_EMAIL_INSTRUCTIONS = "off"
+ASSISTANT_SPEND_CAP_MINOR = ""
 ZULIP_CHANNELS = "{}"
 AI_GATEWAY_ACCOUNT_ID = "5a3ffd86280d3ed086be76d955829242"
 AI_GATEWAY_ID = "uw-platform-production"
@@ -151,7 +193,7 @@ enabled = true
 region = "aws:us-west-2"
 
 [env.production.triggers]
-crons = ["17 3 * * *", "* * * * *"]
+crons = ["17 3 * * *", "* * * * *", "41 * * * *"]
 
 [[env.production.hyperdrive]]
 binding = "HYPERDRIVE"
@@ -178,10 +220,28 @@ class_name = "PageDraft"
 binding = "FILES"
 bucket_name = "uw-files"
 
+[env.production.browser]
+binding = "BROWSER"
+
 [[env.production.workflows]]
 name = "harness-run-production"
 binding = "HARNESS_RUN"
 class_name = "HarnessRun"
+
+[[env.production.workflows]]
+name = "pdf-export-production"
+binding = "PDF_EXPORT"
+class_name = "PdfExportRun"
+
+[[env.production.workflows]]
+name = "assistant-turn-production"
+binding = "ASSISTANT_TURN"
+class_name = "AssistantTurn"
+
+[[env.production.workflows]]
+name = "measure-run-production"
+binding = "MEASURE_RUN"
+class_name = "MeasureRun"
 
 [[env.production.containers]]
 class_name = "ClaudeCodeSandbox"
@@ -195,6 +255,12 @@ image = "../containers/codex/Dockerfile"
 max_instances = 4
 instance_type = "basic"
 
+[[env.production.containers]]
+class_name = "MeasureSandbox"
+image = "../containers/measure/Dockerfile"
+max_instances = 6
+instance_type = "basic"
+
 [[env.production.durable_objects.bindings]]
 name = "CLAUDE_CODE_SANDBOX"
 class_name = "ClaudeCodeSandbox"
@@ -202,6 +268,10 @@ class_name = "ClaudeCodeSandbox"
 [[env.production.durable_objects.bindings]]
 name = "CODEX_SANDBOX"
 class_name = "CodexSandbox"
+
+[[env.production.durable_objects.bindings]]
+name = "MEASURE_SANDBOX"
+class_name = "MeasureSandbox"
 
 [env.preview]
 workers_dev = true
@@ -236,6 +306,9 @@ class_name = "PageDraft"
 binding = "FILES"
 bucket_name = "uw-files-staging"
 
+[env.preview.browser]
+binding = "BROWSER"
+
 [[env.staging.migrations]]
 tag = "v1"
 new_sqlite_classes = ["HarnessHub"]
@@ -256,6 +329,10 @@ deleted_classes = ["HarnessHub", "ClaudeCodeSandbox", "CodexSandbox", "PageDraft
 tag = "v5"
 new_sqlite_classes = ["HarnessHub", "ClaudeCodeSandbox", "CodexSandbox", "PageDraft"]
 
+[[env.staging.migrations]]
+tag = "v6"
+new_sqlite_classes = ["MeasureSandbox"]
+
 [[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["HarnessHub"]
@@ -275,3 +352,7 @@ deleted_classes = ["HarnessHub", "ClaudeCodeSandbox", "CodexSandbox", "PageDraft
 [[env.production.migrations]]
 tag = "v5"
 new_sqlite_classes = ["HarnessHub", "ClaudeCodeSandbox", "CodexSandbox", "PageDraft"]
+
+[[env.production.migrations]]
+tag = "v6"
+new_sqlite_classes = ["MeasureSandbox"]

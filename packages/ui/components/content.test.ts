@@ -218,7 +218,7 @@ describe('the evidence label with its definition shown', () => {
     const document = await dom(jsx(EvidenceLabel, { label: 'inferred', showDefinition: true }));
     expect(document.querySelector('[title]')).toBeNull();
     expect(document.querySelector('.sr-only')).toBeNull();
-    const definition = document.querySelector('.text-text-3:not(.font-heavy)');
+    const definition = document.querySelector('.text-text-3:not(.font-semibold)');
     expect(definition?.textContent).toBe('Concluded from other evidence, not seen directly.');
     expect(document.body.textContent).toBe(
       'inferredConcluded from other evidence, not seen directly.',
@@ -252,5 +252,17 @@ describe('the content pieces pass axe-core', () => {
     );
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
     window.close();
+  });
+});
+
+describe('#197 a keyed table row', () => {
+  it('names each row by its key when keys are given, so a screen can point at one row', async () => {
+    const keyed = await dom(jsx(Table, { caption: 'Spend', columns, rows, rowKeys: ['a', 'b'] }));
+    const keys = [...keyed.querySelectorAll('tbody tr')].map((tr) =>
+      tr.getAttribute('data-row-key'),
+    );
+    expect(keys).toEqual(['a', 'b']);
+    const plain = await dom(jsx(Table, { caption: 'Spend', columns, rows }));
+    expect(plain.querySelector('tbody tr')?.hasAttribute('data-row-key')).toBe(false);
   });
 });

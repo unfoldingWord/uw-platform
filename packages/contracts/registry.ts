@@ -2,6 +2,7 @@ import type { ZodType } from 'zod';
 import {
   approvePersonCommandSchema,
   saveProfileBodyCommandSchema,
+  deactivatePersonCommandSchema,
   declinePersonCommandSchema,
   grantRoleCommandSchema,
   revokeRoleCommandSchema,
@@ -13,6 +14,7 @@ import {
   serviceClientIdSchema,
 } from './agent-commands.ts';
 import { jdAreaSchema, jdCategorySchema, jdIdSchema } from './areas.ts';
+import { assistantAccountSchemaRegistry } from './assistant-accounts-registry.ts';
 import {
   bindCredentialCommandSchema,
   confirmRevealCommandSchema,
@@ -27,8 +29,38 @@ import {
   unbindCredentialCommandSchema,
 } from './credential-commands.ts';
 import { draftCheckSchema, draftStageSchema } from './drafts.ts';
+import {
+  acceptSuggestionCommandSchema,
+  rejectSuggestionCommandSchema,
+  suggestionSetStatusSchema,
+} from './suggestions.ts';
+import {
+  acceptReviewSetCommandSchema,
+  pageExportModeSchema,
+  proposeReviewSetCommandSchema,
+  rejectReviewSetCommandSchema,
+  reviewSetStatusSchema,
+  suggestedChangeInputSchema,
+  suggestedChangeKindSchema,
+  textAnchorSchema,
+} from './review-sets.ts';
+import {
+  adoptTemplateUpdateCommandSchema,
+  charterFrontmatterSchema,
+  charterSectionSchema,
+  copyTemplatePolicyCommandSchema,
+  templateSourceSchema,
+  decisionFrontmatterSchema,
+  decisionSectionSchema,
+  policyEnforcementSchema,
+  policyFrontmatterSchema,
+  policyLevelSchema,
+} from './policies.ts';
+import { chartSchemaRegistry } from './chart-registry.ts';
 import * as closedSets from './closed-sets.ts';
 import { collectionSchemaRegistry } from './collection-registry.ts';
+import { measureSchemaRegistry } from './measure-registry.ts';
+import { storySchemaRegistry } from './story-registry.ts';
 import {
   commandNameSchema,
   commandSchema,
@@ -131,6 +163,7 @@ import {
   pageCategoriesReplySchema,
   pageCategorySchema,
   pageCommandAcceptedSchema,
+  pageCommandRefusedSchema,
   pageEntrySchema,
   pageHeadingSchema,
   pageIndexEntrySchema,
@@ -183,13 +216,29 @@ import {
   shipRuleOutcomeSchema,
 } from './ship-rule.ts';
 import { shadowComparisonSchema, shadowRowSchema, shadowVerdictValueSchema } from './shadow.ts';
+import {
+  binderRequestSchema,
+  pdfExportKindSchema,
+  pdfExportReplySchema,
+  pdfExportStatusSchema,
+  pdfTargetSchema,
+} from './pdf-exports.ts';
 import { recordRunStepReplySchema, submitToGateResultSchema } from './verb-io.ts';
 import { forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
 import { verbGrantSchema, verbGroupSchema } from './verbs.ts';
-import { zulipMessageSchema, zulipOutgoingSchema, zulipTopicSchema } from './zulip.ts';
+import {
+  zulipMessageSchema,
+  zulipOutgoingSchema,
+  zulipRecipientSchema,
+  zulipTopicSchema,
+} from './zulip.ts';
 
 export const schemaRegistry: Record<string, ZodType> = {
   ...collectionSchemaRegistry,
+  ...assistantAccountSchemaRegistry,
+  ...measureSchemaRegistry,
+  ...storySchemaRegistry,
+  ...chartSchemaRegistry,
   command: commandSchema,
   'command-name': commandNameSchema,
   'override-command': overrideCommandSchema,
@@ -233,6 +282,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'revoke-role-command': revokeRoleCommandSchema,
   'approve-person-command': approvePersonCommandSchema,
   'decline-person-command': declinePersonCommandSchema,
+  'deactivate-person-command': deactivatePersonCommandSchema,
   'save-profile-body-command': saveProfileBodyCommandSchema,
   'credential-kind': credentialKindSchema,
   'create-credential-command': createCredentialCommandSchema,
@@ -272,6 +322,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'page-versions-reply': pageVersionsReplySchema,
   'page-version-reply': pageVersionReplySchema,
   'page-command-accepted': pageCommandAcceptedSchema,
+  'page-command-refused': pageCommandRefusedSchema,
   file: fileSchema,
   'file-reply': fileReplySchema,
   'page-files-reply': pageFilesReplySchema,
@@ -313,6 +364,27 @@ export const schemaRegistry: Record<string, ZodType> = {
   'data-sources-frontmatter': dataSourcesFrontmatterSchema,
   'issue-frontmatter': issueFrontmatterSchema,
   'knowledge-frontmatter': knowledgeFrontmatterSchema,
+  'policy-level': policyLevelSchema,
+  'policy-enforcement': policyEnforcementSchema,
+  'policy-frontmatter': policyFrontmatterSchema,
+  'charter-frontmatter': charterFrontmatterSchema,
+  'charter-section': charterSectionSchema,
+  'suggestion-set-status': suggestionSetStatusSchema,
+  'accept-suggestion-command': acceptSuggestionCommandSchema,
+  'reject-suggestion-command': rejectSuggestionCommandSchema,
+  'suggested-change-kind': suggestedChangeKindSchema,
+  'review-set-status': reviewSetStatusSchema,
+  'page-export-mode': pageExportModeSchema,
+  'text-anchor': textAnchorSchema,
+  'suggested-change-input': suggestedChangeInputSchema,
+  'propose-review-set-command': proposeReviewSetCommandSchema,
+  'accept-review-set-command': acceptReviewSetCommandSchema,
+  'reject-review-set-command': rejectReviewSetCommandSchema,
+  'template-source': templateSourceSchema,
+  'copy-template-policy-command': copyTemplatePolicyCommandSchema,
+  'adopt-template-update-command': adoptTemplateUpdateCommandSchema,
+  'decision-frontmatter': decisionFrontmatterSchema,
+  'decision-section': decisionSectionSchema,
   'data-source-kind': dataSourceKindSchema,
   'ingest-source': ingestSourceSchema,
   'ingest-refusal': ingestRefusalSchema,
@@ -401,4 +473,10 @@ export const schemaRegistry: Record<string, ZodType> = {
   'zulip-topic': zulipTopicSchema,
   'zulip-outgoing': zulipOutgoingSchema,
   'zulip-message': zulipMessageSchema,
+  'zulip-recipient': zulipRecipientSchema,
+  'pdf-export-kind': pdfExportKindSchema,
+  'pdf-export-status': pdfExportStatusSchema,
+  'binder-request': binderRequestSchema,
+  'pdf-target': pdfTargetSchema,
+  'pdf-export-reply': pdfExportReplySchema,
 };

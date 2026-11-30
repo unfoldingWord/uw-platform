@@ -110,6 +110,26 @@ export const screens: readonly ScreenEntry[] = [
     path: '/pages/:pageId/versions/:version',
   },
   {
+    name: 'page-suggestion',
+    file: 'apps/uw-platform/views/screens/page-suggestion.tsx',
+    path: '/pages/:pageId/suggestions/:suggestionId',
+  },
+  {
+    name: 'page-review-new',
+    file: 'apps/uw-platform/views/screens/page-review-new.tsx',
+    path: '/pages/:pageId/review-sets/new',
+  },
+  {
+    name: 'page-review-set',
+    file: 'apps/uw-platform/views/screens/page-review-set.tsx',
+    path: '/pages/:pageId/review-sets/:reviewSetId',
+  },
+  {
+    name: 'wiki-policies',
+    file: 'apps/uw-platform/views/screens/wiki-policies.tsx',
+    path: '/wiki/policies',
+  },
+  {
     name: 'credentials',
     file: 'apps/uw-platform/views/screens/credentials.tsx',
     path: '/credentials',
@@ -150,6 +170,25 @@ export const screens: readonly ScreenEntry[] = [
     name: 'collection-settings',
     file: 'apps/uw-platform/views/screens/collection-settings.tsx',
     path: '/collections/:key/settings',
+  },
+  {
+    name: 'export',
+    file: 'apps/uw-platform/views/screens/export.tsx',
+    path: '/exports/:exportId',
+  },
+  { name: 'measures', file: 'apps/uw-platform/views/screens/measures.tsx', path: '/measures' },
+  { name: 'stories', file: 'apps/uw-platform/views/screens/stories.tsx', path: '/stories' },
+  { name: 'charts', file: 'apps/uw-platform/views/screens/charts.tsx', path: '/charts' },
+  { name: 'chart', file: 'apps/uw-platform/views/screens/chart.tsx', path: '/charts/:chart' },
+  {
+    name: 'team-charts',
+    file: 'apps/uw-platform/views/screens/team-charts.tsx',
+    path: '/team-charts',
+  },
+  {
+    name: 'assistant',
+    file: 'apps/uw-platform/views/screens/assistant.tsx',
+    path: '/assistant',
   },
   {
     name: 'not-found',

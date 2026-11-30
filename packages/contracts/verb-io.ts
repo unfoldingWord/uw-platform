@@ -1,11 +1,18 @@
 import { z } from 'zod';
 import { jdAreaSchema } from './areas.ts';
+import { assistantVerbIo } from './assistant-verb-io.ts';
+import { renderChartInputSchema, renderedChartSchema } from './chart-spec.ts';
 import { costBasisSchema, evidenceLabelSchema } from './closed-sets.ts';
 import { healthReportSchema } from './health.ts';
+import { entityMeasureSchema, measureVerbIo } from './measure-verb-io.ts';
 import { fileContentTypes, fileSchema, MAX_AGENT_FILE_BASE64_LENGTH } from './page-reads.ts';
+import { pdfExportReplySchema, pdfTargetSchema } from './pdf-exports.ts';
 import { pullRequestRefSchema, stageKeySchema } from './harness.ts';
 import { runStepCosts, runStepSchema } from './runs.ts';
 import { fullShaSchema } from './ship-rule.ts';
+import { renderChannelSchema } from './stories.ts';
+import { storyVerbIo } from './story-verb-io.ts';
+import { policyEnforcementSchema, policyLevelSchema } from './policies.ts';
 import {
   frontmatterSchema,
   pageSchema,
@@ -26,6 +33,7 @@ export const submitToGateResultSchema = z.enum([
 
 const json = z.record(z.string(), z.json());
 const limit = z.number().int().min(1).max(50);
+const channel = renderChannelSchema.default('platform');
 const pageSummary = pageSchema.pick({
   id: true,
   type: true,
@@ -45,11 +53,16 @@ export const recordRunStepReplySchema = lease.extend({
 
 export const verbIo = {
   search_pages: {
-    input: z.object({ query: z.string().min(1).max(200), type: pageTypeSchema.nullable(), limit }),
+    input: z.object({
+      query: z.string().min(1).max(200),
+      type: pageTypeSchema.nullable(),
+      limit,
+      channel,
+    }),
     output: z.object({ pages: z.array(pageSummary) }),
   },
   read_page: {
-    input: z.object({ pageId: z.uuid() }),
+    input: z.object({ pageId: z.uuid(), channel }),
     output: z.object({ page: pageSchema }),
   },
   write_page: {
@@ -68,6 +81,7 @@ export const verbIo = {
       pageId: z.uuid(),
       version: z.number().int().min(1),
       status: pageStatusSchema,
+      reviewSetId: z.uuid().nullable(),
     }),
   },
   attach_file: {
@@ -80,14 +94,31 @@ export const verbIo = {
     }),
     output: z.object({ file: fileSchema }),
   },
+  render_pdf: {
+    input: z.strictObject({ target: pdfTargetSchema, channel }),
+    output: pdfExportReplySchema,
+  },
   resolve_context: {
-    input: z.object({ itemId: z.uuid() }),
+    input: z.object({ itemId: z.uuid(), channel }),
     output: z.object({
       instructions: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
       package: z.array(pageSummary),
       learnings: z.array(
         z.object({ page: pageSummary, confidence: evidenceLabelSchema, asOf: z.iso.date() }),
       ),
+      policies: z.array(
+        z.object({
+          page: pageSummary,
+          level: policyLevelSchema,
+          enforcement: policyEnforcementSchema,
+          effectiveFrom: z.iso.date(),
+          effectiveUntil: z.iso.date().nullable(),
+        }),
+      ),
+      decisions: z.array(
+        z.object({ page: pageSummary, level: policyLevelSchema, decidedOn: z.iso.date() }),
+      ),
+      measures: z.array(entityMeasureSchema).max(20),
     }),
   },
   query_entities: {
@@ -230,4 +261,8 @@ export const verbIo = {
     input: z.object({ harnessId: z.uuid() }),
     output: healthReportSchema,
   },
+  ...assistantVerbIo,
+  ...measureVerbIo,
+  render_chart: { input: renderChartInputSchema, output: renderedChartSchema },
+  ...storyVerbIo,
 } as const satisfies Record<VerbName, { input: z.ZodType; output: z.ZodType }>;

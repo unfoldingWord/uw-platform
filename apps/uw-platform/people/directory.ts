@@ -4,7 +4,14 @@ import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import { people, personAudit } from '@uw/db/schema';
 
-export const owns = ['people', 'person_audit', 'directory_entries', 'directory_private'] as const;
+export const owns = [
+  'people',
+  'person_audit',
+  'directory_entries',
+  'directory_private',
+  'staff_allocations',
+  'person_commitments',
+] as const;
 
 const ORG_EMAIL_SUFFIX = '@unfoldingword.org';
 
@@ -73,7 +80,7 @@ export async function lockPerson(db: Executor, personId: string): Promise<Person
 
 export type StatusChange = {
   readonly actor: Principal;
-  readonly action: 'approve' | 'decline';
+  readonly action: 'approve' | 'decline' | 'deactivate' | 'workspace_suspended';
   readonly traceId: string;
   readonly at: Date;
 };

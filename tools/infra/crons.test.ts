@@ -7,6 +7,7 @@ type Block = Record<string, unknown>;
 
 const registered = /export const GITHUB_SWEEP_CRON = '([^']+)';/;
 const minute = /export const MINUTE_CRON = '([^']+)';/;
+const hourly = /export const WORKSPACE_SUSPENSIONS_CRON = '([^']+)';/;
 const deployed = ['staging', 'production'] as const;
 
 function registeredCron(pattern: RegExp): string {
@@ -51,11 +52,16 @@ describe('GH-2 the deployed crons are the registered ones', () => {
     expect(cronsOf(environment('wrangler.go-live.toml', name))).toEqual([
       sweepCron(),
       registeredCron(minute),
+      registeredCron(hourly),
     ]);
   });
 
   it('registers the minute cron every minute', () => {
     expect(registeredCron(minute)).toBe('* * * * *');
+  });
+
+  it('registers the Workspace suspension sweep hourly', () => {
+    expect(registeredCron(hourly)).toBe('41 * * * *');
   });
 
   it('finds a cron in the live file only once the switch is on', () => {

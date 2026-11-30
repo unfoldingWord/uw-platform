@@ -78,6 +78,37 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
+  apps/uw-ingest:
+    dependencies:
+      '@octokit/webhooks-methods':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@uw/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@uw/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@uw/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      drizzle-orm:
+        specifier: ^0.45.3
+        version: 0.45.3(@cloudflare/workers-types@5.20260930.1)(@electric-sql/pglite@0.5.8)(postgres@3.4.9)
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: ^5.20260930.1
+        version: 5.20260930.1
+      '@types/node':
+        specifier: ^22.20.4
+        version: 22.20.4
+      wrangler:
+        specifier: ^4.144.0
+        version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@22.20.4)
+
   apps/uw-platform:
     dependencies:
       '@anthropic-ai/sdk':
@@ -167,6 +198,9 @@ importers:
       aws4fetch:
         specifier: 1.0.20
         version: 1.0.20
+      diff:
+        specifier: ^9.0.0
+        version: 9.0.0
       drizzle-orm:
         specifier: ^0.45.3
         version: 0.45.3(@cloudflare/workers-types@5.20260930.1)(@electric-sql/pglite@0.5.8)(postgres@3.4.9)
@@ -197,6 +231,9 @@ importers:
       partysocket:
         specifier: ^1.3.0
         version: 1.3.0
+      postal-mime:
+        specifier: 4.2.1
+        version: 4.2.1
       rehype-raw:
         specifier: ^7.0.0
         version: 7.0.0
@@ -236,6 +273,9 @@ importers:
       y-protocols:
         specifier: ^1.0.7
         version: 1.0.7(yjs@13.6.33)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
@@ -264,37 +304,6 @@ importers:
       jsdom:
         specifier: ^30.1.1
         version: 30.1.1
-      wrangler:
-        specifier: ^4.144.0
-        version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@22.20.4)
-
-  apps/uw-ingest:
-    dependencies:
-      '@octokit/webhooks-methods':
-        specifier: ^6.0.0
-        version: 6.0.0
-      '@uw/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@uw/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@uw/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      drizzle-orm:
-        specifier: ^0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20260930.1)(@electric-sql/pglite@0.5.8)(postgres@3.4.9)
-      hono:
-        specifier: ^4.13.16
-        version: 4.13.16
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: ^5.20260930.1
-        version: 5.20260930.1
-      '@types/node':
-        specifier: ^22.20.4
-        version: 22.20.4
       wrangler:
         specifier: ^4.144.0
         version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@22.20.4)
@@ -2526,6 +2535,10 @@ packages:
   devlop@1.1.0:
     resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
+  diff@9.0.0:
+    resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
+    engines: {node: '>=0.3.1'}
+
   dompurify@3.5.0:
     resolution: {integrity: sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==}
 
@@ -3612,6 +3625,10 @@ packages:
   pkce-challenge@5.0.1:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
     engines: {node: '>=16.20.0'}
+
+  postal-mime@4.2.1:
+    resolution: {integrity: sha512-uFQnu6TPJe5IGzj3ZIjzAYCk7qnVYM3KFvo0JpRFftJKtxJcUSMgTaWsIXDakTKfN71fUULhjNNVbNonim5f0Q==}
+    engines: {node: '>=20'}
 
   postcss@8.5.33:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
@@ -6456,6 +6473,8 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
+  diff@9.0.0: {}
+
   dompurify@3.5.0:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
@@ -7741,6 +7760,8 @@ snapshots:
   picomatch@4.0.7: {}
 
   pkce-challenge@5.0.1: {}
+
+  postal-mime@4.2.1: {}
 
   postcss@8.5.33:
     dependencies:

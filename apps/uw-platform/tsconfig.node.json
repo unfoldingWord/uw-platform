@@ -19,7 +19,16 @@
     "testing/knowledge.ts",
     "testing/credentials-world.ts",
     "testing/credentials-app.ts",
-    "testing/credentials-scene.ts"
+    "testing/credentials-scene.ts",
+    "testing/measure-world.ts",
+    "testing/measure-app.ts",
+    "testing/measure-scene.ts",
+    "testing/context-rig.ts",
+    "testing/turn-rig.ts",
+    "testing/turn-script.ts",
+    "testing/chart-app.ts",
+    "testing/story-app.ts",
+    "testing/story-exports.ts"
   ],
   "exclude": ["node_modules"]
 }

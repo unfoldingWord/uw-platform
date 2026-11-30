@@ -4,10 +4,17 @@ import { toString } from 'hast-util-to-string';
 import { SKIP, visit } from 'unist-util-visit';
 import { pageAddress, wikiParts, type Resolved } from './wiki-syntax.ts';
 import type { FileKind } from './file-video.ts';
+import { claimPanels } from './panel-embeds.ts';
 
 export type EmbedSource =
-  | { readonly kind: 'page'; readonly title: string; readonly bodyMd: string }
+  | {
+      readonly kind: 'page';
+      readonly title: string;
+      readonly bodyMd: string;
+      readonly version: number;
+    }
   | { readonly kind: 'denied' }
+  | { readonly kind: 'withheld' }
   | { readonly kind: 'missing' };
 
 export type RenderHooks = {
@@ -18,6 +25,8 @@ export type RenderHooks = {
 };
 
 type Nested = (source: string, depth: number) => Root;
+
+export const withheldNotice = 'This section is not cleared for this channel.';
 
 const DEEPEST_EMBED = 2;
 const WIKI = /!?\[\[([^\][\n]+)\]\]/g;
@@ -117,10 +126,13 @@ function embedded(image: Element, embedding: Embedding): Element | null {
   if (address === null) return null;
   const source = embedding.hooks.embed(address.id);
   if (source.kind === 'denied') return notice('You do not have access to this section.');
+  if (source.kind === 'withheld') return notice(withheldNotice);
   if (source.kind === 'missing') return notice('This section no longer exists.');
   const origin = element('p', { dataEmbedSource: '' }, [pageLink(address.id, source.title)]);
   if (embedding.depth >= DEEPEST_EMBED) return origin;
-  const section = sectionOf(embedding.nested(source.bodyMd, embedding.depth + 1), address.fragment);
+  const tree = embedding.nested(source.bodyMd, embedding.depth + 1);
+  claimPanels(tree, address.id);
+  const section = sectionOf(tree, address.fragment);
   if (section === null) return notice('This section no longer exists.');
   const body = section.filter((node): node is ElementContent => node.type !== 'doctype');
   return element('section', { dataEmbed: address.id }, [origin, ...body]);

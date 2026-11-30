@@ -37,9 +37,14 @@ export const actionGroups: readonly ActionGroup[] = [
         'To a page it may edit, for the page to show.',
       ),
       action(
+        'render_pdf',
+        'Make a PDF',
+        'Of a page, a saved view or a binder it may read, for a signed-in person to download.',
+      ),
+      action(
         'resolve_context',
         "Load an item's context",
-        "The stage's instructions, the item's pages and the learnings that apply.",
+        "The stage's instructions, the item's pages, and the learnings, policies and decisions that apply.",
       ),
     ],
   },
@@ -79,7 +84,7 @@ const grouped = new Set(actionGroups.flatMap((group) => group.actions.map((entry
 
 export function notBuiltActions(): readonly ActionWords[] {
   return verbRegistry
-    .filter((verb) => !verb.servedInV1)
+    .filter((verb) => !verb.servedInV1 && verb.group !== 'assistant')
     .map((verb) => action(verb.name, notBuiltWords[verb.name] ?? verb.name));
 }
 
@@ -112,6 +117,7 @@ const capabilityWords: Readonly<Record<CapabilityWord, string>> = {
   fix: 'Fix',
   iterate: 'Iterate',
   merge: 'Merge',
+  assist: 'Assist',
 };
 
 export const doesWords: Readonly<Record<CapabilityWord, string>> = {
@@ -121,6 +127,7 @@ export const doesWords: Readonly<Record<CapabilityWord, string>> = {
   fix: 'Fixes the findings on a pull request',
   iterate: 'Reads the measurements and drafts a revision',
   merge: 'Merges low-risk changes',
+  assist: 'Answers its person, and acts only within the closed low-risk set',
 };
 
 export const checkWords: Readonly<Record<ActivationCheckKey, string>> = {

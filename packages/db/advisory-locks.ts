@@ -4,6 +4,7 @@ export const advisoryLocks = {
   grantCommands: 'acl-grant-commands',
   pageReparenting: 'pages-reparenting',
   builtInCollections: 'collections-built-in',
+  measureRunSlots: 'measure-run-slots',
 } as const;
 
 export const lockKeyPrefixes: readonly string[] = [
@@ -17,6 +18,10 @@ export const lockKeyPrefixes: readonly string[] = [
   'harness-breaker',
   'harness-run-persona:',
   'zulip-topics:',
+  'assistant-request:',
+  'assistant-harness:',
+  'assistant-pool',
+  'jd-allocation:',
 ];
 
 export function githubRepoKey(repoId: number): string {

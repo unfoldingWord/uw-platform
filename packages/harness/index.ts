@@ -1,11 +1,13 @@
 export { effectPaths, walk, WalkError } from './walk.ts';
 export type { EffectPath, WalkPath, WalkStage, WalkStep } from './walk.ts';
 export { portNames } from './ports.ts';
+export { allowed } from './access.ts';
 export type * from './ports.ts';
 export { chooseInWindow, POSTING_REASONS, wakeRank } from './notify/rank.ts';
 export type { CooldownWindow } from './notify/rank.ts';
 export { createKernel } from './kernel.ts';
 export type { Kernel, KernelHealth } from './kernel.ts';
+export type { KernelSettings } from './kernel-settings.ts';
 export type { ViewReads } from './views/index.ts';
 export type {
   BoardCard,
@@ -49,6 +51,7 @@ export {
   notWiredCall,
   PortNotWiredError,
   ProviderMismatchError,
+  ZeroRetentionUnavailableError,
   RunTransitionError,
   storeRefusalOf,
   ToolOutsideToolsetError,
@@ -73,6 +76,7 @@ export { personaPageDraft, personasOf, templatePersonas } from './templates/pers
 export { bypassesShip } from './templates/fixtures/bypasses-ship.ts';
 export type { Caller } from './caller.ts';
 export type { Accepted, Detail, KernelOutcome, Refused } from './outcome.ts';
+export { accepted, refused } from './outcome.ts';
 export { readAllEvents } from './items/record.ts';
 export { foldItem, replay, ReplayError } from './items/fold.ts';
 export type { FoldableEvent } from './items/fold.ts';
@@ -118,7 +122,22 @@ export type { DelegatedExits } from './gates/delegated-exits.ts';
 export type { RefuteInput, Refuted } from './gates/refute.ts';
 export type { RefuteTally } from './views/refutes.ts';
 export type { FrameCounts, FrameHarness } from './views/frame.ts';
-export { DAILY_DAYS } from './views/look.ts';
+export { DAILY_DAYS, daysEnding } from './views/look.ts';
+export {
+  HISTORY_FOLD_LIMIT,
+  burndown,
+  cumulativeFlow,
+  cycleTimes,
+  foldHistories,
+} from './views/item-history.ts';
+export type {
+  BurnDay,
+  CycleDay,
+  FlowCount,
+  ItemHistory,
+  ItemHistoryRead,
+  StageStep,
+} from './views/item-history.ts';
 export type { DailyPoint, HeldItem, MyItems } from './views/look.ts';
 export { AGENT_HOLD_MS, PERSON_HOLD_MS, heldTooLong, holderOf } from './views/holder.ts';
 export type { Holder, HolderRole } from './views/holder.ts';
@@ -134,6 +153,19 @@ export { approverCovers, domainGrants, requiredResources } from './risk/domain-g
 export { protectedDirectories } from './risk/protected-directories.ts';
 export type { ProtectedDirectory } from './risk/protected-directories.ts';
 export { countedApprovals, shipRule } from './ship-rule.ts';
+export { resolvePolicies } from './policies/resolve.ts';
+export { templateDrift } from './policies/drift.ts';
+export { supersededDecisions } from './policies/decisions.ts';
+export type { DecisionFacts } from './policies/decisions.ts';
+export type { TemplateCopy, TemplateDrift, TemplateNow } from './policies/drift.ts';
+export type {
+  PolicyCandidate,
+  PolicyChain,
+  PolicyChainLink,
+  PolicyConflict,
+  PolicyResolution,
+  ResolvedPolicy,
+} from './policies/resolve.ts';
 export type { CountedApproval } from './ship-rule.ts';
 export { carriedCommits } from './gates/carry.ts';
 export { parseDeclaration, parseReviewProvider } from './github/declaration.ts';
@@ -161,3 +193,77 @@ export type { OpenDraft, StageControlsView } from './views/controls.ts';
 export type { AgentSummary, AgentsView, StandingPermission } from './views/agents.ts';
 export type { RunInput, RunMark, RunSpend, RunSummary, RunsView, RunView } from './views/runs.ts';
 export type { ActivationCheck, ActivationCheckKey } from './personas/checks.ts';
+export {
+  ASSISTANT_TOOLSET,
+  ASSISTANT_TURN_LIMIT,
+  ASSISTANT_VERBS,
+  assistantPersonaDraft,
+  assistantRole,
+  assistantTemplate,
+  classifyEffect,
+  emailSenderVerdict,
+  splitForward,
+  splitTranscript,
+  transcriptParts,
+  TRUSTED_AUTHSERV_ID,
+  privateAddress,
+  webAddressRefusal,
+  RESEARCH_PER_DAY,
+  RESEARCH_PER_REQUEST,
+  attendingPerson,
+  copiedToPerson,
+} from './assistants/index.ts';
+export type {
+  AssistantCommands,
+  AssistantLoop,
+  BudgetSet,
+  SetBudgetInput,
+  SettledLoop,
+  SweepInput,
+  Swept,
+  AssistantRole,
+  BeginInput,
+  CustomiseInput,
+  Delivered,
+  EffectClass,
+  Finished,
+  FinishInput,
+  ProvisionInput,
+  RecordedRequest,
+  RequestInput,
+  Turn,
+  AssistantOverview,
+  OverviewEffect,
+  OverviewProposal,
+  OverviewRequest,
+  Redacted,
+  Undone,
+  AdmitMailInput,
+  InboundMail,
+  MailAttachment,
+  MailHeader,
+  SenderVerdict,
+  SplitMail,
+  TranscriptSplit,
+  Proposed,
+  ProposeInput,
+  ProposalDecided,
+  ProposalDecideInput,
+  Expired,
+  ExpireInput,
+  WebAddressParts,
+  ResearchCounts,
+  FindFlightsInput,
+  FlightsFound,
+  ReadWebPageInput,
+  SearchWebInput,
+  WebPageRead,
+  WebSearched,
+} from './assistants/index.ts';
+export type { PersonaFixture, PersonaPageDraft } from './templates/personas.ts';
+export { suspendedInWorkspace } from './people/workspace-suspensions.ts';
+export type {
+  ActivePerson,
+  SuspensionScope,
+  WorkspaceAccount,
+} from './people/workspace-suspensions.ts';

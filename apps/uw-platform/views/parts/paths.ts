@@ -112,6 +112,34 @@ export function pageManagePath(pageId: string): string {
   return `${pagePath(pageId)}/manage`;
 }
 
+export function pageSuggestionPath(pageId: string, suggestionId: string): string {
+  return `${pagePath(pageId)}/suggestions/${segment(suggestionId)}`;
+}
+
+export function pageConfirmPath(pageId: string): string {
+  return `${pagePath(pageId)}/confirm`;
+}
+
+export function pagePolicyPath(pageId: string): string {
+  return `${pagePath(pageId)}/policy`;
+}
+
+export function wikiPoliciesPath(): string {
+  return '/wiki/policies';
+}
+
+export function pageReviewSetPath(pageId: string, reviewSetId: string): string {
+  return `${pagePath(pageId)}/review-sets/${segment(reviewSetId)}`;
+}
+
+export function pageReviewNewPath(pageId: string): string {
+  return `${pagePath(pageId)}/review-sets/new`;
+}
+
+export function pageMarkedExportPath(pageId: string): string {
+  return `${pageExportPath(pageId)}?mode=marked`;
+}
+
 export function pageVersionPath(pageId: string, version: number): string {
   return `${pagePath(pageId)}/versions/${String(version)}`;
 }
@@ -211,4 +239,70 @@ export function crosswalkCellPath(area: string, tier: string): string {
 
 export function crosswalkNodePath(nodeId: string): string {
   return `/crosswalk/nodes/${segment(nodeId)}`;
+}
+
+export function myAssistantPath(personId: string | null = null): string {
+  return personId === null ? '/assistant' : `/assistant?person=${encodeURIComponent(personId)}`;
+}
+
+export function myAssistantPairingPath(): string {
+  return '/assistant/pairing';
+}
+
+export function measuresPath(): string {
+  return '/measures';
+}
+
+export function measureJsonPath(measureId: string): string {
+  return `/api/measures/${segment(measureId)}`;
+}
+
+export function dashboardJsonPath(dashboardId: string, hostPageId: string | null = null): string {
+  const host = hostPageId === null ? '' : `?host=${segment(hostPageId)}`;
+  return `/api/measures/dashboards/${segment(dashboardId)}${host}`;
+}
+
+export function panelCsvPath(
+  dashboardId: string,
+  index: number,
+  hostPageId: string | null,
+): string {
+  const host = hostPageId === null ? '' : `?host=${segment(hostPageId)}`;
+  return `/api/measures/dashboards/${segment(dashboardId)}/panels/${String(index)}${host}`;
+}
+
+export type ChartFileFormat = 'svg' | 'png' | 'csv' | 'json';
+
+export function chartsPath(): string {
+  return '/charts';
+}
+
+export function chartPath(key: string, harnessId: string | null = null): string {
+  const query = harnessId === null ? '' : `?harnessId=${segment(harnessId)}`;
+  return `/charts/${segment(key)}${query}`;
+}
+
+export function chartFilePath(
+  key: string,
+  harnessId: string | null,
+  format: ChartFileFormat,
+): string {
+  const scope = harnessId === null ? '' : `harnessId=${segment(harnessId)}&`;
+  return `/api/charts/${segment(key)}?${scope}format=${format}`;
+}
+
+export function storiesPath(): string {
+  return '/stories';
+}
+
+export function storyCommandsPath(): string {
+  return '/api/stories/commands';
+}
+
+export function teamChartsPath(): string {
+  return '/team-charts';
+}
+
+export function teamCommandsPath(): string {
+  return '/api/team/commands';
 }

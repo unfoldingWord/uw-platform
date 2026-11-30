@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { schemaRegistry } from './registry.ts';
 import { verbIo } from './verb-io.ts';
 import { FORBIDDEN_VERBS, verbNames, type VerbName } from './verb-names.ts';
@@ -25,6 +26,25 @@ function judge(name: VerbName, side: Side): void {
   expect(invalid.filter((value) => schema.safeParse(value).success)).toEqual([]);
 }
 
+const measureVerbs = [
+  'save_measure',
+  'save_dashboard',
+  'run_measure',
+  'read_measure_run',
+  'read_metric',
+  'read_observations',
+  'preview_dashboard',
+];
+
+const storyVerbs = [
+  'add_story_expression',
+  'update_story_expression',
+  'read_story',
+  'list_stories',
+];
+
+const measureAndChartVerbs = [...measureVerbs, 'render_chart'];
+
 function names(): string[] {
   return verbRegistry.map((entry) => entry.name);
 }
@@ -33,28 +53,44 @@ function groupOf(name: string): string | undefined {
   return findVerb(name)?.group;
 }
 
+const firstVerbs = [
+  'search_pages',
+  'read_page',
+  'write_page',
+  'attach_file',
+  'render_pdf',
+  'resolve_context',
+  'query_entities',
+  'create_task',
+  'read_collection',
+  'read_view',
+  'create_row',
+  'set_property',
+  'list_gifts',
+  'create_draft_journal_entry',
+  'poll_queue',
+  'claim_item',
+  'submit_to_gate',
+  'record_run_step',
+  'get_health',
+  'set_reminder',
+  'cancel_reminder',
+  'list_reminders',
+  'read_my_calendar',
+  'find_free_time',
+  'hold_time',
+  'release_hold',
+  'propose_email',
+  'propose_invite',
+  'propose_page_append',
+  'search_web',
+  'read_web_page',
+  'find_flights',
+];
+
 describe('CT-2 the verb registry', () => {
-  it('registers the thirteen verbs of PRD section 8.2, attach_file and the four collection verbs', () => {
-    expect(names()).toEqual([
-      'search_pages',
-      'read_page',
-      'write_page',
-      'attach_file',
-      'resolve_context',
-      'query_entities',
-      'create_task',
-      'read_collection',
-      'read_view',
-      'create_row',
-      'set_property',
-      'list_gifts',
-      'create_draft_journal_entry',
-      'poll_queue',
-      'claim_item',
-      'submit_to_gate',
-      'record_run_step',
-      'get_health',
-    ]);
+  it('registers the thirteen verbs of PRD section 8.2, attach_file, render_pdf, the four collection verbs, the thirteen assistant verbs, the seven measure verbs, render_chart and the four story verbs', () => {
+    expect(names()).toEqual([...firstVerbs, ...measureAndChartVerbs, ...storyVerbs]);
     expect(names()).toEqual([...verbNames]);
   });
 
@@ -67,9 +103,25 @@ describe('CT-2 the verb registry', () => {
     expect(findVerb('resolve_policies')).toBeUndefined();
   });
 
-  it('serves every verb in v1 except the two role-gated ones', () => {
+  it('serves every verb in v1 except the two role-gated ones and the assistant ones', () => {
     const unserved = verbRegistry.filter((entry) => !entry.servedInV1).map((entry) => entry.name);
-    expect(unserved).toEqual(['list_gifts', 'create_draft_journal_entry']);
+    expect(unserved).toEqual([
+      'list_gifts',
+      'create_draft_journal_entry',
+      'set_reminder',
+      'cancel_reminder',
+      'list_reminders',
+      'read_my_calendar',
+      'find_free_time',
+      'hold_time',
+      'release_hold',
+      'propose_email',
+      'propose_invite',
+      'propose_page_append',
+      'search_web',
+      'read_web_page',
+      'find_flights',
+    ]);
   });
 
   it('declares every grant in a shape verbGrantSchema accepts', () => {
@@ -87,11 +139,117 @@ describe('CT-2 the verb registry', () => {
   });
 });
 
+describe('#198 render_pdf in the verb registry', () => {
+  it('#198 registers render_pdf as a viewer verb on pages and context', () => {
+    expect(findVerb('render_pdf')?.group).toBe('pages_and_context');
+    expect(findVerb('render_pdf')?.grant).toEqual({ scope: 'resource_area', role: 'viewer' });
+  });
+
+  it('#198 gives render_pdf no field that could name a recipient or a destination', () => {
+    const target = { kind: 'page', pageId: '00000000-0000-4000-8000-000000000001' };
+    const input = verbIo.render_pdf.input;
+    expect(input.safeParse({ target }).success).toBe(true);
+    for (const field of ['recipient', 'url', 'email', 'to']) {
+      expect(input.safeParse({ target, [field]: 'someone@example.org' }).success).toBe(false);
+    }
+  });
+});
+
+describe('ADR 0036 the measure verbs in the verb registry', () => {
+  it('ADR 0036 lets an editor save and run a measure, and a viewer read and preview', () => {
+    const grants = measureVerbs.map((name) => [name, findVerb(name)?.grant?.role]);
+    expect(grants).toEqual([
+      ['save_measure', 'editor'],
+      ['save_dashboard', 'editor'],
+      ['run_measure', 'editor'],
+      ['read_measure_run', 'viewer'],
+      ['read_metric', 'viewer'],
+      ['read_observations', 'viewer'],
+      ['preview_dashboard', 'viewer'],
+    ]);
+  });
+
+  it('ADR 0036 has no verb that starts a trial, activates or makes a dashboard active', () => {
+    const words = verbRegistry.filter((entry) => /trial|activat/.test(entry.name));
+    expect(words).toEqual([]);
+  });
+
+  it('ADR 0036 gives run_measure no field that could name a tool, a command or a host', () => {
+    const input = verbIo.run_measure.input;
+    const measureId = '00000000-0000-4000-8000-000000000001';
+    expect(input.safeParse({ measureId }).success).toBe(true);
+    for (const field of ['package', 'command', 'address', 'host', 'kind']) {
+      expect(input.safeParse({ measureId, [field]: 'x' }).success).toBe(false);
+    }
+  });
+
+  it('ADR 0036 saves a measure from typed fields, never from frontmatter the agent writes', () => {
+    const input = verbIo.save_measure.input;
+    const fields = Object.keys(z.toJSONSchema(input).properties ?? {});
+    expect(fields).toContain('measure');
+    expect(fields).not.toContain('frontmatter');
+  });
+});
+
+describe('#199 render_chart in the verb registry', () => {
+  it('#199 lets a viewer draw a chart, under the read of the workflow its query reads', () => {
+    expect(findVerb('render_chart')?.group).toBe('records');
+    expect(findVerb('render_chart')?.grant).toEqual({ scope: 'resource_area', role: 'viewer' });
+  });
+
+  it('#199 offers the agent a typed object, so its tool schema is an object', () => {
+    expect(z.toJSONSchema(verbIo.render_chart.input)).toMatchObject({ type: 'object' });
+  });
+});
+
+const storyId = '00000000-0000-4000-8000-000000004101';
+const fields = {
+  title: 'The well, told on social media',
+  format: 'social_post',
+  venue: 'Social media',
+  channel: 'public',
+  url: 'https://social.example.org/posts/1',
+  language: null,
+  publishedOn: '2026-11-02',
+  excerpt: null,
+};
+const telling = { storyId, ...fields };
+
+describe('ADR 0041 the story verbs in the verb registry', () => {
+  it('ADR 0041 lets an editor add and change an expression and a reader read and list stories', () => {
+    const grants = storyVerbs.map((name) => [name, findVerb(name)?.grant ?? null]);
+    expect(grants).toEqual([
+      ['add_story_expression', { scope: 'resource_area', role: 'editor' }],
+      ['update_story_expression', { scope: 'resource_area', role: 'editor' }],
+      ['read_story', { scope: 'resource_area', role: 'viewer' }],
+      ['list_stories', null],
+    ]);
+  });
+
+  it('ADR 0041 has no verb that confirms an expression, sets a level or records consent', () => {
+    const words = verbRegistry.filter((entry) => /confirm|level|consent|retire/.test(entry.name));
+    expect(words).toEqual([]);
+  });
+
+  it('ADR 0041 refuses a status, a level, a consent or an adder on an expression an agent sends', () => {
+    const add = verbIo.add_story_expression.input;
+    expect(add.safeParse(telling).success).toBe(true);
+    for (const field of ['status', 'level', 'consentReference', 'addedBy', 'decidedBy']) {
+      expect(add.safeParse({ ...telling, [field]: 'confirmed' }).success).toBe(false);
+    }
+    const update = verbIo.update_story_expression.input;
+    expect(update.safeParse({ ...fields, expressionId: storyId }).success).toBe(true);
+    expect(
+      update.safeParse({ ...fields, expressionId: storyId, status: 'confirmed' }).success,
+    ).toBe(false);
+  });
+});
+
 describe('CT-2 the verb manifest is contract data', () => {
   it('is plain JSON-serialisable contract data', () => {
     const manifest = verbManifest();
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
-    expect(manifest).toHaveLength(18);
+    expect(manifest).toHaveLength(44);
   });
 
   it('serialises the registry with its Zod schemas stripped', () => {

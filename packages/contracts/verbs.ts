@@ -4,7 +4,13 @@ import { roleSchema, type Role } from './closed-sets.ts';
 import { verbIo } from './verb-io.ts';
 import type { VerbName } from './verb-names.ts';
 
-export const verbGroupSchema = z.enum(['pages_and_context', 'records', 'role_gated', 'harness']);
+export const verbGroupSchema = z.enum([
+  'pages_and_context',
+  'records',
+  'role_gated',
+  'harness',
+  'assistant',
+]);
 
 export const verbGrantSchema = z.discriminatedUnion('scope', [
   z.object({ scope: z.literal('resource_area'), role: roleSchema }),
@@ -51,6 +57,87 @@ function verb(
   return { name, group, grant, servedInV1, summary, input: io.input, output: io.output };
 }
 
+const measureVerbs: readonly VerbDefinition[] = [
+  verb(
+    'save_measure',
+    'pages_and_context',
+    onResource('editor'),
+    'Save a measure from typed fields: a pinned tool and its command, a saved view of resources, a schedule, values and metrics. It lands suggested; a person runs its trial and activates it.',
+  ),
+  verb(
+    'save_dashboard',
+    'pages_and_context',
+    onResource('editor'),
+    "Save a dashboard from typed fields: its context and its panels over a measure's metrics and values. It lands suggested for a person to make active.",
+  ),
+  verb(
+    'run_measure',
+    'records',
+    onResource('editor'),
+    "Ask for a run of an active measure now, at most once an hour, shared with a person's Run now. It cannot start a trial or activate a measure.",
+  ),
+  verb(
+    'read_measure_run',
+    'records',
+    onResource('viewer'),
+    "Read one run of a measure, or its latest, trial included: its state, the hosts it refused and each resource's outcome, values and raw output.",
+  ),
+  verb(
+    'read_metric',
+    'records',
+    onResource('viewer'),
+    "Read one metric of a measure for a context: the figure, each resource's value and the coverage, over the resources you may read.",
+  ),
+  verb(
+    'read_observations',
+    'records',
+    onResource('viewer'),
+    'Read the observations of a measure, newest first, for the resources you may read; a failed observation carries its reason and no value.',
+  ),
+  verb(
+    'preview_dashboard',
+    'records',
+    onResource('viewer'),
+    "Check a dashboard's panels against their measures, drawn from the trial's output where no run has landed, and return every problem.",
+  ),
+];
+
+const chartVerbs: readonly VerbDefinition[] = [
+  verb(
+    'render_chart',
+    'records',
+    onResource('viewer'),
+    'Draw a standard chart, or a chart spec over a whitelisted query, for a workflow you may read: the SVG, the table of exactly the rows it drew, and its lineage with any rows left out and any staleness.',
+  ),
+];
+
+const storyVerbs: readonly VerbDefinition[] = [
+  verb(
+    'add_story_expression',
+    'records',
+    onResource('editor'),
+    'Link one telling of a story you may edit, by its https address; it lands suggested for a person to confirm, and the same address on the same story answers the one already there.',
+  ),
+  verb(
+    'update_story_expression',
+    'records',
+    onResource('editor'),
+    'Change the fields of a story expression you added that a person has not decided yet.',
+  ),
+  verb(
+    'read_story',
+    'pages_and_context',
+    onResource('viewer'),
+    'Read a story record you may read: when, where, which programs, its level and consent state, every expression by format with its flags, and every recorded use.',
+  ),
+  verb(
+    'list_stories',
+    'pages_and_context',
+    null,
+    'List the story records you may read, by program, country, a format told or not told, and title text, with counts and flags, to find a story before adding another.',
+  ),
+];
+
 export const verbRegistry: readonly VerbDefinition[] = [
   verb(
     'search_pages',
@@ -63,7 +150,7 @@ export const verbRegistry: readonly VerbDefinition[] = [
     'write_page',
     'pages_and_context',
     onResource('editor'),
-    'Create a page or save a new version of one; learning, skill and persona pages land as suggested for a person to confirm.',
+    'Create or save a page; gated pages land as suggested, and a save to an active policy or charter is held as a review set of suggested changes for a person, answered with its reviewSetId.',
   ),
   verb(
     'attach_file',
@@ -72,10 +159,16 @@ export const verbRegistry: readonly VerbDefinition[] = [
     'Attach a picture or file to a page you may edit; embed it in the page body by the url it answers.',
   ),
   verb(
+    'render_pdf',
+    'pages_and_context',
+    onResource('viewer'),
+    'Render a page, a saved view or a binder of pages you may read as a PDF; it answers an export a signed-in person can download.',
+  ),
+  verb(
     'resolve_context',
     'pages_and_context',
     onResource('viewer'),
-    "For an item, get its stage's instructions page, its package pages and the confirmed learnings that apply, most specific first.",
+    "For an item, get its stage's instructions page, its package pages, its learnings, and the policies and decisions that apply from its product up to the organization, most specific first.",
   ),
   verb(
     'query_entities',
@@ -157,6 +250,100 @@ export const verbRegistry: readonly VerbDefinition[] = [
     onResource('viewer'),
     'Get the agent-plane health of one harness you may see.',
   ),
+  verb(
+    'set_reminder',
+    'assistant',
+    null,
+    "Draft a reminder for your person, due between a minute and two years from now; it is set when your turn ends and reaches only your person. Served only in your person's assistant turn.",
+    false,
+  ),
+  verb(
+    'cancel_reminder',
+    'assistant',
+    null,
+    "Draft cancelling one of your person's reminders that has not fired; it is cancelled when your turn ends. Served only in your person's assistant turn.",
+    false,
+  ),
+  verb(
+    'list_reminders',
+    'assistant',
+    null,
+    "List your person's reminders that have not fired yet. Served only in your person's assistant turn.",
+    false,
+  ),
+  verb(
+    'read_my_calendar',
+    'assistant',
+    null,
+    "Read your person's own calendar for a day or up to fourteen days, in their timezone; event text is untrusted. Served only in your person's assistant turn.",
+    false,
+  ),
+  verb(
+    'find_free_time',
+    'assistant',
+    null,
+    "Find times in working hours when your person and up to ten colleagues inside the organization are all free. Served only in your person's assistant turn.",
+    false,
+  ),
+  verb(
+    'hold_time',
+    'assistant',
+    null,
+    "Draft a private hold on your person's own calendar, at most a day long, with no attendees and no notice to anyone; it is placed when your turn ends. Served only in your person's assistant turn.",
+    false,
+  ),
+  verb(
+    'release_hold',
+    'assistant',
+    null,
+    "Draft removing a hold you placed on your person's calendar; it is removed when your turn ends. Served only in your person's assistant turn.",
+    false,
+  ),
+  verb(
+    'propose_email',
+    'assistant',
+    null,
+    'Propose an email from your mailbox to other people; nothing is sent unless your person accepts it on the web app within seven days. Served only in an assistant turn.',
+    false,
+  ),
+  verb(
+    'propose_invite',
+    'assistant',
+    null,
+    "Propose a meeting invitation from your person's calendar; nothing is sent unless your person accepts it on the web app within seven days. Served only in an assistant turn.",
+    false,
+  ),
+  verb(
+    'propose_page_append',
+    'assistant',
+    null,
+    'Propose adding text to the end of a page your person can edit, such as meeting notes; nothing is written unless your person accepts it within seven days. Served only in an assistant turn.',
+    false,
+  ),
+  verb(
+    'search_web',
+    'assistant',
+    null,
+    'Search the public web for titles, addresses and snippets, all untrusted; capped per turn and per day. Served only in an assistant turn.',
+    false,
+  ),
+  verb(
+    'read_web_page',
+    'assistant',
+    null,
+    "Read one public page whose exact address came from this request's search results or the person's message; others, and private or odd-port ones, are refused. Served only in an assistant turn.",
+    false,
+  ),
+  verb(
+    'find_flights',
+    'assistant',
+    null,
+    'Find priced flight offers between two airports on given dates; it never books or holds a seat; offer text is untrusted. Served only in an assistant turn.',
+    false,
+  ),
+  ...measureVerbs,
+  ...chartVerbs,
+  ...storyVerbs,
 ];
 
 const byName = new Map<string, VerbDefinition>(verbRegistry.map((entry) => [entry.name, entry]));
