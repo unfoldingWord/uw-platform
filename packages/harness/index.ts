@@ -21,6 +21,8 @@ export type {
   EpicNode,
   FlowStage,
   FlowView,
+  AutomationCost,
+  WorkflowFlow,
   GateRow,
   HarnessCursor,
   NotReady,

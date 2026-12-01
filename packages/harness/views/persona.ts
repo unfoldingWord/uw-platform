@@ -17,6 +17,7 @@ import { formatDate } from '@uw/core/dates';
 import { allowed, isAgent, readsDelegation } from '../access.ts';
 import type { Caller } from '../caller.ts';
 import { accepted, refused, type KernelOutcome } from '../outcome.ts';
+import { budgetSpent, monthWindows, spentMinorOf } from '../runs/budget.ts';
 import { activationChecks, type ActivationCheck } from '../personas/checks.ts';
 import { toolsetOptions } from '../personas/toolset-options.ts';
 import type { PersonaFrontmatter } from '../personas/types.ts';
@@ -58,6 +59,8 @@ export type PersonaDashboard = {
     readonly currency: 'USD';
     readonly subscriptionTokens: number;
     readonly budgetMinor: number;
+    readonly monthMinor: number;
+    readonly budgetSpent: boolean;
   };
   readonly escalation: { readonly ended: number; readonly escalated: number };
   readonly gateRefusals: number;
@@ -200,7 +203,7 @@ function checksOf(scene: Scene, canEdit: boolean, at: Date) {
   });
 }
 
-async function figures(tx: StoreTransaction, scene: Scene, since: Date) {
+async function figures(tx: StoreTransaction, scene: Scene, since: Date, at: Date) {
   const identity = scene.frontmatter.identity;
   const harnessId = scene.harness.id;
   const day = await tx.harnessRuns.read.personaDay({ identity, harnessId, since });
@@ -217,7 +220,19 @@ async function figures(tx: StoreTransaction, scene: Scene, since: Date) {
     since: null,
     limit: LAST_RUNS,
   });
-  return { day, events, last };
+  const month = await tx.harnessRuns.read.spendFor({
+    harnessId,
+    persona: identity,
+    since: monthWindows(at).month,
+    until: null,
+  });
+  return { day, events, last, monthMinor: spentMinorOf(month) };
+}
+
+function budgetOf(frontmatter: PersonaFrontmatter, monthMinor: number) {
+  const budgetMinor = frontmatter.budget.monthly_minor;
+  const hosted = frontmatter.run_shape === 'workflow-run';
+  return { budgetMinor, monthMinor, budgetSpent: hosted && budgetSpent(monthMinor, budgetMinor) };
 }
 
 async function refutesOf(
@@ -252,7 +267,7 @@ export async function personaView(
   const scene = await sceneOf(ports, tx, caller, pageId, at);
   if (scene === null) return refused('page_not_found', { pageId });
   const since = startOfDay(at);
-  const { day, events, last } = await figures(tx, scene, since);
+  const { day, events, last, monthMinor } = await figures(tx, scene, since, at);
   const counts = (name: EventName) => events.get(name) ?? 0;
   const { page, frontmatter } = scene;
   const able = abilities(scene, at);
@@ -274,7 +289,7 @@ export async function personaView(
       computeMinor: day.computeMinor,
       currency: 'USD',
       subscriptionTokens: day.subscriptionTokens,
-      budgetMinor: frontmatter.budget.monthly_minor,
+      ...budgetOf(frontmatter, monthMinor),
     },
     escalation: { ended: day.ended, escalated: day.escalated + counts('handed_to_person') },
     gateRefusals: counts('gate_refused_to_agent') + counts('checks_failed'),

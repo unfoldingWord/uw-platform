@@ -280,6 +280,18 @@ _Avoid_: sandbox mode, cloud Builder
 The spend guard over AI Gateway's cost: it holds new hosted claims at 75 percent of the cap and hibernates running hosted runs at 90.
 _Avoid_: budget, limiter
 
+**Persona budget**:
+A hosted persona's monthly spend allowance, `budget.monthly_minor` on its page: once the metered and compute cost of its runs on the workflow since the first of the UTC month reaches it, it starts and claims no hosted run until the month turns (`persona_budget_spent`). Zero allows no hosted run.
+_Avoid_: quota, limit, cap (the cap is the breaker's)
+
+**Workflow budget**:
+An optional monthly spend allowance on one workflow, set or cleared by an area admin: once the cost of every run of the workflow this month reaches it, no hosted run starts there until the month turns (`workflow_budget_spent`). Without one, only the breaker's cap applies.
+_Avoid_: harness quota, project budget (that is the budget module's)
+
+**Automation cost**:
+What every run of one workflow cost this month and last month, metered model and compute cost apart from subscription tokens, shown on its Flow screen against its workflow budget.
+_Avoid_: AI spend (that is the breaker's reading over the whole platform), run cost
+
 **Egress proxy**:
 The platform hook a sandbox's outbound traffic passes through: it injects the model key, routes the MCP host, and refuses everything else.
 _Avoid_: firewall, gateway (that is a Store gateway or AI Gateway)

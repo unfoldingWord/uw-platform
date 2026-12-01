@@ -63,6 +63,22 @@ function Property(props: { readonly label: string; readonly children: Child }) {
   );
 }
 
+function MonthlyBudget(props: { readonly dashboard: PersonaDashboard }) {
+  const { spend } = props.dashboard;
+  const money = (amountMinor: number) => formatMoney({ amountMinor, currency: spend.currency });
+  return (
+    <span data-persona-budget class="flex min-w-0 flex-col gap-1">
+      <span>{money(spend.budgetMinor)}</span>
+      <span class="text-text-3">{`${money(spend.monthMinor)} spent this month`}</span>
+      {spend.budgetSpent ? (
+        <span data-budget-spent>
+          <Badge tone="held">Budget spent: it starts no hosted run until next month</Badge>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function Owner(props: { readonly owner: string; readonly holding: Holding | null }) {
   const { holding } = props;
   if (holding === null) return null;
@@ -101,7 +117,7 @@ function Rail(props: { readonly dashboard: PersonaDashboard; readonly holding: H
         <span class="font-mono break-all">{frontmatter.model}</span>
       </Property>
       <Property label="Monthly budget">
-        {formatMoney({ amountMinor: frontmatter.budget.monthly_minor, currency: 'USD' })}
+        <MonthlyBudget dashboard={dashboard} />
       </Property>
     </div>
   );

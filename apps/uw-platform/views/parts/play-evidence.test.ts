@@ -61,3 +61,32 @@ describe('MD-6 the play-by-play shows a delegated merge', () => {
     });
   });
 });
+
+describe('HE-11 HE-12 the play-by-play shows a budget refusal in place', () => {
+  it('HE-11 says which budget was spent, by whom, how much against how much', () => {
+    const event = eventSchema.parse({
+      eventId: '00000000-0000-4000-8000-0000000000f2',
+      harnessId: '00000000-0000-4000-8000-0000000000e2',
+      itemId: '00000000-0000-4000-8000-0000000000e3',
+      name: 'budget_refused',
+      position: 8,
+      at: '2026-10-15T09:02:00.000Z',
+      actor: 'agent:builder',
+      evidence: {
+        why: 'persona_budget_spent',
+        persona: 'agent:builder',
+        spentMinor: 1250,
+        budgetMinor: 1000,
+        currency: 'USD',
+      },
+      traceId: '00000000-0000-4000-8000-0000000000e6',
+      requestId: null,
+    });
+    expect(evidenceOf(event).facts).toEqual([
+      { label: 'Reason', value: 'Persona budget spent' },
+      { label: 'Persona', value: 'agent:builder' },
+      { label: 'Spent this month', value: '$12.50' },
+      { label: 'Monthly budget', value: '$10.00' },
+    ]);
+  });
+});

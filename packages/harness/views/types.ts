@@ -12,7 +12,7 @@ import type {
   Stage,
   StageBracket,
 } from '@uw/contracts';
-import type { Delegation, RunRow } from '../ports.ts';
+import type { Delegation, RunRow, RunSpend } from '../ports.ts';
 import type { RefuteTally } from './refutes.ts';
 
 type KeyedRefuteTally = RefuteTally & {
@@ -40,6 +40,15 @@ export type FlowView = {
   readonly stages: readonly FlowStage[];
   readonly capped: boolean;
 };
+export type AutomationCost = {
+  readonly month: RunSpend;
+  readonly previous: RunSpend;
+  readonly monthStart: Date;
+  readonly previousStart: Date;
+  readonly budgetMinor: number | null;
+  readonly currency: 'USD';
+};
+export type WorkflowFlow = FlowView & { readonly automation: AutomationCost };
 export type PhaseCount = { readonly phase: StageBracket; readonly count: number };
 export type QueueCard = {
   readonly harness: Harness;

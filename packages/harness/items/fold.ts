@@ -234,6 +234,8 @@ export const unchangedNames: ReadonlySet<EventName> = new Set<EventName>([
   'harness_paused',
   'harness_resumed',
   'hosted_builder_set',
+  'workflow_budget_set',
+  'budget_refused',
   'fix_claimed',
   'fix_claim_set',
   'title_set',

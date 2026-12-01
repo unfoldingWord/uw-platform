@@ -17,6 +17,7 @@ import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.
 import type { Delegation, Ports, StoreTransaction } from '../ports.ts';
 import { engineDescriptor } from '../engines.ts';
 import { spendRefusal } from '../runs/breaker-level.ts';
+import { budgetRefusal } from '../runs/budget.ts';
 import { activePersonaOn, personaIdentityFor } from '../personas/projection.ts';
 import { personaPageOf } from '../runs/persona.ts';
 import { endRunDrafts, stopWorkflows } from '../runs/ends.ts';
@@ -134,10 +135,19 @@ async function hostedBuilderRefusal(
   return refused('hosted_builder_off', { harnessId: harness.id });
 }
 
-async function bareRefusal(tx: StoreTransaction, scene: Scene): Promise<Refused | null> {
+async function bareRefusal(
+  tx: StoreTransaction,
+  scene: Scene,
+  item: ItemState,
+): Promise<Refused | null> {
   const { caller, harness, context } = scene;
-  if (!bareAgent(caller.actor.identity)) return null;
-  return (await hostedBuilderRefusal(tx, caller, harness)) ?? (await spendRefusal(tx, context.at));
+  const identity = caller.actor.identity;
+  if (!bareAgent(identity)) return null;
+  return (
+    (await hostedBuilderRefusal(tx, caller, harness)) ??
+    (await spendRefusal(tx, context.at)) ??
+    (await budgetRefusal(tx, context, { item, harness, identity }))
+  );
 }
 
 async function dispatchGuard(tx: StoreTransaction, scene: Scene): Promise<Refused | null> {
@@ -150,7 +160,7 @@ async function heldRefusal(
   item: ItemState,
 ): Promise<Refused | null> {
   return (
-    (await bareRefusal(tx, scene)) ??
+    (await bareRefusal(tx, scene, item)) ??
     (await personHoldRefusal(tx, scene.caller, item)) ??
     (await blockedRefusal(tx, scene.caller, item)) ??
     (await dispatchGuard(tx, scene))

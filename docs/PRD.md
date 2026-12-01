@@ -538,7 +538,7 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 - **An answer the platform cannot read is not a verdict.** When a scout or review answer carries no verdict the code can read, the run asks once more. If it still cannot be read, the item goes to a person with that reason, recorded apart from a held premise and never counted as one; an unreadable review never counts as a review of the head (#269, #270).
 - **Learnings and skills** are page types. A learning carries a confidence, an as-of date, what it supersedes, a review date, a kind and the decisions it modifies; a newer learning that supersedes a live one flags the contradiction, marked on its page and counted on Health until the older one is retired. Stale inferred and assumed learnings are listed on Health, each linked to its page, where a person says it still holds or retires it. A skill page downloads as `SKILL.md`, and a `SKILL.md` can be added as a suggested skill page.
 - **A person can refute a finding.** Refutations feed a refute rate for each Reviewer, shown on its page and on Health.
-- **The agent's page** shows its job card (its actions in plain words, where it runs, engine, model, budget, instructions) and its dashboard: runs, spend, escalations, refusals, writes, last play-by-plays and the delegations it runs under. Beside the instructions it shows, read-only, the step prompts the platform gives its runs, read from the same source the runs use (#273).
+- **The agent's page** shows its job card (its actions in plain words, where it runs, engine, model, budget and this month's spend against it, instructions) and its dashboard: runs, spend, escalations, refusals, writes, last play-by-plays and the delegations it runs under. Beside the instructions it shows, read-only, the step prompts the platform gives its runs, read from the same source the runs use (#273).
 
 #### GitHub facts and intake
 
@@ -687,6 +687,9 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | HE-8 | A hosted sandbox Builder needs hosted Builder turned on for the workflow by an area admin; the sandbox holds no key and no state. | Must |
 | HE-9 | A second Reviewer in a container, on a distinct provider, supplies the second approval for high items. | Must |
 | HE-10 | The managed-agent engine is reserved and refuses with a closed reason. | Later |
+| HE-11 | A hosted persona whose month-to-date run cost has reached its monthly budget (zero included) starts and claims no hosted run, refused `persona_budget_spent`, recorded once on the item and shown on its page. | Must |
+| HE-12 | An area admin sets or clears a workflow's monthly budget; once the workflow's month-to-date run cost reaches it, no hosted run starts there, refused `workflow_budget_spent` and recorded on the item. | Must |
+| HE-13 | The Flow screen shows the workflow's automation cost this month and last month, metered apart from subscription tokens, against its budget. | Must |
 
 **Reaching a person (NT)**
 
@@ -1321,7 +1324,7 @@ Issue: #153, #154, #155; the quarterly access review under #203. Rules: ADR 0015
 - **Guided discovery.** An intake persona interviews the requester in plain questions and writes an evidence ledger as it goes, each entry marked observed, confirmed, inferred, assumed or unknown. A planning pass turns the ledger into a scoped item, and integrity checks reconcile what the persona says against what the records hold.
 - **Scout before build.** On anything non-trivial an agent first verifies the item's premise against current data and code, gathers context and estimates scope. The work that follows starts from a premise that holds.
 
-**Durable runs.** Each claim of an item runs as checkpointed steps that retry from the step that failed and resume across a deploy. A long wait at a human gate costs nothing. Every run records its model, tokens, cost and duration against the item, so each workflow shows what its automation costs.
+**Durable runs.** Each claim of an item runs as checkpointed steps that retry from the step that failed and resume across a deploy. A long wait at a human gate costs nothing. Every run records its model, tokens, cost and duration against the item, so each workflow shows what its automation costs. The Flow screen shows what every run of the workflow cost this month and last month, metered cost apart from subscription tokens, against the workflow's budget, and an area admin changes that budget there.
 
 **Institutional memory.** The organization that compounds, not the one that re-learns.
 
@@ -1334,6 +1337,10 @@ Issue: #153, #154, #155; the quarterly access review under #203. Rules: ADR 0015
 - A lesson paid for once is filed once: post-mortems, audit findings and pivots land as learnings linked to the decision they modify. A learning's kind is `lesson`, `post_mortem`, `audit_finding` or `pivot`, and `modifies` names the decision pages it changes; every save refuses a `modifies` that names anything but a live decision the writer can read (`decision_not_found`). The learning's page links those decisions.
 
 **Spend.** Model calls go through one gateway with budgets per persona and per workflow and a circuit breaker that stops. It does not fail over to a cheaper model.
+
+- **A persona's budget is enforced.** A hosted persona's monthly budget (`budget.monthly_minor` on its page) is read against the metered model and compute cost of its runs on that workflow since the first of the month, UTC; a run still going counts at what it has recorded so far, since a run has no cost ceiling of its own. Once that reaches the budget, the persona starts no hosted run and claims no item there until the month turns, refused `persona_budget_spent`; a budget of zero allows no hosted run. A run already going finishes. An external run and a person's own agent spend their own subscription and are not held; an assistant keeps its own budget (Assistants, below).
+- **A workflow's budget.** An area admin can set a monthly budget on a workflow, or clear it, with `set_workflow_budget` (recorded `workflow_budget_set`); without one only the platform's cap applies. Once the cost of every run of the workflow this month reaches it, no hosted run starts there, refused `workflow_budget_spent`.
+- **Never silent.** Each refusal is recorded once on the item as `budget_refused` with its closed reason, the persona and the spend against the budget, and shown in the item's play-by-play; the persona's page shows its month's spend against its budget and says when it is spent; the workflow's Flow screen says when the workflow budget is spent. The spend breaker is unchanged and is checked first.
 
 **Untrusted content.** Text an agent reads from outside, an issue body, a pull request title, a web page, an email, is data and never instruction, and it is marked as such before it reaches a prompt.
 

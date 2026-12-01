@@ -10,7 +10,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { ASSISTANT_TEMPLATE_KEY } from '@uw/contracts';
+import { ASSISTANT_TEMPLATE_KEY, WORKFLOW_BUDGET_MOST_MINOR } from '@uw/contracts';
 import { JD_AREA_PATTERN, REPOSITORY_PATTERN, SLUG_PATTERN, matches, oneOf } from './checks.ts';
 import { instant } from './columns.ts';
 import { declareTable } from './declarations.ts';
@@ -54,6 +54,7 @@ export const harnesses = declareTable(
       .notNull()
       .default(sql`'{dependabot[bot]}'::text[]`),
     personId: uuid('person_id').references(() => people.id),
+    budgetMonthlyMinor: integer('budget_monthly_minor'),
   },
   internalSync,
   (t) => [
@@ -64,6 +65,10 @@ export const harnesses = declareTable(
     check(
       'harnesses_external_reviewers_bounded',
       sql`cardinality(${t.externalReviewerIdentities}) <= 20`,
+    ),
+    check(
+      'harnesses_budget_bounded',
+      sql`${t.budgetMonthlyMinor} IS NULL OR ${t.budgetMonthlyMinor} BETWEEN 0 AND ${sql.raw(String(WORKFLOW_BUDGET_MOST_MINOR))}`,
     ),
     check('harnesses_area_form', matches(t.jdArea, JD_AREA_PATTERN)),
     check('harnesses_key_form', matches(t.key, SLUG_PATTERN)),

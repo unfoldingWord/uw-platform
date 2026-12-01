@@ -3,8 +3,15 @@ import type { Caller } from '../caller.ts';
 import { accepted, type KernelOutcome } from '../outcome.ts';
 import type { ItemCost, StageEntry, StoreTransaction } from '../ports.ts';
 import { harnessScene, type ScenePorts } from '../reads/scene.ts';
+import { monthWindows } from '../runs/budget.ts';
 import { costOfItems } from './costs.ts';
-import { VIEW_LIMIT, type FlowStage, type FlowView } from './types.ts';
+import {
+  VIEW_LIMIT,
+  type AutomationCost,
+  type FlowStage,
+  type FlowView,
+  type WorkflowFlow,
+} from './types.ts';
 
 export type StageFacts = {
   readonly open: readonly ItemState[];
@@ -39,7 +46,7 @@ export async function flowView(
   caller: Caller,
   harnessId: string,
   at: Date,
-): Promise<KernelOutcome<FlowView>> {
+): Promise<KernelOutcome<WorkflowFlow>> {
   const scene = await harnessScene(ports, tx, caller, harnessId, at);
   if (scene.status !== 'accepted') return scene;
   const { harness, stages } = scene.value;
@@ -50,7 +57,26 @@ export async function flowView(
     entries: await tx.harnessEvents.read.enteredStage(harness.id, ids),
     costs: await tx.harnessRuns.read.costsByItem(ids),
   };
-  return accepted(await flowOf(tx, { harness, stages }, facts, at));
+  const flow = await flowOf(tx, { harness, stages }, facts, at);
+  return accepted({ ...flow, automation: await automationOf(tx, harness, at) });
+}
+
+async function automationOf(
+  tx: StoreTransaction,
+  harness: Harness,
+  at: Date,
+): Promise<AutomationCost> {
+  const { month, previous } = monthWindows(at);
+  const spend = (since: Date, until: Date | null) =>
+    tx.harnessRuns.read.spendFor({ harnessId: harness.id, persona: null, since, until });
+  return {
+    month: await spend(month, null),
+    previous: await spend(previous, month),
+    monthStart: month,
+    previousStart: previous,
+    budgetMinor: harness.budgetMonthlyMinor,
+    currency: 'USD',
+  };
 }
 
 export async function flowOf(

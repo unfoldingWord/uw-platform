@@ -8,6 +8,7 @@ import { describeStoreBoundedReads } from './store-bounded-reads.ts';
 import { describeStoreUiReads } from './store-ui-reads.ts';
 import { describeStoreFailedFor } from './store-failed-for.ts';
 import { describeStoreViews } from './store-views.ts';
+import { describeStoreRunSpend } from './store-run-spend.ts';
 import { describeStoreMeasurements } from './store-measurements.ts';
 import { describeStoreFreeze } from './store-freeze.ts';
 import { describeStoreFixClaim } from './store-fix-claim.ts';
@@ -298,6 +299,7 @@ export function describeStoreContract(
     describeStoreGateways(adapter, subject, shape.concurrentConnections);
     describeStoreRuns(adapter, subject);
     describeStoreViews(adapter, subject);
+    describeStoreRunSpend(adapter, subject);
     describeStoreFailedFor(adapter, subject);
     describeStoreBoundedReads(adapter, subject);
     describeStoreUiReads(adapter, subject);

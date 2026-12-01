@@ -173,6 +173,8 @@ export const errorReasonSchema = z.enum([
   'comment_exists',
   'skill_file_unreadable',
   'skill_field_unsupported',
+  'persona_budget_spent',
+  'workflow_budget_spent',
 ]);
 
 export const refusalSchema = z.object({

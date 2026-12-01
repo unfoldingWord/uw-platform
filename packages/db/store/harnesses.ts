@@ -52,6 +52,8 @@ export function bindHarnesses(executor: AnyExecutor): HarnessesGateway {
       setShadow: (harnessId, shadow) => updateHarness(executor, harnessId, { shadow }),
       setFixClaim: (harnessId, enabled) =>
         updateHarness(executor, harnessId, { fixClaim: enabled }),
+      setBudget: (harnessId, monthlyMinor) =>
+        updateHarness(executor, harnessId, { budgetMonthlyMinor: monthlyMinor }),
       setTitle: (harnessId, title) => updateHarness(executor, harnessId, { title }),
       setTemplate: (harnessId, from, to) =>
         refusing(async () => {

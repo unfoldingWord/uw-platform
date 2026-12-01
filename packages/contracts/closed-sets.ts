@@ -173,6 +173,7 @@ export const runResultSchema = z.enum([
   'review_refused',
 ]);
 export const breakerLevelSchema = z.enum(['open', 'holding', 'pausing']);
+export const budgetRefusalSchema = z.enum(['persona_budget_spent', 'workflow_budget_spent']);
 export const reviewVerdictSchema = z.enum(['approve', 'request_changes']);
 
 export type RunHibernation = z.infer<typeof runHibernationSchema>;
@@ -180,4 +181,5 @@ export type RunStop = z.infer<typeof runStopSchema>;
 export type RunFailure = z.infer<typeof runFailureSchema>;
 export type RunResult = z.infer<typeof runResultSchema>;
 export type BreakerLevel = z.infer<typeof breakerLevelSchema>;
+export type BudgetRefusal = z.infer<typeof budgetRefusalSchema>;
 export type ReviewVerdict = z.infer<typeof reviewVerdictSchema>;

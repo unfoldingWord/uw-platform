@@ -63,7 +63,7 @@ export function personaFrontmatter(
     engine: 'openrouter-messages',
     model: 'glm-5.3-flash',
     provider: 'z-ai',
-    budget: { monthly_minor: 0, currency: 'USD' },
+    budget: { monthly_minor: 20000, currency: 'USD' },
     capability: 'iterate',
     requires_tools: ['search_pages', 'summarise_measurements'],
     ...change,
