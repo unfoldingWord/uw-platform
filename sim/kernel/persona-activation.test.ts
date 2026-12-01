@@ -11,6 +11,7 @@ import {
   harnessItems,
   harnessLog,
   pageStatus,
+  personaBody,
   personaFrontmatter,
   personaScene,
   seedPersonaPage,
@@ -315,6 +316,53 @@ describe('persona activation acts on the page version the person read', () => {
       detail: { pageId, version: 1 },
     });
     expect([seen.failures, seen.items, seen.status]).toEqual([[], 0, 'suggested']);
+  });
+});
+
+describe('PE-14 persona activation refuses a page that restates a format the platform reads', () => {
+  it('refuses page_restates_answer_format, says why, and records nothing', async () => {
+    const restating = (scene: PersonaScene) => ({
+      ...requiring([])(scene),
+      bodyMd: `${personaBody()}\nOpen the body with:\nrisk_tier: <low, medium or high>`,
+    });
+    const seen = await inScene(restating, byRowan);
+    expect(seen.outcome).toMatchObject({
+      status: 'error',
+      reason: 'page_restates_answer_format',
+      detail: { pageId, found: ['risk_tier:'] },
+    });
+    expect(JSON.stringify(seen.outcome)).toContain('Remove it');
+    expect([seen.failures, seen.items, seen.status]).toEqual([[], 0, 'suggested']);
+  });
+
+  it('refuses a page that tells the agent to end its answer with the review label', async () => {
+    const directing = (scene: PersonaScene) => ({
+      ...requiring([])(scene),
+      bodyMd: `${personaBody()}\nEnd your answer with harness-verdict.`,
+    });
+    const seen = await inScene(directing, byRowan);
+    expect(seen.outcome).toMatchObject({
+      status: 'error',
+      reason: 'page_restates_answer_format',
+      detail: { pageId, found: ['harness-verdict'] },
+    });
+    expect(seen.status).toBe('suggested');
+  });
+
+  it('activates a page that names these identifiers only in its judgement', async () => {
+    const judging = (scene: PersonaScene) => ({
+      ...requiring(['claim_item'], ['claim_item'])(scene),
+      bodyMd: [
+        personaBody(),
+        'Check that changes to `risk_tier` have tests.',
+        'Read the `harness` declaration before you judge risk, and prefer request_changes over a silent approve.',
+        'Check that changes to the harness-verdict parser have tests.',
+        'The parser for harness-verdict lives in the github module.',
+      ].join('\n'),
+    });
+    const seen = await inScene(judging, byRowan);
+    expect(seen.outcome).toMatchObject({ status: 'accepted' });
+    expect(seen.status).toBe('active');
   });
 });
 

@@ -135,6 +135,7 @@ export const checkWords: Readonly<Record<ActivationCheckKey, string>> = {
   nothing_forbidden: 'No forbidden action (approve, merge, deploy, publish, advance)',
   owner_permitted: 'The person putting it live may grant each of its actions',
   engine_available: 'Its engine is available',
+  no_answer_format: 'It leaves answer formats to the platform',
   practice_run: 'A practice run passed',
 };
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { scanFences, untrusted } from '@uw/harness';
+import {
+  declarationInstructions,
+  scanFences,
+  scoutInstructions,
+  untrusted,
+  verdictInstructions,
+} from '@uw/harness';
 import { promptSourceOf, reviewSourceOf, type ReadText } from './prompt-source.ts';
 import { fixPrompt, reviewPrompt, scoutPrompt, workPrompt } from './prompts.ts';
 
@@ -125,5 +131,17 @@ describe('FL-4 the fix prompt carries the review comments as untrusted content',
 
   it('FL-4 a build run carries no comment, so its prompt is unchanged', () => {
     expect(promptSourceOf(fromIssue, itemId).related).toEqual([]);
+  });
+});
+
+describe('PE-14 every step prompt takes its answer format from the one definition', () => {
+  it('PE-14 the scout, review and work prompts carry the format the parser reads', () => {
+    const source = promptSourceOf(fromIssue, itemId);
+    expect(scanFences(scoutPrompt(source)).outside).toContain(scoutInstructions().join('\n'));
+    expect(scanFences(reviewPrompt(reviewSourceOf(fromIssue, itemId, diff))).outside).toContain(
+      verdictInstructions().join('\n'),
+    );
+    expect(scanFences(workPrompt(source)).outside).toContain(declarationInstructions().join('\n'));
+    expect(fixPrompt(source)).not.toContain(declarationInstructions().join('\n'));
   });
 });

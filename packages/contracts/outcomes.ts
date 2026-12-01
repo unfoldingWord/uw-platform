@@ -24,6 +24,7 @@ export const errorReasonSchema = z.enum([
   'spend_held',
   'hosted_builder_off',
   'engine_not_available',
+  'page_restates_answer_format',
   'diff_exceeds_review_budget',
   'unknown_verb',
   'forbidden_verb',

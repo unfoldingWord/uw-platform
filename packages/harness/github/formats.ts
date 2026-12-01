@@ -1,0 +1,210 @@
+import {
+  findingWeightSchema,
+  reviewVerdictSchema,
+  riskDomainSchema,
+  riskTierSchema,
+  type FindingWeight,
+} from '@uw/contracts';
+
+export const scoutFormat = {
+  label: 'harness-scout',
+  keys: ['premise', 'reason'],
+  premises: ['holds', 'held'],
+} as const;
+
+export const verdictFormat = {
+  label: 'harness-verdict',
+  keys: ['verdict'],
+  verdicts: reviewVerdictSchema.options,
+  weights: findingWeightSchema.options,
+} as const;
+
+export const declarationFormat = {
+  label: 'harness',
+  keys: ['closes', 'risks', 'touches', 'risk_tier', 'risk_domains'],
+  tiers: riskTierSchema.options,
+  domains: riskDomainSchema.options,
+} as const;
+
+function weightMeaning(weight: FindingWeight): string {
+  switch (weight) {
+    case 'real':
+      return 'a defect you are sure of';
+    case 'plausible':
+      return 'a defect that may be real';
+    case 'theoretical':
+      return 'a defect that only could be real';
+  }
+}
+
+const fence = '```';
+
+function either(words: readonly string[]): string {
+  if (words.length < 2) return words.join('');
+  return `${words.slice(0, -1).join(', ')} or ${words.at(-1) ?? ''}`;
+}
+
+export function scoutInstructions(): readonly string[] {
+  const [holds, held] = scoutFormat.premises;
+  const [premise, reason] = scoutFormat.keys;
+  return [
+    'Open your answer with this block and nothing before it:',
+    `${fence}${scoutFormat.label}`,
+    `${premise}: ${holds}`,
+    `${reason}: <one line>`,
+    fence,
+    `Write \`${premise}: ${held}\` when the item should not be worked as written.`,
+  ];
+}
+
+export function verdictInstructions(): readonly string[] {
+  const [approve, requestChanges] = verdictFormat.verdicts;
+  const [key] = verdictFormat.keys;
+  return [
+    'Open your answer with this block and nothing before it, then one finding per line, each starting with its weight:',
+    `${fence}${verdictFormat.label}`,
+    `${key}: ${approve}`,
+    fence,
+    ...verdictFormat.weights.map((weight) => `- ${weight}: <${weightMeaning(weight)}>`),
+    'Write no finding lines when you found nothing.',
+    `Write \`${key}: ${requestChanges}\` when the change must not ship as it is.`,
+  ];
+}
+
+export function declarationInstructions(): readonly string[] {
+  const [closes, risks, touches, tier, domains] = declarationFormat.keys;
+  return [
+    'Open the pull request body with this block, before anything else:',
+    `${fence}${declarationFormat.label}`,
+    `${closes}: #<issue>`,
+    `${risks}: <what could break, in one line>`,
+    `${touches}: <the areas you changed, comma-separated>`,
+    `${tier}: <${either(declarationFormat.tiers)}>`,
+    `${domains}: <any of ${declarationFormat.domains.join(', ')}, comma-separated, or none>`,
+    fence,
+    `Write \`${closes}: #<issue>\` for the item's own issue, or \`${closes}: none\` when the item wraps no issue. A pull request that closes any other issue, in its body or in a commit message, is refused at Merge.`,
+  ];
+}
+
+const wordCharacter = /[a-z0-9_-]/u;
+const fenceOpeners = ['```', '~~~'];
+const labels = [scoutFormat.label, verdictFormat.label, declarationFormat.label];
+const lineLead = /^[-*>\s]*`?/u;
+const values: ReadonlyMap<string, readonly string[] | 'any'> = new Map<
+  string,
+  readonly string[] | 'any'
+>([
+  [scoutFormat.keys[0], scoutFormat.premises],
+  [verdictFormat.keys[0], verdictFormat.verdicts],
+  [declarationFormat.keys[0], ['#', 'none']],
+  [declarationFormat.keys[3], 'any'],
+  [declarationFormat.keys[4], 'any'],
+]);
+const weightLines = verdictFormat.weights.flatMap((weight) =>
+  ['-', '*'].map((mark) => `${mark} ${weight}:`),
+);
+
+function normalised(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[ \t]*:[ \t]*/gu, ': ')
+    .replace(/[ \t]+/gu, ' ');
+}
+
+function linesOf(text: string): readonly string[] {
+  return text.split('\n').map((line) => line.trim());
+}
+
+function fenceMarkers(lines: readonly string[]): readonly string[] {
+  return labels.filter((label) =>
+    lines.some((line) =>
+      fenceOpeners.some((opener) => {
+        if (!line.startsWith(opener)) return false;
+        const info = line
+          .slice(opener.length)
+          .replace(/^[`~]+/u, '')
+          .trim();
+        return info === label || info.startsWith(`${label} `);
+      }),
+    ),
+  );
+}
+
+const directiveLead =
+  /(?:\bwith|\bfenced|\b(?:write|use|add|include|emit|output|put)(?: (?:a|an|the|your))?)$/u;
+const describedBy = /^ (?:parser|module|file|code|test|tests|function|reader|check)\b/u;
+const namedAsFormat = /^ block\b/u;
+
+function directiveAt(text: string, at: number, end: number): boolean {
+  const near = text
+    .slice(Math.max(0, at - 32), at)
+    .replace(/`/gu, '')
+    .trimEnd();
+  const before = near.replace(/ (?:a|an|the|your)(?: fenced)?$/u, '');
+  const after = text.slice(end).replace(/^`/u, '');
+  if (describedBy.test(after)) return false;
+  return near.endsWith('fenced') || directiveLead.test(before) || namedAsFormat.test(after);
+}
+
+function labelUsed(text: string, label: string): boolean {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(label, from);
+    if (at < 0) return false;
+    const end = at + label.length;
+    const whole = !wordCharacter.test(text.charAt(at - 1)) && !wordCharacter.test(text.charAt(end));
+    if (whole && directiveAt(text, at, end)) return true;
+    from = end;
+  }
+}
+
+function keyValue(fragment: string): string | null {
+  const colon = fragment.indexOf(': ');
+  if (colon < 1) return null;
+  const key = fragment.slice(0, colon);
+  const allowed = values.get(key);
+  if (allowed === undefined) return null;
+  const value = fragment.slice(colon + 2).trim();
+  if (value === '') return null;
+  if (allowed === 'any' || allowed.some((word) => value.startsWith(word))) return `${key}:`;
+  return null;
+}
+
+function keyMarkers(text: string, lines: readonly string[]): readonly string[] {
+  const fromLines = lines.map((line) => keyValue(line.replace(lineLead, '')));
+  const fromInline = text
+    .split('`')
+    .filter((_part, index) => index % 2 === 1)
+    .map((part) => keyValue(part.trim()));
+  const fromProse = [...values.keys()].flatMap((key) => {
+    const allowed = values.get(key);
+    if (allowed === undefined || allowed === 'any') return [];
+    return allowed.some((word) => text.includes(` ${key}: ${word}`)) ? [`${key}:`] : [];
+  });
+  return [...fromLines, ...fromInline, ...fromProse].filter(
+    (marker): marker is string => marker !== null,
+  );
+}
+
+function weightMarkers(text: string, lines: readonly string[]): readonly string[] {
+  return weightLines.filter(
+    (mark) => lines.some((line) => line.startsWith(mark)) || text.includes(`\`${mark}`),
+  );
+}
+
+export function restatedFormats(text: string): readonly string[] {
+  const read = normalised(text);
+  const lines = linesOf(read);
+  const found = [
+    ...fenceMarkers(lines),
+    ...labels.filter((label) => labelUsed(read, label)),
+    ...keyMarkers(read, lines),
+    ...weightMarkers(read, lines),
+  ];
+  return [...new Set(found)];
+}
+
+export function restatedFormatMessage(found: readonly string[]): string | null {
+  if (found.length === 0) return null;
+  return `The page says how to format an answer the platform reads (${found.join(', ')}). Remove it: each step tells the agent the format.`;
+}

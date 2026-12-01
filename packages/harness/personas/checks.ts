@@ -6,6 +6,7 @@ import {
   type VerbDefinition,
 } from '@uw/contracts';
 import { engineDescriptor } from '../engines.ts';
+import { restatedFormatMessage, restatedFormats } from '../github/formats.ts';
 import { dryRun } from './dry-run.ts';
 import {
   forbiddenFinding,
@@ -17,7 +18,12 @@ import {
 import type { PersonaFrontmatter } from './types.ts';
 
 export type ActivationCheckKey =
-  'actions_exist' | 'nothing_forbidden' | 'owner_permitted' | 'engine_available' | 'practice_run';
+  | 'actions_exist'
+  | 'nothing_forbidden'
+  | 'owner_permitted'
+  | 'engine_available'
+  | 'no_answer_format'
+  | 'practice_run';
 
 export type ActivationCheck = {
   readonly key: ActivationCheckKey;
@@ -51,6 +57,11 @@ function engineCheck(frontmatter: PersonaFrontmatter): ActivationCheck {
   return { key, passed: false, verb: null, message: `engine ${frontmatter.engine} is reserved` };
 }
 
+function formatCheck(body: string): ActivationCheck {
+  const message = restatedFormatMessage(restatedFormats(body));
+  return { key: 'no_answer_format', passed: message === null, verb: null, message };
+}
+
 async function practiceCheck(input: CheckInput): Promise<ActivationCheck> {
   const { identity } = input.frontmatter;
   const found = await dryRun({ identity, frontmatter: input.frontmatter, body: input.body });
@@ -78,6 +89,7 @@ export async function activationChecks(input: CheckInput): Promise<readonly Acti
     fromFinding('nothing_forbidden', forbiddenFinding(named)),
     ownerCheck(input, named, served),
     engineCheck(frontmatter),
+    formatCheck(input.body),
     await practiceCheck(input),
   ];
 }
