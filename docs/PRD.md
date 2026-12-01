@@ -528,7 +528,7 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 #### Personas, learnings and skills
 
 - **A persona is a page.** Its frontmatter names its identity, owner, workflow, toolset, run shape, engine, model, pinned provider, budget and capability; its body is its instructions. A persona drafted by an agent lands suggested.
-- **Activation is a person's.** Only an area admin activates a persona. Activation checks that every verb in the toolset exists and is within the creator's grants, runs a dry run, then makes the page active. A missing verb opens one item on the software workflow to build it; a forbidden verb is refused outright.
+- **Activation is a person's.** Only an area admin activates a persona. Activation checks that every verb in the toolset exists and is within the creator's grants, runs a dry run, then makes the page active. A missing verb opens one item on the software workflow to build it; a forbidden verb is refused outright, and so is a name for one of the forbidden actions of section 4.2 (posting a journal entry, sending donor email, filing with an authority, changing a collection's definition) however it is spelled, so such a name never opens an item.
 - **A run uses the activated version.** Activation records the page version it activated, and runs use that version's instructions. A newer version, however it was written, changes nothing until a person activates it; the persona's page shows that it is waiting (#271).
 - **A page says what to judge; the code says how to report it.** Persona and skill pages hold the role, judgement, strictness and domain knowledge. Any format the code reads from an agent (the scout and review verdicts, the pull request's `harness` declaration, risk-tier names) is defined once in code and given to the agent by the step prompt; no page restates it, and activation refuses one that does (#272).
 - **Builder** works Scope to Build, one stage per run: scout at Scope, plan at Plan, work at Build. The scout step verifies the item's premise against current code and data; a premise that does not hold stops the item with a reason, and held premises are counted. Work lands on the item's own branch in a pull request that declares what it closes, risks and touches, and its risk tier and domains.
@@ -556,7 +556,7 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 
 #### Untrusted content and clearance
 
-- **Outside text is data, not instructions.** Anything a prompt takes from a pull request diff or title, an issue body, a review comment or a page an agent wrote is wrapped once, by one constructor, and rendered inside a fence that names its source and says it is data. The sources are a closed set in `packages/contracts/closed-sets.ts`. The build fails on a prompt built from such text without the wrapper.
+- **Outside text is data, not instructions.** Anything a prompt takes from a pull request diff or title, an issue body, a review comment or a page an agent wrote is wrapped once, by one constructor, and rendered inside a fence that names its source and says it is data. The sources are a closed set in `packages/contracts/closed-sets.ts`. The build fails on a prompt built from such text without the wrapper, and on an assistant's turn prompt, calendar read or web research answer that hands a model a quoted part, an event's text, a search result, a page or a flight offer outside the fence.
 - **A run reads as itself.** Every read a hosted run makes to build a prompt is filtered by the run's own principal, exactly as its MCP reads are. A page the agent may not read is absent from its prompt.
 - **Caches are keyed by clearance.** Any cache of model output includes the reading principal's grants in its key.
 
@@ -635,14 +635,14 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 
 | ID | Requirement | Priority |
 |---|---|---|
-| AB-1 | The MCP endpoint's tool list is the verb registry and nothing else; a forbidden verb is an unknown tool. | Must |
+| AB-1 | The MCP endpoint's tool list is the verb registry and nothing else; a forbidden verb or a forbidden action is an unknown tool. | Must |
 | AB-2 | Agent identities are minted with grants at or below the owner's, and lose a grant when the owner does. | Must |
 | AB-3 | Every MCP handler calls `can()` on the workflow's area, and every write records the agent identity. | Must |
 | AB-4 | Poll returns only what the caller may claim; claim, submit, record-step and health verbs enforce leases, gates and closed-set refusals. | Must |
 | AB-5 | Page, query, context and task verbs return nothing the principal could not read, and gated page types land as suggested. | Must |
 | AB-6 | A non-interactive principal claims only with a live delegation, names itself on every event, and stops on lapse. | Must |
 | AB-7 | No agent identity writes a gate decision: proven statically, at run time for every role, and by tool-list conformance across both hosts. | Must |
-| AB-8 | Activating a persona that needs a missing verb opens exactly one item to build it; a forbidden verb is refused. | Must |
+| AB-8 | Activating a persona that needs a missing verb opens exactly one item to build it; a forbidden verb or a forbidden action is refused and opens none. | Must |
 
 **GitHub facts (GH)**
 
@@ -766,7 +766,7 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | UC-1 | One constructor wraps outside text with its source. | Must |
 | UC-2 | Every prompt site renders outside text inside a fence. | Must |
 | UC-3 | A run's prompt reads carry the run's principal. | Must |
-| UC-4 | The build fails on unwrapped outside text in a prompt. | Must |
+| UC-4 | The build fails on unwrapped outside text in a prompt or in a verb answer an assistant's model reads. | Must |
 | UC-5 | Any cache of model output is keyed by clearance. | Should |
 
 **Epic intake (EI)**
@@ -1297,7 +1297,7 @@ Issue: #153, #154, #155; the quarterly access review under #203. Rules: ADR 0015
 
 **One boundary.** Agents reach the platform only through the MCP surface, which serves one **verb** registry (`packages/contracts/verb-names.ts`). Verbs are small and single-purpose: search and read pages, write a page through the same validation a person's save takes, run an approved query, read a collection or a view, save a measure or a dashboard from typed fields and read a measure's runs, metrics and observations, create a row or a task, resolve context, draft a journal entry, produce a PDF, and the verbs for working an item in a workflow. Queries are approved and parameterized; an agent never sends SQL.
 
-**The verbs that do not exist.** Approve, merge, deploy, publish and advance are not verbs, and neither are posting a journal entry, sending donor email, filing with an authority, changing a collection's definition, or anything that would let an agent pass a human gate (ADR 0002). An agent can produce a deliverable and cannot send it. The one exception is a person's assistant, which may answer its own person and act on that person's own reminders and calendar, and nothing else, without a person deciding (Assistants, below; ADR 0042).
+**The verbs that do not exist.** Approve, merge, deploy, publish and advance are not verbs, and neither are posting a journal entry, sending donor email, filing with an authority, changing a collection's definition, or anything that would let an agent pass a human gate (ADR 0002). The first five are the forbidden verbs and the next four the forbidden actions (`FORBIDDEN_VERBS` and `FORBIDDEN_ACTIONS` in `packages/contracts/verb-names.ts`); a name holding a forbidden verb, or built from a forbidden action's words (`post_journal`, `send_donor_mail`, `update_collection_definition`), is never registered, never served and refused at persona activation. Drafting a journal entry is a verb; posting one is not. An agent can produce a deliverable and cannot send it. The one exception is a person's assistant, which may answer its own person and act on that person's own reminders and calendar, and nothing else, without a person deciding (Assistants, below; ADR 0042).
 
 **Identity.** An agent has its own identity, bound to a person, with grants never above that person's. Every write records the agent in version history and audit. Work that runs with no person at the keyboard runs only on an expiring, revocable **delegation** (ADR 0005).
 

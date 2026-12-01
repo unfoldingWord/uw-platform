@@ -144,20 +144,24 @@ function legLine(leg: FlightLeg): string {
   return `${leg.from} ${leg.departAt} to ${leg.to} ${leg.arriveAt}, ${String(stops)} stop(s), ${hours}, flights ${leg.flights.join(' ')}`;
 }
 
-function offerOf(offer: FlightOffer): FlightsFound['offers'][number] {
+function offerDetails(offer: FlightOffer): string {
   const total = formatMoney({ amountMinor: offer.totalMinor, currency: offer.currency });
   const lines = [
     `Airline: ${offer.airline.slice(0, TITLE_MOST)}`,
     `Total for all passengers: ${total} (${offer.currency})`,
     ...offer.legs.map(legLine),
   ];
+  return fenced('flight_offer', lines.join('\n'));
+}
+
+function offerOf(offer: FlightOffer): FlightsFound['offers'][number] {
   return {
     totalMinor: offer.totalMinor,
     currency: offer.currency,
     expiresAt: offer.expiresAt.toISOString(),
     stops: offer.legs.reduce((sum, leg) => sum + Math.max(0, leg.flights.length - 1), 0),
     durationMinutes: offer.legs.reduce((sum, leg) => sum + leg.durationMinutes, 0),
-    details: fenced('flight_offer', lines.join('\n')),
+    details: offerDetails(offer),
   };
 }
 

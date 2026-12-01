@@ -297,7 +297,7 @@ The kernel giving an item to a named person, with no lease, so no agent can clai
 _Avoid_: escalation (that is the dashboard's rate), reassignment, takeover (that is a gate decision)
 
 **Verb**:
-One tool on the MCP surface, from the one registry published by `packages/contracts`. `approve`, `merge`, `deploy`, `publish` and advancing past a human gate are not verbs; they do not exist for any agent identity.
+One tool on the MCP surface, from the one registry published by `packages/contracts`. `approve`, `merge`, `deploy`, `publish` and advancing past a human gate are not verbs (the **forbidden verbs**), and neither are posting a journal entry, sending donor email, filing with an authority or changing a collection's definition (the **forbidden actions**); they do not exist for any agent identity, under any spelling.
 _Avoid_: tool (as the noun in prose; tool is the MCP wire word), command (that is a person's action), capability (that is the delegation's word)
 
 **MCP surface**:

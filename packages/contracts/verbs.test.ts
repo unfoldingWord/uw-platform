@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { schemaRegistry } from './registry.ts';
 import { verbIo } from './verb-io.ts';
-import { FORBIDDEN_VERBS, verbNames, type VerbName } from './verb-names.ts';
+import { FORBIDDEN_ACTIONS, FORBIDDEN_VERBS, verbNames, type VerbName } from './verb-names.ts';
 import { findVerb, verbGrantSchema, verbManifest, verbRegistry } from './verbs.ts';
 
 const fixtureRoot = join(import.meta.dirname, 'verb-fixtures');
@@ -97,6 +97,10 @@ describe('CT-2 the verb registry', () => {
   it('exports the forbidden verbs and registers none of them', () => {
     expect([...FORBIDDEN_VERBS]).toEqual(['approve', 'merge', 'deploy', 'publish', 'advance']);
     expect(FORBIDDEN_VERBS.filter((name) => findVerb(name) !== undefined)).toEqual([]);
+  });
+
+  it('registers none of the forbidden actions', () => {
+    expect(FORBIDDEN_ACTIONS.filter((name) => findVerb(name) !== undefined)).toEqual([]);
   });
 
   it('does not register resolve_policies under that name', () => {

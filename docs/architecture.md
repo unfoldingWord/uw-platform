@@ -158,7 +158,7 @@ No lock is held while GitHub, a model or KMS is called. A command that needs out
 
 Agents reach the platform only through the MCP surface, which serves the verb registry and nothing else (ADR 0002).
 
-**The registry.** `packages/contracts/verb-names.ts` lists the verbs and `FORBIDDEN_VERBS`; `packages/contracts/verbs.ts` gives each its grant, its served flag and its schemas. There is no verb that approves, merges, deploys, publishes or advances past a human gate, and a test fails if a name containing one of those words is registered.
+**The registry.** `packages/contracts/verb-names.ts` lists the verbs, `FORBIDDEN_VERBS` and `FORBIDDEN_ACTIONS`; `packages/contracts/verbs.ts` gives each its grant, its served flag and its schemas. There is no verb that approves, merges, deploys, publishes or advances past a human gate, and none that posts a journal entry, sends donor email, files with an authority or changes a collection's definition. `isForbiddenVerbName` is the one check: a name is forbidden when a forbidden verb is inside it, or when it names a forbidden action, which is when its words (split at case changes and separators) hold one word from each of the action's word groups (`post_journal_entry`: an act such as post, book or commit, and journal or ledger; `change_collection_definition`: an act such as change, update or define, collection, and definition, schema or field), or when the action's name is inside it with separators removed. The persona tool check, the toolset options, the MCP tool list and dispatch, the static handler test and the agent card's locked list all use it, and `verb-names.test.ts` proves every registered verb, `create_draft_journal_entry` among them, passes it.
 
 **Access.** `/mcp` is its own Access application with its own audience. The edge picks the expected audience by path, so a token for one never works on the other, and a service token is admitted on `/mcp` only. A credential an agent holds can therefore never reach the person routes under `/api`.
 
@@ -198,8 +198,9 @@ Text that entered from outside (a pull request diff or title, an issue, a review
 - The prompt builders (`apps/uw-platform/runs/prompts.ts`) type every field that can carry outside text as untrusted. The wrapper renders the text inside a fence it cannot close, labelled as data.
 - A run's reads carry the run's principal, so `can()` filters what a prompt can hold exactly as it filters an MCP read.
 - No cache of model output exists. One that is added must key on `clearanceKey` (`packages/harness/clearance.ts`), the reader's readable areas.
+- An assistant's model reads outside text that is not built by a prompt builder: the turn prompt (`promptOf` in `packages/harness/assistants/loop.ts`, each untrusted part), the calendar read (`calendar-reads.ts`, an event's title, place and description) and the research answers (`research.ts`, search results, page text and flight offers). Each wraps the text where it reads it.
 
-`tools/architecture/untrusted-content.ts` is the backstop for each of these; the types are the enforcement.
+`tools/architecture/untrusted-content.ts` is the backstop for each of these; the types are the enforcement. It finds prompt builders by name (`*Prompt`). `tools/architecture/prompt-assembly.ts` covers the assembly sites no builder name marks: in the kernel (outside its port contracts) and in `apps/uw-platform/{mcp,runs,assistants/turn}`, a name bound to outside text (a parameter typed `CalendarEntry`, `WebResult`, `PageText`, `FlightOffer`, `FlightLeg` or `UntrustedPart`, an item of `untrustedParts`, `results`, `offers`, `legs` or `entries`, or the answer of a `research` or `workspace.listEvents` port call) may have its text fields read only inside an `untrusted(...)` call, inside a function whose every return is wrapped, inside a call to such a function, or inside a helper referenced only from those places. Port adapters fetch outside text and never assemble a prompt, so they are not assembly sites.
 
 ## 10. The command API and the live hub
 
@@ -363,8 +364,8 @@ A rule that lives only in prose drifts. Each of these has a check.
 | A vendor SDK is imported only in its engine directory | `pnpm lint:vendor`, `tools/architecture/cruise/engines.mjs` |
 | No agent-reachable code writes a gate decision or a stage, except the delegated Ship exit | `tools/architecture/agent-boundary.test.ts`, `gate-writers.test.ts`, `sim/kernel/agent-boundary-runtime.test.ts` |
 | Both hosts serve the same verbs | `apps/uw-platform/mcp/conformance.pg.test.ts` |
-| No forbidden verb is registered | `packages/contracts/verbs.test.ts` |
-| Outside text reaches a model only as untrusted content | the types, and `tools/architecture/untrusted-content.test.ts` |
+| No forbidden verb or forbidden action is registered or served | `packages/contracts/verbs.test.ts`, `packages/contracts/verb-names.test.ts` |
+| Outside text reaches a model only as untrusted content | the types, `tools/architecture/untrusted-content.test.ts` and `tools/architecture/prompt-assembly.test.ts` |
 | Ship exits only on human approval | the check constraint, `packages/db/ship-invariant.test.ts`, and the template walk at activation |
 | An assistant's effects with no person deciding stay in the closed low-risk set | the check constraint on `assistant_effects`, `packages/db/assistant-tables.test.ts` |
 | Replay equals record | `tools/properties/replay.test.ts` |

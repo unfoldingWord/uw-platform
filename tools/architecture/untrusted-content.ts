@@ -42,7 +42,7 @@ const cacheMarker = /[Cc]ache/;
 const modelOutput = /\b(?:EngineWorkResult|ModelDone|TurnResult)\b/;
 const clearanceCall = /\bclearanceKey\s*\(/;
 
-function scannedFiles(sources: SourceFiles): string[] {
+export function scannedFiles(sources: SourceFiles): string[] {
   return sources.files.filter(
     (file) =>
       scannedRoot.test(file) &&
@@ -56,7 +56,7 @@ function buildersIn(text: string): string[] {
   return [...text.matchAll(builderDeclaration)].map((match) => match[1] ?? match[2] ?? '');
 }
 
-function closingParen(text: string, open: number): number {
+export function closingParen(text: string, open: number): number {
   let depth = 0;
   for (let at = open; at < text.length; at += 1) {
     if (text[at] === '(') depth += 1;

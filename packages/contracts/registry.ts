@@ -224,7 +224,7 @@ import {
   pdfTargetSchema,
 } from './pdf-exports.ts';
 import { recordRunStepReplySchema, submitToGateResultSchema } from './verb-io.ts';
-import { forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
+import { forbiddenActionSchema, forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
 import { verbGrantSchema, verbGroupSchema } from './verbs.ts';
 import {
   zulipMessageSchema,
@@ -351,6 +351,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'cascade-node-reply': cascadeNodeReplySchema,
   'verb-name': verbNameSchema,
   'forbidden-verb': forbiddenVerbSchema,
+  'forbidden-action': forbiddenActionSchema,
   'verb-group': verbGroupSchema,
   'verb-grant': verbGrantSchema,
   'submit-to-gate-result': submitToGateResultSchema,
