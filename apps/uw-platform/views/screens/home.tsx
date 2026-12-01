@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import type { Child } from 'hono/jsx';
 import { formatDate, formatInstant } from '@uw/core/dates';
 import { formatCount } from '@uw/core/money';
 import { FAILED_RUNS_LIMIT, type FlowView, type WaitingRow } from '@uw/harness';
@@ -33,6 +34,8 @@ import { reviewDueFor, type LapsedPage } from '../../pages/verification.ts';
 import { suggestedTaskCount } from '../../comms/lists/suggested-tasks.ts';
 import { moduleCodes } from '../parts/names.ts';
 import { pageNames } from '../parts/names.ts';
+import { suggestedTasks } from '../parts/suggested-tasks.tsx';
+import { cursorParam } from '../parts/task-lines.tsx';
 
 const REFRESH_EVERY_MS = 60_000;
 
@@ -378,15 +381,20 @@ function Figures(props: {
   );
 }
 
-type Personal = { readonly toReview: readonly LapsedPage[]; readonly suggested: number };
+type Personal = {
+  readonly toReview: readonly LapsedPage[];
+  readonly suggested: number;
+  readonly suggestedList: Child;
+};
 
 async function personalOf(c: Context<AppEnv>, screen: ScreenKernel): Promise<Personal> {
-  const database = c.get('database');
-  if (database === null) return { toReview: [], suggested: 0 };
+  const db = c.get('database')?.db ?? null;
+  if (db === null) return { toReview: [], suggested: 0, suggestedList: null };
   const { actor } = screen.caller;
   return {
-    toReview: await reviewDueFor(database.db, actor, screen.at),
-    suggested: await suggestedTaskCount(database.db, actor, screen.at),
+    toReview: await reviewDueFor(db, actor, screen.at),
+    suggested: await suggestedTaskCount(db, actor, screen.at),
+    suggestedList: await suggestedTasks(db, screen, cursorParam(c.req.query('suggested_after'))),
   };
 }
 
@@ -434,6 +442,7 @@ export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
       }
     >
       <WaitingSection rows={rows} notes={notes} waiting={summary.value} />
+      {personal.suggestedList}
       <HarnessCards cards={cards} />
     </OverviewShape>,
   );

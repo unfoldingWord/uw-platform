@@ -361,7 +361,7 @@ This number was used and withdrawn. It is not reused.
 
 **Consequences.** An area admin may give themselves a reveal grant; the other admins are told at the reveal, not at the grant. An area with one admin has nobody to tell, and the access log is then the only record. A value shown in the browser can be copied by the person who sees it.
 
-**Changes / changed by.** Builds on 0018, 0019 and 0020. 0057 adds `announce` to the Notifier port for channel notices; a reveal is still not posted.
+**Changes / changed by.** Builds on 0018, 0019 and 0020. 0058 adds `announce` to the Notifier port for channel notices; a reveal is still not posted.
 
 ## 0022 Platform secrets are read at the Worker's entry, from the Secrets Store first
 
@@ -1292,16 +1292,33 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Changes / changed by.** Changes 0050 (two more staging probes and one manual walk), 0052 (its caps are confirmed), 0053 (item 3: a directory that cannot answer now refuses the name; and its rejected "Reading Google's own suspension of a person every minute" is answered by an hourly listing instead) and 0054 (its rejected syncing of Google Workspace suspension is reversed, hourly and one way; its rejected following of links is now final).
 
-## 0056 The bot files suggestions; nothing is decided from chat
+## 0056 A page says what to judge; the code says how to report it
+
+*2026-12-01. #272.*
+
+**Decision.** Every format the platform reads from an agent is defined once, in `packages/harness/github/formats.ts`: the scout block, the review block and its weighted findings, and the pull request's `harness` declaration with its risk tiers and domains. The allowed words come from the contract enums. The parsers read their labels, keys and words from that file, and the agent is told the format only by code built from it: the scout, review and work step prompts for a hosted run, and the `formats` field of the `resolve_context` reply for a session on a person's own machine. Persona and skill pages keep the role, the judgement, the strictness and the domain knowledge, and restate no format. A test checks every stock persona and every `SKILL.md`, the persona page shows the check "It leaves answer formats to the platform", and activation refuses a page that restates one with `page_restates_answer_format`, naming what it found.
+
+**Why.**
+- **Copies in pages drift.** A page changes by a different path from the code that reads it. #241 found two drifts at once: the stock persona text described the scout and review blocks wrongly, and the harness skill named a risk tier `medium` where the code says `standard`. Nothing compared either with the parser.
+- **One definition cannot disagree with itself.** A prompt built from the same data as the parser cannot ask for a block the parser refuses.
+- **A person writing a persona should not need to know the syntax.** What they own is how the agent judges, not the shape of the answer.
+
+**Rejected.**
+- Keeping a checked copy of the declaration in the skill. It would still be a second statement of the format, only one a test caught later.
+- A test over stored pages alone. It would find drift after the fact and say nothing about the prompt.
+
+**Consequences.** Persona pages already stored on staging and production keep their format sentences until #271 decides how the platform corrects stored pages; their wording has matched the parser since 0070. Activating one of them again is refused until the sentences are removed. When verdicts move to tool calls (#269, #270), the tool schema becomes the definition and this file builds it. The contract takes 15.23.0 for the new refusal and the `formats` field.
+
+## 0057 The bot files suggestions; nothing is decided from chat
 
 *2026-11-29. Builds on 0002 and 0017. Changes P25 and PRD NT-3. Part of #254.*
 
 **Decision.** Seven rulings, each with what it costs if wrong.
 - **The bot knows six words, and they are a registry.** `task`, `intake`, `idea`, `decision`, `action` and `help` (`chatCommandWords` in `packages/contracts/comms.ts`; one row each in `chatCommands`, `apps/uw-platform/comms/chat/commands.ts`). A word counts only as the first word after a mention of the bot, because Zulip's outgoing webhook fires only on a mention, and the mention is matched by the bot's Zulip user id, or by its exact name when no id is given. `task` and `action` file a `suggested` task; `intake` and `idea` file a `suggested` intake page (`kind` `request` or `idea`); `decision` and `action` capture the line to the linked page. `help`, and a word with nothing after it, answer with the word list and file nothing. *If wrong:* a new word is one contract value and one registry row.
-- **Words act only on a topic linked to a page.** A topic resolves first as a workflow item topic, then as a page topic (`comms/chat/targets.ts`). On an item topic every message, a word included, stays a comment event exactly as before, so `approve` addressed to the bot is a comment and moves no gate. A message with no word on a page topic is a turn of that page's conversation (0058). Direct messages are ignored. *If wrong:* a word on an item topic that should file something is one more resolver row; it must never reach a gate.
+- **Words act only on a topic linked to a page.** A topic resolves first as a workflow item topic, then as a page topic (`comms/chat/targets.ts`). On an item topic every message, a word included, stays a comment event exactly as before, so `approve` addressed to the bot is a comment and moves no gate. A message with no word on a page topic is a turn of that page's conversation (0059). Direct messages are ignored. *If wrong:* a word on an item topic that should file something is one more resolver row; it must never reach a gate.
 - **The sender is re-minted from the Zulip address.** The edge principal of a chat delivery is `agent:ingest`. `senderActing` (`comms/chat/sender.ts`) looks the sender's `sender_email` up in the directory and mints that person's principal from their live grants (`personActing`, never interactive); the Zulip realm is the trust boundary. An address with no person gets no principal and files nothing. Recorded in `docs/exceptions.md`. *If wrong:* a compromised Zulip account can file suggestions and captures in its owner's areas, never a decision.
 - **Filing needs write on the area.** The PRD's "anyone can file" is narrowed to a person who may edit the area, because the task and page writers already require `write`. A reader is answered `refused_not_editor`. *If wrong:* relaxing it is one check in `tasks/suggest.ts` and a line here.
-- **Replies are fixed sentences.** Every answer goes through `Notifier.announce` (0057) to the message's own channel and topic: filed, captured, suggested capture, help or a refusal sentence; it never echoes the message. A DM and a message whose channel does not match its area get no reply, since there is nowhere right to answer.
+- **Replies are fixed sentences.** Every answer goes through `Notifier.announce` (0058) to the message's own channel and topic: filed, captured, suggested capture, help or a refusal sentence; it never echoes the message. A DM and a message whose channel does not match its area get no reply, since there is nowhere right to answer.
 - **A filing stores no text.** `chat_filings` records the message id, channel, topic, sender, word, outcome (`filed`, `captured`, `review_set`, `refused`), the refusal reason from the narrow `chatRefusalReasons` set and what was made; never the message. The database refuses an update, delete or truncate. Ids made from a message are derived from its id (`comms/chat/ids.ts`), so a retried delivery replays its filing and writes nothing twice. `help`, and a writer refusal outside the narrow set (logged `chat_filing_failed`), write no row. Zulip stays the record of conversation.
 - **A capture follows the page's gate.** On an open page the line is appended under `## Decisions` or `## Action items` (`updatePage`); on a gated page it is proposed as a one-insertion review set (0037) as the sender. A page with no anchor answers `refused_no_anchor`.
 
@@ -1312,7 +1329,7 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Rejected.**
 - A slash-command or DM bot. Outgoing webhooks fire on mentions, and a DM has no channel or topic to link.
-- `approve` or `confirm` as bot words. Confirming is 0059's, and only on the platform.
+- `approve` or `confirm` as bot words. Confirming is 0060's, and only on the platform.
 - Storing the message text in `chat_filings` for audit. The message id points back to Zulip, which holds it.
 - An interactive principal for the sender. A chat message is not a signed-in session.
 
@@ -1320,7 +1337,7 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Changes / changed by.** Changes P25 (replies on item topics stay comments; bot words on page topics file suggestions) and PRD NT-3. Narrows the PRD Comms bullet "anyone can file".
 
-## 0057 Channels are compared, not managed; a platform post is a sentence and a link
+## 0058 Channels are compared, not managed; a platform post is a sentence and a link
 
 *2026-11-29. Builds on 0017 and 0021. Part of #254.*
 
@@ -1343,14 +1360,14 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Changes / changed by.** Builds on 0017 (a new restricted table and its rule) and leaves 0021 in force (a reveal is not posted).
 
-## 0058 Meetings and correlation: certain joins run unattended, model steps only on a person's request
+## 0059 Meetings and correlation: certain joins run unattended, model steps only on a person's request
 
 *2026-11-29. Builds on 0002, 0005, 0033 and 0037. Part of #254.*
 
 **Decision.** Nine rulings, each with what it costs if wrong.
 - **Zoom, Google Calendar and the Zulip directory are app seams, not ports.** The kernel never calls them. Each is a client under `apps/uw-platform/comms/` (`zoom/client.ts`, `calendar/client.ts`, `chat/directory.ts`) with a memory adapter and a fake HTTP API under `comms/testing/`, one contract suite run on both, and a 10 s bound on every call (`comms/outbound/bounded.ts`). Results are closed unions; nothing throws. Credentials are org-level platform secrets read by `zoomConfigOf` and `calendarConfigOf`, which answer null, shown as `not_wired`, when unset. *If wrong:* lifting a seam to a port is a file move; the contract suites exist.
 - **Ingest is verified at the edge.** `uw-ingest` checks Zoom's `v0` HMAC over the timestamp and raw body, refuses a delivery more than 300 s from now (`stale_delivery`), answers the URL-validation challenge only after the signature verifies, and removes every `download_token` and `download_url` before the queue. A Google push is checked against the channel token in constant time and queued from its headers. The handler re-reads Zoom for the files.
-- **Calendars are a read model.** A watched calendar (`watch_calendar`, an area admin) is mirrored by event id into `calendar_events` and `calendar_event_attendees` by incremental sync (`syncToken`; a 410 starts a full scan). A push bumps the calendar's dirty generation and sets `dirty_since`; the minute cron walks dirty calendars and calendars with an unfinished walk, at most 5 pages a pass, and the nightly job renews channels and starts or resumes a full scan of at most 40 pages a night. A walk is claimed, saves its page cursor after every page and resumes where it stopped, and a complete full scan withdraws the rows the list no longer holds (ADR 0061). A private event is never stored, and one that turns private is withdrawn (ADR 0061). *If wrong:* the walk lease and the cursor are four columns of `calendar_sources`.
+- **Calendars are a read model.** A watched calendar (`watch_calendar`, an area admin) is mirrored by event id into `calendar_events` and `calendar_event_attendees` by incremental sync (`syncToken`; a 410 starts a full scan). A push bumps the calendar's dirty generation and sets `dirty_since`; the minute cron walks dirty calendars and calendars with an unfinished walk, at most 5 pages a pass, and the nightly job renews channels and starts or resumes a full scan of at most 40 pages a night. A walk is claimed, saves its page cursor after every page and resumes where it stopped, and a complete full scan withdraws the rows the list no longer holds (ADR 0062). A private event is never stored, and one that turns private is withdrawn (ADR 0062). *If wrong:* the walk lease and the cursor are four columns of `calendar_sources`.
 - **Ingest-made pages are written under the watcher.** A meeting page made by sync is written by the calendar's watcher, re-read at that instant (`watcherActing`, `comms/meetings/authority.ts`); a watcher who lost write pauses the source (`watch_paused`), shown on Settings. Sync makes a page only for a timed, non-cancelled event starting between 14 days before and 60 days after now; every event is still mirrored. A Zoom recording makes its meeting page whatever the date. *If wrong:* a departed watcher stops ingest until someone re-watches.
 - **Certain joins need no model.** `comms/meetings/joins.ts` is pure: a Zoom recording joins the one event within two hours that carries its meeting id (none when two match); a meeting's entity comes from an agenda link to a platform page, then its series, then the calendar's default entity, and an entity a person set is never replaced. The `topic_link` slot exists in the precedence but nothing fills it yet, because what a meeting's topic link points at is not decided.
 - **Model steps run only on a person's request.** Assisted linking and action-item extraction run only in `MeetingAssistRun` (`comms/assist/workflow.ts`), which only `request_meeting_assist` starts, a person with write on the meeting's area. Each step re-mints the requester and re-checks read on the meeting and write on its area. The engine is `platformModelEngine` and the persona the active `agent:correlator` persona page. Dependency-cruiser holds it: no cron, queue, ingest, Zoom, calendar, chat or recordings file imports `comms/assist`.
@@ -1372,9 +1389,9 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Consequences.** Assist spend goes through the AI Gateway and counts toward the gateway-wide total; it is not attributed to the correlator, and the run does not check the spend breaker first. `create_meeting` writes the meeting page id as the private extended property `uwMeetingPageId` and inserts the event under an id derived from the page id, so a create whose answer was lost is reconciled by reading that id rather than inserting a second event; the inserted event is mirrored at once. A retry uses the calendar and attendees persisted with the request (`meeting_creates`), never the first watched calendar in the area. A synced meeting takes the calendar's area. Verbs do not announce. A write to a meeting's entity locks its `meetings` row first, and a synced meeting's page id is derived from its calendar event row.
 
-**Changes / changed by.** Builds on 0005 (assist under a delegation is deferred, not built) and 0037 (a capture to a gated page is a review set). Amended by 0061: an event that turns private, or leaves the calendar, is withdrawn, and a walk is claimed, resumable and reconciled.
+**Changes / changed by.** Builds on 0005 (assist under a delegation is deferred, not built) and 0037 (a capture to a gated page is a review set). Amended by 0062: an event that turns private, or leaves the calendar, is withdrawn, and a walk is claimed, resumable and reconciled.
 
-## 0059 Only a person who holds edit and is an assignee or the organizer confirms a suggested task
+## 0060 Only a person who holds edit and is an assignee or the organizer confirms a suggested task
 
 *2026-11-29. Part of #254.*
 
@@ -1395,16 +1412,16 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Changes / changed by.** None.
 
-## 0060 A transcript is fixed and referenced by line; a recording is streamed under a cap
+## 0061 A transcript is fixed and referenced by line; a recording is streamed under a cap
 
 *2026-11-29. Builds on 0028. Part of #254.*
 
 **Decision.**
-- **Three locks on a transcript.** The `transcript` page type is gated; the ordinary create path (`reservedType`) and the ordinary edit path refuse it with `transcript_fixed`; and a trigger (`pages_transcript_body_fixed`, migration `0098`) refuses any change to a transcript row's `body_md` or `type`. Only `createTranscriptPage` (`pages/transcript-pages.ts`) writes one, once per meeting and Zoom source, from the parsed VTT (`comms/zoom/vtt.ts`). The speaker mapping lives in frontmatter and may change; a label is mapped only to an attendee whose full name matches, never guessed.
+- **Three locks on a transcript.** The `transcript` page type is gated; the ordinary create path (`reservedType`) and the ordinary edit path refuse it with `transcript_fixed`; and a trigger (`pages_transcript_body_fixed`, migration `0100`) refuses any change to a transcript row's `body_md` or `type`. Only `createTranscriptPage` (`pages/transcript-pages.ts`) writes one, once per meeting and Zoom source, from the parsed VTT (`comms/zoom/vtt.ts`). The speaker mapping lives in frontmatter and may change; a label is mapped only to an attendee whose full name matches, never guessed.
 - **A line number is the reference.** Line N of the body is a stable source reference, so there is no lines table: `read_transcript` slices the body, a suggested task and a captured decision cite the line, and the transcript page links each line as `#line-N`.
 - **Recordings stream to R2.** A recording is copied by the `MeetingArtifactsRun` Workflow (`comms/meetings/artifacts-workflow.ts`) from Zoom to `env.FILES` under `recordings/<meeting>/<recording>/<attempt>`, piped through a SHA-256 digest stream into a `FixedLengthStream`, never buffered. The cap is `MAX_RECORDING_BYTES`, 4 GiB, under R2's single-put ceiling. A file over it is `too_large`; a short or long stream is `failed` and nothing is kept; no `FILES` binding or no Zoom configuration is `not_wired`. A stored row cannot change (`meeting_recordings_stored`). The recording route serves it with `can()` for read and byte ranges.
 - **A copy is claimed by a lease.** A copy takes `copy_attempt` and `copy_lease_until` on its row before it streams; only the holder of the current attempt publishes, in the one update that sets `stored` and clears the lease (`meeting_recordings_lease_paired`, `meeting_recordings_stored_unleased`). A losing attempt deletes only its own object, which its attempt id names, never the published one.
-- **Only the recording's source attaches it.** `attach_recording` needs write on the meeting's area and the recording's source authority (`holdsRecordingSource`, `comms/meetings/authority.ts`): the Zoom host, matched by address, or an org admin. The attacher is kept in `attached_by`, a person identity. Attach works on the whole Zoom meeting uuid under the `comms-zoom-recording:<uuid>` advisory lock, so every file of one Zoom meeting joins one meeting page, and the trigger `meeting_recordings_attached` (migration `0100`) refuses to move a recording that already joined a meeting. A copy for an attached recording runs only while every attacher still holds that authority. *If wrong:* a host whose Zoom address differs from their platform address needs an org admin to attach, and an attachment whose attacher loses authority stops copying until an org admin acts.
+- **Only the recording's source attaches it.** `attach_recording` needs write on the meeting's area and the recording's source authority (`holdsRecordingSource`, `comms/meetings/authority.ts`): the Zoom host, matched by address, or an org admin. The attacher is kept in `attached_by`, a person identity. Attach works on the whole Zoom meeting uuid under the `comms-zoom-recording:<uuid>` advisory lock, so every file of one Zoom meeting joins one meeting page, and the trigger `meeting_recordings_attached` (migration `0102`) refuses to move a recording that already joined a meeting. A copy for an attached recording runs only while every attacher still holds that authority. *If wrong:* a host whose Zoom address differs from their platform address needs an org admin to attach, and an attachment whose attacher loses authority stops copying until an org admin acts.
 
 **Why.**
 - **A transcript is evidence.** Tasks and decisions cite its lines; an edited line would make every citation wrong.
@@ -1419,14 +1436,14 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Changes / changed by.** None.
 
-## 0061 A calendar event that leaves the mirror is withdrawn, and a calendar walk is claimed, resumable and reconciled
+## 0062 A calendar event that leaves the mirror is withdrawn, and a calendar walk is claimed, resumable and reconciled
 
-*2026-11-29. Amends 0058. Part of #254.*
+*2026-11-29. Amends 0059. Part of #254.*
 
 **Decision.**
 - **Withdrawal is one transaction.** An event that turns private or confidential, one Google returns without a valid span, and a stored row a complete full scan no longer lists are withdrawn by `withdrawEvent` (`comms/calendar/withdraw.ts`): its attendees are deleted; its summary, agenda links, calendar link, organizer and Zoom id are blanked; it is marked `withheld` and stamped `synced_at`; and a missing or cancelled one is marked `cancelled`. In the same transaction its meeting loses the Zoom id no recording has claimed yet (`clearPendingZoomJoin`), so no new recording joins it, and an entity that came from the agenda link falls back to the calendar's default entity, or none. The database holds the blanking: `calendar_events_withheld_blank` refuses a withheld row with any detail left. `eventsWithZoomId` skips withheld rows.
 - **A derived title is withdrawn; a person's is kept.** When the event turned private and its meeting page was made by sync (`calendar_create = 'not_asked'`), `withdrawDerivedTitle` (`pages/meeting-pages.ts`) sets the title to "Meeting" where it still equals the title the page was made with, and the slug to `meeting-<date>-<id8>` (the full id on a clash) where it is still the slug the page was made with, in the page and in every history row that carries them. No version is added, so no new history row carries the old title. A title a person changed is left alone; a page a person made with `create_meeting` keeps its title, because that title came from the person, not from the calendar.
-- **What was captured stays.** Recordings already stored (fixed by `meeting_recordings_stored`, ADR 0060) and transcript pages already made stay with the meeting under its area's read rule, because they were captured while the event was public. A person retires the meeting page to remove them. Nothing new is derived after the event turns private: no join, no title, no attendee. An event made public again is mirrored in full, and its meeting takes its Zoom id back.
+- **What was captured stays.** Recordings already stored (fixed by `meeting_recordings_stored`, ADR 0061) and transcript pages already made stay with the meeting under its area's read rule, because they were captured while the event was public. A person retires the meeting page to remove them. Nothing new is derived after the event turns private: no join, no title, no attendee. An event made public again is mirrored in full, and its meeting takes its Zoom id back.
 - **A walk is claimed.** `claimWalk` (`comms/calendar/walks.ts`) sets `walk_claim` and a 15-minute `walk_claimed_until` on the calendar's row, only when no live claim holds it; a second walker answers `busy`, which is never recorded as a sync outcome. Every cursor write is fenced by the claim id, and the claim is released on every exit. A lease, not an advisory lock, because the claim must outlive one transaction across the calls to Google, and pooled connections rule out session locks.
 - **A walk resumes.** After each page the walk saves `page_token` and renews its lease. The next run, minute or nightly, starts from that page. The minute cron picks calendars that are dirty or have an unfinished walk, least recently walked first, so a large calendar advances a few pages a minute without starving the others.
 - **A push during a walk is kept.** A push bumps `dirty_generation`. A walk captures it in `walk_generation` when it starts and keeps it across runs. `finishWalk` clears `dirty_since` only when the generation is unchanged, under the row lock a push also takes.
@@ -1438,14 +1455,14 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 - **A restart from page one never finishes** a calendar larger than the page budget, and the oldest dirty calendars were chosen again every minute.
 
 **Rejected.**
-- Deleting the meeting page or its recordings when the event turns private. They were captured legitimately, and a stored recording cannot change (ADR 0060).
+- Deleting the meeting page or its recordings when the event turns private. They were captured legitimately, and a stored recording cannot change (ADR 0061).
 - Writing a new page version with the neutral title. The old title would stay in the history under it.
 - Withdrawing rows missing after a partial scan. A partial list cannot prove absence.
 - `pg_advisory_xact_lock` as the single-flight guard. It ends with its transaction, before the walk's calls to Google.
 
 **Consequences.** Copies already cached on offline devices cannot be recalled. A title the sync derived from an earlier summary of the event, renamed while public, is withdrawn too, because the check is against the page's first title, not the current summary. A full scan of a calendar over 40 pages finishes over several nights, or sooner when the minute cron resumes it. *If wrong:* the withdrawal policy is one file, `comms/calendar/withdraw.ts`, and the walk is one file, `comms/calendar/walks.ts`.
 
-**Changes / changed by.** Amends 0058 (calendars are a read model).
+**Changes / changed by.** Amends 0059 (calendars are a read model).
 
 ---
 
@@ -1510,7 +1527,7 @@ Also settled in the first design's review: the scout pass is the first step insi
 | P22 | The workflow's merge method is squash and the tag is `harness/<item>`. A redelivered `requestId` replays the first outcome. Commands are `POST /api/harness/:harness/commands/:name`. |
 | P23 | The live hub uses WebSockets with backoff, with polling as the fallback. A wake carries no position, and wakes in one tick coalesce to one. |
 | P24 | Web push has a per-person cooldown. Stage-advanced wakes go to the item's holder only. Presence comes from the live hub. A failed send is not retried. The payload carries no delegation id. |
-| P25 | Zulip topics are named `<workflow>/<item ref>`. Only waiting-on-you and run-failed reasons post. A post uses no cooldown and mentions no one. Replies on an item topic become comment events, a bot word included; a reply from an unmapped author is recorded with the email and no person. A topic linked to a page is a page topic, where a bot word files a suggestion and nothing else (changed by 0056). |
+| P25 | Zulip topics are named `<workflow>/<item ref>`. Only waiting-on-you and run-failed reasons post. A post uses no cooldown and mentions no one. Replies on an item topic become comment events, a bot word included; a reply from an unmapped author is recorded with the email and no person. A topic linked to a page is a page topic, where a bot word files a suggestion and nothing else (changed by 0057). |
 | P26 | A failed run is a Cloudflare Workflow that has exhausted its retries or been aborted. A failed hosted run under a delegation wakes the delegating person. |
 | P27 | The spend breaker stops; it does not fail over to a cheaper model. This withdrew the fail-over in D17's first wording. |
 | P28 | The persona dry run is one turn against a fixture item on test adapters that writes nothing durable. A persona whose missing verb later ships needs the person to press Activate again. |

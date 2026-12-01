@@ -1,3 +1,4 @@
+import { declarationInstructions } from '@uw/harness';
 import { entityMeasures } from '../../measures/entity-measures.ts';
 import { contextPages } from '../../pages/context.ts';
 import { contextDecisions } from '../../pages/decisions.ts';
@@ -55,6 +56,7 @@ export const resolveContext = gatedHandler({
         policies: [...policies],
         decisions: [...decisions],
         measures: [...measures],
+        formats: { declaration: declarationInstructions().join('\n') },
       },
     };
   },

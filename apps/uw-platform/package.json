@@ -78,5 +78,5 @@
     "jsdom": "^30.1.1",
     "wrangler": "^4.144.0"
   },
-  "contractVersion": "15.22.0"
+  "contractVersion": "15.24.0"
 }

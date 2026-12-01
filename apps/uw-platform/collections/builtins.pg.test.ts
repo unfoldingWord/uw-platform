@@ -111,8 +111,11 @@ async function provesClosedTime(db: Database, { ana }: Rig) {
   accepted(await setProperty(db, set('tasks', row, 'status', 'done'), requestOf(ana)));
   const read = await replyOf(db, ana, 'tasks');
   expect(read.rows[0]?.values['completed_time']).toBe(collectionsAt.toISOString());
-  const refused = await setProperty(db, set('tasks', row, 'area', '60-69'), requestOf(ana));
-  expect(refused).toMatchObject({ reason: 'property_not_writable' });
+  const refused = await setProperty(db, set('tasks', row, 'area', '20-29'), requestOf(ana));
+  expect(refused).toMatchObject({ reason: 'not_permitted' });
+  accepted(await setProperty(db, set('tasks', row, 'area', '60-69'), requestOf(ana)));
+  const moved = await replyOf(db, ana, 'tasks');
+  expect(moved.rows.find((each) => each.id === row)?.values['area']).toBe('60-69');
 }
 
 async function provesDirectory(db: Database, { ben, hr }: Rig) {
@@ -188,7 +191,7 @@ describe.skipIf(!testServer)('#206 seeding the built-in collections', () => {
 describe.skipIf(!testServer)('#206 tasks are a record collection', () => {
   it('lists My Tasks by assignee me in the to-do and in-progress groups, by due date', () =>
     withRig(provesMyTasks));
-  it('stamps the closed time on entering the complete group and keeps the area read-only', () =>
+  it('stamps the closed time on entering the complete group, and moves area only between areas the person writes', () =>
     withRig(provesClosedTime));
 });
 

@@ -84,5 +84,8 @@
         }
       ]
     }
-  ]
+  ],
+  "formats": {
+    "declaration": "Open the pull request body with this block, before anything else:\n```harness\ncloses: #<issue>\n```"
+  }
 }

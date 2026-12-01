@@ -256,8 +256,8 @@ describe('ADR 0041 the story verbs in the verb registry', () => {
   });
 });
 
-describe('ADR 0056/0059 comms', () => {
-  it('ADR 0056 lets a reader read meetings and conversations and an editor suggest', () => {
+describe('ADR 0057/0060 comms', () => {
+  it('ADR 0057 lets a reader read meetings and conversations and an editor suggest', () => {
     const grants = commsVerbs.map((name) => [name, findVerb(name)?.grant ?? null]);
     expect(grants).toEqual([
       ['list_meetings', null],
@@ -271,7 +271,7 @@ describe('ADR 0056/0059 comms', () => {
     ]);
   });
 
-  it('ADR 0059 has no verb that confirms a task, decides or undoes a link, requests assist, links a topic, watches a calendar, checks channels, creates a meeting or sends', () => {
+  it('ADR 0060 has no verb that confirms a task, decides or undoes a link, requests assist, links a topic, watches a calendar, checks channels, creates a meeting or sends', () => {
     const words = verbRegistry.filter((entry) =>
       /confirm|decide|undo|dismiss|assist|link_topic|watch|channel|create_meeting|send|post_/.test(
         entry.name,
@@ -280,7 +280,7 @@ describe('ADR 0056/0059 comms', () => {
     expect(words).toEqual([]);
   });
 
-  it('ADR 0058 refuses a state or a confidence on a link an agent suggests', () => {
+  it('ADR 0059 refuses a state or a confidence on a link an agent suggests', () => {
     const input = verbIo.suggest_meeting_link.input;
     const link = {
       meetingPageId: '00000000-0000-4000-8000-000000254001',
@@ -294,7 +294,7 @@ describe('ADR 0056/0059 comms', () => {
     expect(Object.keys(input.shape)).toEqual(['meetingPageId', 'entityPageId', 'why']);
   });
 
-  it('ADR 0056 lands every comms suggestion suggested or pending, never decided', () => {
+  it('ADR 0057 lands every comms suggestion suggested or pending, never decided', () => {
     expect(verbIo.suggest_meeting_task.output.shape.status.value).toBe('suggested');
     expect(verbIo.file_intake.output.shape.status.value).toBe('suggested');
     expect(verbIo.suggest_meeting_link.output.shape.state.value).toBe('pending');

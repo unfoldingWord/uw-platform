@@ -545,8 +545,16 @@ _Avoid_: template (alone, that is a stage graph or a knowledge page tagged templ
 _Avoid_: inline database, linked view, embed (alone, that is another page's text)
 
 **Task**:
-A row of `tasks`: a unit of a person's work in a JD area, with a status, assignees, priority, tags, a due date, an optional parent page and a source. Listed by the tasks collection.
+A row of `tasks`: a unit of a person's work in a JD area, with a status, assignees, priority, tags, a due date, an optional parent page and a source. Listed by the tasks collection. A new task is assigned to its maker.
 _Avoid_: item (that is a harness's), to-do, ticket, card
+
+**Checklist**:
+The `- [ ]` and `- [x]` lines of a task's description. Not a field of its own: ticking an item rewrites its line.
+_Avoid_: subtasks, todo list
+
+**Task line**:
+The one-line form of a task wherever it is listed outside its collection: a check, the title, due date in words, checklist progress, area and assignees.
+_Avoid_: task card, task row
 
 **Directory entry**:
 The directory fields of one person (role, team, employment, joined date, contact details, compliance), a row of `directory_entries` owned by the people module. The directory collection lists people with these fields; a person's row page is their profile (ADR 0025).
@@ -699,8 +707,12 @@ A named figure read from observations by a rule from a closed set (latest, previ
 _Avoid_: KPI, formula, computed property (that is a collection's), indicator (that is health's)
 
 **Dashboard**:
-A page of type `dashboard`: panels over metrics for one context, saved by an agent with `save_dashboard` and made active by a person. Home, Agent Queues, the persona view and the Measures screen are screens, not dashboards; the seeded area home "00 Dashboard for unfoldingWord" is a knowledge page, not a dashboard.
+A page of type `dashboard`: panels over metrics for one context, saved by an agent with `save_dashboard` and made active by a person. Home, Agent Queues, the persona view and the Dashboards screen are screens, not dashboards; the seeded area home "00 Dashboard for unfoldingWord" is a knowledge page, not a dashboard.
 _Avoid_: report (that is an export or a compliance artifact), board (that is a layout)
+
+**Dashboard request**:
+A knowledge page tagged `dashboard-request`, made from New Dashboard, holding what a person wants a dashboard to show and its context, enqueued as an item in a workflow for its agents to build.
+_Avoid_: prompt, chat, ticket
 
 **Dashboard context**:
 The saved set of resources a dashboard describes: the organization, a page with or without its descendants, a named set, or the page it is shown on. It selects; it never grants access.
@@ -755,11 +767,11 @@ _Avoid_: view (that is a page view), impression, citation
 ## Comms
 
 **Meeting**:
-A page of type `meeting`: its body is the agenda and the notes, and its calendar facts (times, organizer, attendees, the entity it serves and its Zoom and calendar ids) live beside it in the `meetings` table, never in its frontmatter, so no page save can edit them into authority. The meeting page shows those facts, its recording, transcript, decisions and tasks, assembled when it is read (ADR 0058).
+A page of type `meeting`: its body is the agenda and the notes, and its calendar facts (times, organizer, attendees, the entity it serves and its Zoom and calendar ids) live beside it in the `meetings` table, never in its frontmatter, so no page save can edit them into authority. The meeting page shows those facts, its recording, transcript, decisions and tasks, assembled when it is read (ADR 0059).
 _Avoid_: call, event (that is a calendar event), session
 
 **Transcript**:
-A page of type `transcript`: one speaker turn per line, `**<label>** [hh:mm:ss] text`, written once from Zoom's transcript of a meeting and never changed; line N is the stable reference to what was said. Only the speaker mapping in its frontmatter and its status can change, and the database refuses any change to its body or type (ADR 0060).
+A page of type `transcript`: one speaker turn per line, `**<label>** [hh:mm:ss] text`, written once from Zoom's transcript of a meeting and never changed; line N is the stable reference to what was said. Only the speaker mapping in its frontmatter and its status can change, and the database refuses any change to its body or type (ADR 0061).
 _Avoid_: minutes (those are the meeting page's notes), captions, log
 
 **Recording**:
@@ -771,15 +783,15 @@ One event of a watched calendar, mirrored by its event id into the `calendar_eve
 _Avoid_: meeting (that is the page), appointment, invite
 
 **Withheld event**:
-A calendar event row whose details the platform no longer holds, because the event turned private, came without a valid time, or a complete full scan no longer listed it: its summary, links, organizer, attendees and Zoom id are blank, and nothing new is derived from it. What its meeting already captured stays (ADR 0061).
+A calendar event row whose details the platform no longer holds, because the event turned private, came without a valid time, or a complete full scan no longer listed it: its summary, links, organizer, attendees and Zoom id are blank, and nothing new is derived from it. What its meeting already captured stays (ADR 0062).
 _Avoid_: deleted event, hidden event, redacted event
 
 **Calendar walk**:
-One sync of a watched calendar from its first page to the page that carries a new sync token, possibly over several runs: claimed by one run at a time under a lease, with its page cursor saved after every page. A second run on a claimed calendar is busy and moves nothing (ADR 0061).
+One sync of a watched calendar from its first page to the page that carries a new sync token, possibly over several runs: claimed by one run at a time under a lease, with its page cursor saved after every page. A second run on a claimed calendar is busy and moves nothing (ADR 0062).
 _Avoid_: pass (alone), job, crawl
 
 **Full scan**:
-A calendar walk that lists the whole calendar with no sync token, started by a 410 or by the nightly job. Only a complete full scan withdraws the rows it did not list; a partial one withdraws nothing (ADR 0061).
+A calendar walk that lists the whole calendar with no sync token, started by a 410 or by the nightly job. Only a complete full scan withdraws the rows it did not list; a partial one withdraws nothing (ADR 0062).
 _Avoid_: full sync, resync (alone), reindex
 
 **Watched calendar**:
@@ -795,11 +807,11 @@ The link between one page and one Zulip topic in its area's Zulip channel: a row
 _Avoid_: thread link, binding, subscription
 
 **Channel notice**:
-What the platform posts to a Zulip topic: one fixed sentence from a closed registry and a link, never a title, a body or a credential (ADR 0057). Sent through the notifier's `announce`.
+What the platform posts to a Zulip topic: one fixed sentence from a closed registry and a link, never a title, a body or a credential (ADR 0058). Sent through the notifier's `announce`.
 _Avoid_: message, post (alone), notification (that is a wake)
 
 **Chat filing**:
-One bot-addressed Zulip message with a word (`task`, `intake`, `idea`, `decision`, `action`, `help`) and what came of it: a row of the append-only `chat_filings` table with the message id and outcome, never the message text. The bot files suggestions only; nothing is decided from chat (ADR 0056).
+One bot-addressed Zulip message with a word (`task`, `intake`, `idea`, `decision`, `action`, `help`) and what came of it: a row of the append-only `chat_filings` table with the message id and outcome, never the message text. The bot files suggestions only; nothing is decided from chat (ADR 0057).
 _Avoid_: bot command (alone), chat message, slash command
 
 **Capture**:

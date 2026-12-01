@@ -6,12 +6,17 @@ const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const PROCESSED_LABEL = 'uw/processed';
 const mailScope = [GOOGLE_SCOPES.gmail];
 const LIST_MOST = 25;
-const RECENT_QUERY = `in:inbox -label:${PROCESSED_LABEL.replace('/', '-')} newer_than:2d`;
+const PAGES_MOST = 8;
+const RECENT_QUERY = `in:inbox -in:sent -label:${PROCESSED_LABEL.replace('/', '-')} newer_than:2d`;
 
 type GmailFailure = 'refused' | 'unavailable';
 export type Gmail<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly failure: GmailFailure };
-export type Listed = { readonly id: string; readonly labelIds: readonly string[] };
+export type Listed = {
+  readonly id: string;
+  readonly labelIds: readonly string[];
+  readonly record?: string;
+};
 export type MailPage = {
   readonly messages: readonly Listed[];
   readonly historyId: string;
@@ -39,7 +44,12 @@ const historySchema = z.object({
   ...more,
   historyId,
   history: z
-    .array(z.object({ messagesAdded: z.array(z.object({ message: listedSchema })).default([]) }))
+    .array(
+      z.object({
+        id: historyId,
+        messagesAdded: z.array(z.object({ message: listedSchema })).default([]),
+      }),
+    )
     .default([]),
 });
 const messagesSchema = z.object({ ...more, messages: z.array(listedSchema).default([]) });
@@ -95,33 +105,74 @@ function bytesToBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
-export async function searchMail(tokens: TokenDeps, mailbox: string, q: string) {
+type Paged<P, T> = {
+  readonly found: readonly T[];
+  readonly last: P | null;
+  readonly more: boolean;
+};
+
+async function pages<P extends { readonly nextPageToken?: string | undefined }, T>(
+  fetchPage: (pageToken: string | undefined) => Promise<Gmail<P>>,
+  itemsOf: (page: P) => readonly T[],
+  most: number,
+): Promise<Gmail<Paged<P, T>>> {
+  const found: T[] = [];
+  let pageToken: string | undefined;
+  let last: P | null = null;
+  for (let page = 0; page < PAGES_MOST; page += 1) {
+    const got = await fetchPage(pageToken);
+    if (!got.ok) return got;
+    last = got.value;
+    found.push(...itemsOf(got.value));
+    pageToken = got.value.nextPageToken;
+    if (pageToken === undefined || found.length >= most) break;
+  }
+  return { ok: true, value: { found, last, more: pageToken !== undefined } };
+}
+
+export async function searchMail(
+  tokens: TokenDeps,
+  mailbox: string,
+  q: string,
+  pageToken?: string,
+) {
   const query = new URLSearchParams({ q, maxResults: String(LIST_MOST) });
+  if (pageToken !== undefined) query.set('pageToken', pageToken);
   return parsed(await get(tokens, mailbox, `${GMAIL}/messages?${query}`), messagesSchema);
 }
 
-export function historyAnswer(tokens: TokenDeps, mailbox: string, since: string) {
+export function historyAnswer(
+  tokens: TokenDeps,
+  mailbox: string,
+  since: string,
+  pageToken?: string,
+) {
   const query = new URLSearchParams({
     startHistoryId: since,
     historyTypes: 'messageAdded',
     labelId: 'INBOX',
     maxResults: String(LIST_MOST),
   });
+  if (pageToken !== undefined) query.set('pageToken', pageToken);
   return get(tokens, mailbox, `${GMAIL}/history?${query}`);
 }
 
-async function recent(tokens: TokenDeps, mailbox: string): Promise<Gmail<MailPage>> {
+async function recent(tokens: TokenDeps, mailbox: string, most: number): Promise<Gmail<MailPage>> {
   const profile = parsed(await get(tokens, mailbox, `${GMAIL}/profile`), profileSchema);
   if (!profile.ok) return profile;
-  const listed = await searchMail(tokens, mailbox, RECENT_QUERY);
+  const listed = await pages(
+    (pageToken) => searchMail(tokens, mailbox, RECENT_QUERY, pageToken),
+    (page) => page.messages,
+    most,
+  );
   if (!listed.ok) return listed;
   return {
     ok: true,
     value: {
-      messages: listed.value.messages,
+      messages: listed.value.found,
       historyId: profile.value.historyId,
       expired: true,
-      more: listed.value.nextPageToken !== undefined,
+      more: listed.value.more,
     },
   };
 }
@@ -130,18 +181,27 @@ export async function mailSince(
   tokens: TokenDeps,
   mailbox: string,
   since: string | null,
+  most: number,
 ): Promise<Gmail<MailPage>> {
-  if (since === null) return recent(tokens, mailbox);
-  const answer = await historyAnswer(tokens, mailbox, since);
-  if (!answer.ok && answer.failure === 'not_found') return recent(tokens, mailbox);
-  const page = parsed(answer, historySchema);
-  if (!page.ok) return page;
-  const messages = page.value.history.flatMap((entry) =>
-    entry.messagesAdded.map((added) => added.message),
+  if (since === null) return recent(tokens, mailbox, most);
+  let expired = false;
+  const listed = await pages(
+    async (pageToken) => {
+      const answer = await historyAnswer(tokens, mailbox, since, pageToken);
+      if (!answer.ok && answer.failure === 'not_found' && pageToken === undefined) expired = true;
+      return parsed(answer, historySchema);
+    },
+    (page) =>
+      page.history.flatMap((entry) =>
+        entry.messagesAdded.map((added) => ({ ...added.message, record: entry.id })),
+      ),
+    most,
   );
-  const { historyId: next, nextPageToken } = page.value;
-  const value = { messages, historyId: next, expired: false, more: nextPageToken !== undefined };
-  return { ok: true, value };
+  if (expired) return recent(tokens, mailbox, most);
+  if (!listed.ok) return listed;
+  const historyId = listed.value.last?.historyId ?? since;
+  const messages = listed.value.found;
+  return { ok: true, value: { messages, historyId, expired: false, more: listed.value.more } };
 }
 
 export async function rawMail(

@@ -120,6 +120,7 @@ export const verbIo = {
         z.object({ page: pageSummary, level: policyLevelSchema, decidedOn: z.iso.date() }),
       ),
       measures: z.array(entityMeasureSchema).max(20),
+      formats: z.object({ declaration: z.string().min(1) }),
     }),
   },
   query_entities: {

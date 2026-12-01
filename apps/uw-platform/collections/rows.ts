@@ -348,11 +348,17 @@ async function setOnPage(
 function taskColumnFor(checked: Valid, status: string, actor: Request['actor']): TaskColumn | Done {
   const column = columnOf(checked.property);
   if (column === null || !isTaskColumn(column)) return refusal('property_not_writable');
-  if (column === 'status' && checked.value === null) return refusal('invalid_value');
+  if ((column === 'status' || column === 'jd_area') && checked.value === null)
+    return refusal('invalid_value');
   if (column === 'status' && status === 'suggested' && actor.kind === 'agent') {
     return refusal('not_permitted');
   }
   return column;
+}
+
+function movesTo(request: Request, area: unknown): boolean {
+  if (typeof area !== 'string') return false;
+  return can(request.actor, 'write', { kind: 'area', area }, request.at);
 }
 
 async function setOnTask(
@@ -369,6 +375,7 @@ async function setOnTask(
   if (!checked.ok) return refusal(checked.reason);
   const column = taskColumnFor(checked, task.status, request.actor);
   if (typeof column !== 'string') return column;
+  if (column === 'jd_area' && !movesTo(request, checked.value)) return refusal('not_permitted');
   const refused = await targetsRefusal(tx, scope, checked);
   if (refused !== null) return refused;
   const change = { column, value: taskValue(checked, column) ?? null };

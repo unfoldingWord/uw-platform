@@ -1,6 +1,7 @@
 import { reviewVerdictSchema, type ReadFinding, type ReviewVerdict } from '@uw/contracts';
 import { readFields, type DeclarationProblem } from './declaration.ts';
 import { fencedBlock } from './fenced-block.ts';
+import { scoutFormat, verdictFormat } from './formats.ts';
 import { weighedLine } from './finding-line.ts';
 
 type VerdictProblem = DeclarationProblem;
@@ -9,7 +10,10 @@ type VerdictParse<T> =
   | { readonly ok: true; readonly verdict: T }
   | { readonly ok: false; readonly problem: VerdictProblem };
 
-type ScoutVerdict = { readonly premise: 'holds' | 'held'; readonly reason: string };
+type ScoutVerdict = {
+  readonly premise: (typeof scoutFormat.premises)[number];
+  readonly reason: string;
+};
 type ReviewVerdictRead = {
   readonly verdict: ReviewVerdict;
   readonly findings: readonly ReadFinding[];
@@ -19,7 +23,6 @@ const REASON_LIMIT = 200;
 const FINDING_LIMIT = 500;
 const FINDINGS_LIMIT = 50;
 const findingMark = '- ';
-const premises: ReadonlySet<string> = new Set(['holds', 'held']);
 
 function problem(found: VerdictProblem): { readonly ok: false; readonly problem: VerdictProblem } {
   return { ok: false, problem: found };
@@ -47,14 +50,15 @@ function withinLimit(value: string, limit: number): boolean {
 }
 
 export function parseScoutVerdict(text: string | null): VerdictParse<ScoutVerdict> {
-  const block = readBlock(text, 'harness-scout', ['premise', 'reason']);
+  const [premiseKey, reasonKey] = scoutFormat.keys;
+  const block = readBlock(text, scoutFormat.label, scoutFormat.keys);
   if (typeof block === 'string') return problem(block);
-  const premise = block.fields.get('premise') ?? '';
-  const reason = block.fields.get('reason') ?? '';
-  if (!premises.has(premise) || !withinLimit(reason, REASON_LIMIT)) {
+  const premise = scoutFormat.premises.find((word) => word === block.fields.get(premiseKey));
+  const reason = block.fields.get(reasonKey) ?? '';
+  if (premise === undefined || !withinLimit(reason, REASON_LIMIT)) {
     return problem('invalid_value');
   }
-  return { ok: true, verdict: { premise: premise === 'holds' ? 'holds' : 'held', reason } };
+  return { ok: true, verdict: { premise, reason } };
 }
 
 function findingsOf(after: readonly string[]): readonly ReadFinding[] | null {
@@ -66,9 +70,9 @@ function findingsOf(after: readonly string[]): readonly ReadFinding[] | null {
 }
 
 export function parseReviewVerdict(text: string | null): VerdictParse<ReviewVerdictRead> {
-  const block = readBlock(text, 'harness-verdict', ['verdict']);
+  const block = readBlock(text, verdictFormat.label, verdictFormat.keys);
   if (typeof block === 'string') return problem(block);
-  const verdict = reviewVerdictSchema.safeParse(block.fields.get('verdict'));
+  const verdict = reviewVerdictSchema.safeParse(block.fields.get(verdictFormat.keys[0]));
   const findings = findingsOf(block.after);
   if (!verdict.success || findings === null) return problem('invalid_value');
   return { ok: true, verdict: { verdict: verdict.data, findings } };

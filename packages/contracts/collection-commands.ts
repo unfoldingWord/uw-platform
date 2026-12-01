@@ -8,6 +8,7 @@ import {
   propertyKeySchema,
 } from './collections.ts';
 import { groupValueSchema, viewSettingsSchema } from './collection-views.ts';
+import { checkTaskItemCommandSchema, commentTaskCommandSchema } from './task-commands.ts';
 
 const request = { requestId: z.uuid() };
 const collection = collectionKeySchema;
@@ -132,6 +133,8 @@ export const collectionCommandSchema = z.discriminatedUnion('command', [
   saveViewCommandSchema,
   deleteViewCommandSchema,
   saveTemplateCommandSchema,
+  commentTaskCommandSchema,
+  checkTaskItemCommandSchema,
 ]);
 
 export const collectionCommandNameSchema = z.enum([
@@ -147,6 +150,8 @@ export const collectionCommandNameSchema = z.enum([
   'save_view',
   'delete_view',
   'save_template',
+  'comment_task',
+  'check_task_item',
 ]);
 
 export const collectionCommandAcceptedSchema = z.strictObject({

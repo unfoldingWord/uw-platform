@@ -7,6 +7,7 @@ import type { StoredCollection } from '../../collections/definitions.ts';
 import { readRows } from '../../collections/reader.ts';
 import type { Choice } from './collection-edit.tsx';
 import { cellLink } from './collection-cells.tsx';
+import { collectionRowPath } from './paths.ts';
 
 export const PICKER_PAGE = 50;
 
@@ -125,5 +126,22 @@ export function RelationFinder(props: {
         </a>
       )}
     </div>
+  );
+}
+
+function searchAllHref(collection: string, rowId: string, property: string): string {
+  const params = new URLSearchParams({ find: property });
+  return `${collectionRowPath(collection, rowId)}?${params.toString()}#${property}`;
+}
+
+export function SearchAll(props: {
+  readonly collection: string;
+  readonly rowId: string;
+  readonly property: PropertyDefinition;
+}) {
+  return (
+    <a href={searchAllHref(props.collection, props.rowId, props.property.key)} class={cellLink}>
+      {`Not listed? Search all for ${props.property.name.toLowerCase()}`}
+    </a>
   );
 }

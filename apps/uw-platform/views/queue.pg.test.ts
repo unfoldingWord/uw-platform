@@ -77,7 +77,7 @@ async function columns(world: BoardWorld): Promise<void> {
     ['Agent pickup', 'Agents may pick up'],
     ['To leave', 'Checks pass'],
   ]);
-  expect(factsOf(laneOf(document, 'Merge, tag, deploy'))).toEqual([
+  expect(factsOf(laneOf(document, 'Merge'))).toEqual([
     ['Items', '0'],
     ['Agent pickup', 'No agents'],
     ['To leave', 'A person approves'],

@@ -1,6 +1,6 @@
 {
-  "id": "cc2a1ccc-d565-4352-9548-887cc46b3cfc",
-  "prevId": "c79f1059-62a8-4d20-8169-4cea79a260d2",
+  "id": "3236dc06-6564-4d2e-9460-b157a6200422",
+  "prevId": "f65e2ba1-d717-4310-994c-696b66049f1e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2585,18 +2585,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "zulip_message_id": {
+          "name": "zulip_message_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "via": {
           "name": "via",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "'web'"
-        },
-        "zulip_message_id": {
-          "name": "zulip_message_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -5956,7 +5956,7 @@
         },
         "collection_properties_type_known": {
           "name": "collection_properties_type_known",
-          "value": "\"collection_properties\".\"type\" IN ('title', 'text', 'number', 'select', 'multi_select', 'status', 'person', 'date', 'date_range', 'url', 'email', 'phone', 'checkbox', 'files', 'relation', 'rollup', 'computed', 'read_through', 'created_time', 'created_by', 'edited_time', 'edited_by', 'completed_time')"
+          "value": "\"collection_properties\".\"type\" IN ('title', 'text', 'number', 'select', 'multi_select', 'status', 'person', 'date', 'date_range', 'url', 'email', 'phone', 'checkbox', 'files', 'area', 'relation', 'rollup', 'computed', 'read_through', 'created_time', 'created_by', 'edited_time', 'edited_by', 'completed_time')"
         },
         "collection_properties_classification_known": {
           "name": "collection_properties_classification_known",
@@ -6018,7 +6018,7 @@
         },
         "collection_requests_command_known": {
           "name": "collection_requests_command_known",
-          "value": "\"collection_requests\".\"command\" IN ('create_collection', 'update_collection', 'add_property', 'update_property', 'change_property_type', 'remove_property', 'create_row', 'set_property', 'move_card', 'save_view', 'delete_view', 'save_template')"
+          "value": "\"collection_requests\".\"command\" IN ('create_collection', 'update_collection', 'add_property', 'update_property', 'change_property_type', 'remove_property', 'create_row', 'set_property', 'move_card', 'save_view', 'delete_view', 'save_template', 'comment_task', 'check_task_item')"
         },
         "collection_requests_outcome_bounded": {
           "name": "collection_requests_outcome_bounded",
@@ -6843,6 +6843,200 @@
         "collections_created_by_is_identity": {
           "name": "collections_created_by_is_identity",
           "value": "\"collections\".\"created_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.task_comments": {
+      "name": "task_comments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author": {
+          "name": "author",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body_md": {
+          "name": "body_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "task_comments_task": {
+          "name": "task_comments_task",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_comments_task_id_tasks_id_fk": {
+          "name": "task_comments_task_id_tasks_id_fk",
+          "tableFrom": "task_comments",
+          "tableTo": "tasks",
+          "columnsFrom": ["task_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "task_comments_author_is_identity": {
+          "name": "task_comments_author_is_identity",
+          "value": "\"task_comments\".\"author\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        },
+        "task_comments_body_bounded": {
+          "name": "task_comments_body_bounded",
+          "value": "length(btrim(\"task_comments\".\"body_md\")) BETWEEN 1 AND 10000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.task_files": {
+      "name": "task_files",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_by": {
+          "name": "uploaded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "task_files_task": {
+          "name": "task_files_task",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_files_task_id_tasks_id_fk": {
+          "name": "task_files_task_id_tasks_id_fk",
+          "tableFrom": "task_files",
+          "tableTo": "tasks",
+          "columnsFrom": ["task_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "task_files_size_bounded": {
+          "name": "task_files_size_bounded",
+          "value": "\"task_files\".\"size\" BETWEEN 1 AND 20971520"
+        },
+        "task_files_name_bounded": {
+          "name": "task_files_name_bounded",
+          "value": "length(btrim(\"task_files\".\"name\")) BETWEEN 1 AND 200"
+        },
+        "task_files_sha256_form": {
+          "name": "task_files_sha256_form",
+          "value": "\"task_files\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "task_files_uploaded_by_is_identity": {
+          "name": "task_files_uploaded_by_is_identity",
+          "value": "\"task_files\".\"uploaded_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
         }
       },
       "isRLSEnabled": false
@@ -8906,6 +9100,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "resume_after": {
+          "name": "resume_after",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "processed_label_id": {
           "name": "processed_label_id",
           "type": "text",
@@ -8990,6 +9190,10 @@
         "assistant_mailboxes_history_id_shape": {
           "name": "assistant_mailboxes_history_id_shape",
           "value": "\"assistant_mailboxes\".\"history_id\" ~ '^[0-9]{1,20}$'"
+        },
+        "assistant_mailboxes_resume_after_shape": {
+          "name": "assistant_mailboxes_resume_after_shape",
+          "value": "\"assistant_mailboxes\".\"resume_after\" ~ '^[A-Za-z0-9]{1,64}$'"
         },
         "assistant_mailboxes_label_id_shape": {
           "name": "assistant_mailboxes_label_id_shape",
@@ -12082,12 +12286,547 @@
       },
       "isRLSEnabled": false
     },
-    "public.channel_checks": {
-      "name": "channel_checks",
+    "public.task_origins": {
+      "name": "task_origins",
+      "schema": "",
+      "columns": {
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meeting_page_id": {
+          "name": "meeting_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transcript_page_id": {
+          "name": "transcript_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "line_no": {
+          "name": "line_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "excerpt": {
+          "name": "excerpt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zulip_message_id": {
+          "name": "zulip_message_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stated_due": {
+          "name": "stated_due",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "task_origins_meeting": {
+          "name": "task_origins_meeting",
+          "columns": [
+            {
+              "expression": "meeting_page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_origins_task_id_tasks_id_fk": {
+          "name": "task_origins_task_id_tasks_id_fk",
+          "tableFrom": "task_origins",
+          "tableTo": "tasks",
+          "columnsFrom": ["task_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_origins_meeting_page_id_pages_id_fk": {
+          "name": "task_origins_meeting_page_id_pages_id_fk",
+          "tableFrom": "task_origins",
+          "tableTo": "pages",
+          "columnsFrom": ["meeting_page_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_origins_transcript_page_id_pages_id_fk": {
+          "name": "task_origins_transcript_page_id_pages_id_fk",
+          "tableFrom": "task_origins",
+          "tableTo": "pages",
+          "columnsFrom": ["transcript_page_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "task_origins_origin_known": {
+          "name": "task_origins_origin_known",
+          "value": "\"task_origins\".\"origin\" IN ('chat', 'meeting', 'agent')"
+        },
+        "task_origins_line_with_transcript": {
+          "name": "task_origins_line_with_transcript",
+          "value": "(\"task_origins\".\"line_no\" IS NULL) OR (\"task_origins\".\"transcript_page_id\" IS NOT NULL AND \"task_origins\".\"line_no\" >= 1)"
+        },
+        "task_origins_excerpt_bounded": {
+          "name": "task_origins_excerpt_bounded",
+          "value": "\"task_origins\".\"excerpt\" IS NULL OR length(\"task_origins\".\"excerpt\") <= 300"
+        },
+        "task_origins_recorded_by_identity": {
+          "name": "task_origins_recorded_by_identity",
+          "value": "\"task_origins\".\"recorded_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.calendar_event_attendees": {
+      "name": "calendar_event_attendees",
+      "schema": "",
+      "columns": {
+        "event_row_id": {
+          "name": "event_row_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response": {
+          "name": "response",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "calendar_event_attendees_email": {
+          "name": "calendar_event_attendees_email",
+          "columns": [
+            {
+              "expression": "event_row_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_event_attendees_event_row_id_calendar_events_id_fk": {
+          "name": "calendar_event_attendees_event_row_id_calendar_events_id_fk",
+          "tableFrom": "calendar_event_attendees",
+          "tableTo": "calendar_events",
+          "columnsFrom": ["event_row_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "calendar_event_attendees_pk": {
+          "name": "calendar_event_attendees_pk",
+          "columns": ["event_row_id", "email"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "calendar_event_attendees_response_known": {
+          "name": "calendar_event_attendees_response_known",
+          "value": "\"calendar_event_attendees\".\"response\" IN ('needs_action', 'declined', 'tentative', 'accepted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.calendar_sources": {
+      "name": "calendar_sources",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "google_calendar_id": {
+          "name": "google_calendar_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jd_area": {
+          "name": "jd_area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_page_id": {
+          "name": "entity_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "watched_by": {
+          "name": "watched_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "watch_channel_id": {
+          "name": "watch_channel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "watch_resource_id": {
+          "name": "watch_resource_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "watch_expires_at": {
+          "name": "watch_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sync_token": {
+          "name": "sync_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dirty_since": {
+          "name": "dirty_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_synced_at": {
+          "name": "last_synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_sync_outcome": {
+          "name": "last_sync_outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'not_wired'"
+        },
+        "paused_reason": {
+          "name": "paused_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "calendar_sources_watch_channel": {
+          "name": "calendar_sources_watch_channel",
+          "columns": [
+            {
+              "expression": "watch_channel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_sources_entity_page_id_pages_id_fk": {
+          "name": "calendar_sources_entity_page_id_pages_id_fk",
+          "tableFrom": "calendar_sources",
+          "tableTo": "pages",
+          "columnsFrom": ["entity_page_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendar_sources_calendar": {
+          "name": "calendar_sources_calendar",
+          "nullsNotDistinct": false,
+          "columns": ["google_calendar_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "calendar_sources_last_sync_outcome_known": {
+          "name": "calendar_sources_last_sync_outcome_known",
+          "value": "\"calendar_sources\".\"last_sync_outcome\" IN ('ok', 'refused', 'unreachable', 'token_expired', 'not_wired')"
+        },
+        "calendar_sources_paused_reason_known": {
+          "name": "calendar_sources_paused_reason_known",
+          "value": "\"calendar_sources\".\"paused_reason\" IS NULL OR \"calendar_sources\".\"paused_reason\" IN ('watch_paused')"
+        },
+        "calendar_sources_watched_by_human": {
+          "name": "calendar_sources_watched_by_human",
+          "value": "\"calendar_sources\".\"watched_by\" ~ '^human:[A-Za-z0-9][A-Za-z0-9_-]*$'"
+        },
+        "calendar_sources_area_form": {
+          "name": "calendar_sources_area_form",
+          "value": "\"calendar_sources\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
+        },
+        "calendar_sources_label_given": {
+          "name": "calendar_sources_label_given",
+          "value": "length(btrim(\"calendar_sources\".\"label\")) BETWEEN 1 AND 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.meeting_recordings": {
+      "name": "meeting_recordings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "meeting_page_id": {
+          "name": "meeting_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zoom_meeting_uuid": {
+          "name": "zoom_meeting_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zoom_file_id": {
+          "name": "zoom_file_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_kind": {
+          "name": "file_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "r2_key": {
+          "name": "r2_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failure_reason": {
+          "name": "failure_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "host_email": {
+          "name": "host_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_from": {
+          "name": "recorded_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_to": {
+          "name": "recorded_to",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stored_at": {
+          "name": "stored_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "meeting_recordings_meeting": {
+          "name": "meeting_recordings_meeting",
+          "columns": [
+            {
+              "expression": "meeting_page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "meeting_recordings_zoom_uuid": {
+          "name": "meeting_recordings_zoom_uuid",
+          "columns": [
+            {
+              "expression": "zoom_meeting_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "meeting_recordings_meeting_page_id_pages_id_fk": {
+          "name": "meeting_recordings_meeting_page_id_pages_id_fk",
+          "tableFrom": "meeting_recordings",
+          "tableTo": "pages",
+          "columnsFrom": ["meeting_page_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "meeting_recordings_zoom_file": {
+          "name": "meeting_recordings_zoom_file",
+          "nullsNotDistinct": false,
+          "columns": ["zoom_file_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "meeting_recordings_state_known": {
+          "name": "meeting_recordings_state_known",
+          "value": "\"meeting_recordings\".\"state\" IN ('pending', 'copying', 'stored', 'too_large', 'failed', 'not_wired')"
+        },
+        "meeting_recordings_file_kind_known": {
+          "name": "meeting_recordings_file_kind_known",
+          "value": "\"meeting_recordings\".\"file_kind\" IN ('video', 'audio')"
+        },
+        "meeting_recordings_stored_complete": {
+          "name": "meeting_recordings_stored_complete",
+          "value": "\"meeting_recordings\".\"state\" <> 'stored' OR (\"meeting_recordings\".\"r2_key\" IS NOT NULL AND \"meeting_recordings\".\"sha256\" IS NOT NULL AND \"meeting_recordings\".\"bytes\" IS NOT NULL AND \"meeting_recordings\".\"stored_at\" IS NOT NULL)"
+        },
+        "meeting_recordings_bytes_bounded": {
+          "name": "meeting_recordings_bytes_bounded",
+          "value": "\"meeting_recordings\".\"bytes\" IS NULL OR \"meeting_recordings\".\"bytes\" BETWEEN 0 AND 4294967296"
+        },
+        "meeting_recordings_sha256_form": {
+          "name": "meeting_recordings_sha256_form",
+          "value": "\"meeting_recordings\".\"sha256\" IS NULL OR \"meeting_recordings\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.page_topic_links": {
+      "name": "page_topic_links",
+      "schema": "",
+      "columns": {
+        "page_id": {
+          "name": "page_id",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
@@ -12102,81 +12841,80 @@
           "name": "channel",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
           "notNull": true
         },
-        "outcome": {
-          "name": "outcome",
+        "topic": {
+          "name": "topic",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "readers_missing": {
-          "name": "readers_missing",
-          "type": "uuid[]",
+        "linked_by": {
+          "name": "linked_by",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
+          "notNull": true
         },
-        "members_without_read": {
-          "name": "members_without_read",
-          "type": "text[]",
+        "linked_at": {
+          "name": "linked_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "members_without_read_count": {
-          "name": "members_without_read_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         }
       },
       "indexes": {
-        "channel_checks_area": {
-          "name": "channel_checks_area",
+        "page_topic_links_topic": {
+          "name": "page_topic_links_topic",
           "columns": [
             {
-              "expression": "jd_area",
-              "isExpression": false,
+              "expression": "lower(\"channel\")",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
-              "expression": "checked_at",
-              "isExpression": false,
-              "asc": false,
+              "expression": "lower(\"topic\")",
+              "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "page_topic_links_page_id_pages_id_fk": {
+          "name": "page_topic_links_page_id_pages_id_fk",
+          "tableFrom": "page_topic_links",
+          "tableTo": "pages",
+          "columnsFrom": ["page_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "channel_checks_outcome_known": {
-          "name": "channel_checks_outcome_known",
-          "value": "\"channel_checks\".\"outcome\" IN ('in_step', 'drift', 'not_mapped', 'channel_unreadable', 'zulip_unreachable', 'not_wired')"
+        "page_topic_links_topic_given": {
+          "name": "page_topic_links_topic_given",
+          "value": "length(\"page_topic_links\".\"topic\") BETWEEN 1 AND 60 AND position('/' in \"page_topic_links\".\"topic\") = 0 AND btrim(\"page_topic_links\".\"topic\") = \"page_topic_links\".\"topic\""
         },
-        "channel_checks_area_form": {
-          "name": "channel_checks_area_form",
-          "value": "\"channel_checks\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
+        "page_topic_links_channel_given": {
+          "name": "page_topic_links_channel_given",
+          "value": "length(btrim(\"page_topic_links\".\"channel\")) BETWEEN 1 AND 60"
         },
-        "channel_checks_count_counted": {
-          "name": "channel_checks_count_counted",
-          "value": "\"channel_checks\".\"members_without_read_count\" >= 0"
+        "page_topic_links_area_form": {
+          "name": "page_topic_links_area_form",
+          "value": "\"page_topic_links\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
+        },
+        "page_topic_links_linked_by_identity": {
+          "name": "page_topic_links_linked_by_identity",
+          "value": "\"page_topic_links\".\"linked_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
         }
       },
       "isRLSEnabled": false
@@ -12345,12 +13083,12 @@
       },
       "isRLSEnabled": false
     },
-    "public.page_topic_links": {
-      "name": "page_topic_links",
+    "public.channel_checks": {
+      "name": "channel_checks",
       "schema": "",
       "columns": {
-        "page_id": {
-          "name": "page_id",
+        "id": {
+          "name": "id",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
@@ -12365,715 +13103,56 @@
           "name": "channel",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
-        },
-        "topic": {
-          "name": "topic",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "linked_by": {
-          "name": "linked_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "linked_at": {
-          "name": "linked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "page_topic_links_topic": {
-          "name": "page_topic_links_topic",
-          "columns": [
-            {
-              "expression": "lower(\"channel\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"topic\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "page_topic_links_page_id_pages_id_fk": {
-          "name": "page_topic_links_page_id_pages_id_fk",
-          "tableFrom": "page_topic_links",
-          "tableTo": "pages",
-          "columnsFrom": ["page_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "page_topic_links_topic_given": {
-          "name": "page_topic_links_topic_given",
-          "value": "length(\"page_topic_links\".\"topic\") BETWEEN 1 AND 60 AND position('/' in \"page_topic_links\".\"topic\") = 0 AND btrim(\"page_topic_links\".\"topic\") = \"page_topic_links\".\"topic\""
-        },
-        "page_topic_links_channel_given": {
-          "name": "page_topic_links_channel_given",
-          "value": "length(btrim(\"page_topic_links\".\"channel\")) BETWEEN 1 AND 60"
-        },
-        "page_topic_links_area_form": {
-          "name": "page_topic_links_area_form",
-          "value": "\"page_topic_links\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
-        },
-        "page_topic_links_linked_by_identity": {
-          "name": "page_topic_links_linked_by_identity",
-          "value": "\"page_topic_links\".\"linked_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.calendar_event_attendees": {
-      "name": "calendar_event_attendees",
-      "schema": "",
-      "columns": {
-        "event_row_id": {
-          "name": "event_row_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
           "notNull": false
         },
-        "response": {
-          "name": "response",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "calendar_event_attendees_email": {
-          "name": "calendar_event_attendees_email",
-          "columns": [
-            {
-              "expression": "event_row_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"email\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "calendar_event_attendees_event_row_id_calendar_events_id_fk": {
-          "name": "calendar_event_attendees_event_row_id_calendar_events_id_fk",
-          "tableFrom": "calendar_event_attendees",
-          "tableTo": "calendar_events",
-          "columnsFrom": ["event_row_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "calendar_event_attendees_pk": {
-          "name": "calendar_event_attendees_pk",
-          "columns": ["event_row_id", "email"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "calendar_event_attendees_response_known": {
-          "name": "calendar_event_attendees_response_known",
-          "value": "\"calendar_event_attendees\".\"response\" IN ('needs_action', 'declined', 'tentative', 'accepted')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.calendar_events": {
-      "name": "calendar_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ical_uid": {
-          "name": "ical_uid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recurring_event_id": {
-          "name": "recurring_event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "starts_at": {
-          "name": "starts_at",
+        "checked_at": {
+          "name": "checked_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "all_day": {
-          "name": "all_day",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organizer_email": {
-          "name": "organizer_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "zoom_meeting_id": {
-          "name": "zoom_meeting_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "platform_page_ids": {
-          "name": "platform_page_ids",
+        "readers_missing": {
+          "name": "readers_missing",
           "type": "uuid[]",
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::uuid[]"
         },
-        "html_link": {
-          "name": "html_link",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "etag": {
-          "name": "etag",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_updated_at": {
-          "name": "source_updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "withheld": {
-          "name": "withheld",
-          "type": "boolean",
+        "members_without_read": {
+          "name": "members_without_read",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "calendar_events_source_event": {
-          "name": "calendar_events_source_event",
-          "columns": [
-            {
-              "expression": "source_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
+          "default": "'{}'::text[]"
         },
-        "calendar_events_zoom": {
-          "name": "calendar_events_zoom",
-          "columns": [
-            {
-              "expression": "zoom_meeting_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "calendar_events_recurring": {
-          "name": "calendar_events_recurring",
-          "columns": [
-            {
-              "expression": "recurring_event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "calendar_events_source_synced": {
-          "name": "calendar_events_source_synced",
-          "columns": [
-            {
-              "expression": "source_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "synced_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "calendar_events_source_id_calendar_sources_id_fk": {
-          "name": "calendar_events_source_id_calendar_sources_id_fk",
-          "tableFrom": "calendar_events",
-          "tableTo": "calendar_sources",
-          "columnsFrom": ["source_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "calendar_events_status_known": {
-          "name": "calendar_events_status_known",
-          "value": "\"calendar_events\".\"status\" IN ('confirmed', 'tentative', 'cancelled')"
-        },
-        "calendar_events_summary_bounded": {
-          "name": "calendar_events_summary_bounded",
-          "value": "length(\"calendar_events\".\"summary\") <= 500"
-        },
-        "calendar_events_withheld_blank": {
-          "name": "calendar_events_withheld_blank",
-          "value": "NOT \"calendar_events\".\"withheld\" OR (\"calendar_events\".\"summary\" = '' AND \"calendar_events\".\"zoom_meeting_id\" IS NULL AND \"calendar_events\".\"html_link\" IS NULL AND \"calendar_events\".\"organizer_email\" IS NULL AND cardinality(\"calendar_events\".\"platform_page_ids\") = 0)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.calendar_sources": {
-      "name": "calendar_sources",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "google_calendar_id": {
-          "name": "google_calendar_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "jd_area": {
-          "name": "jd_area",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_page_id": {
-          "name": "entity_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "watched_by": {
-          "name": "watched_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "watch_channel_id": {
-          "name": "watch_channel_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "watch_resource_id": {
-          "name": "watch_resource_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "watch_expires_at": {
-          "name": "watch_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sync_token": {
-          "name": "sync_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dirty_since": {
-          "name": "dirty_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_synced_at": {
-          "name": "last_synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_sync_outcome": {
-          "name": "last_sync_outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'not_wired'"
-        },
-        "paused_reason": {
-          "name": "paused_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "page_token": {
-          "name": "page_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dirty_generation": {
-          "name": "dirty_generation",
-          "type": "bigint",
+        "members_without_read_count": {
+          "name": "members_without_read_count",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "walk_generation": {
-          "name": "walk_generation",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "full_scan_started_at": {
-          "name": "full_scan_started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "walked_at": {
-          "name": "walked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "walk_claim": {
-          "name": "walk_claim",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "walk_claimed_until": {
-          "name": "walk_claimed_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "calendar_sources_watch_channel": {
-          "name": "calendar_sources_watch_channel",
+        "channel_checks_area": {
+          "name": "channel_checks_area",
           "columns": [
             {
-              "expression": "watch_channel_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "calendar_sources_entity_page_id_pages_id_fk": {
-          "name": "calendar_sources_entity_page_id_pages_id_fk",
-          "tableFrom": "calendar_sources",
-          "tableTo": "pages",
-          "columnsFrom": ["entity_page_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "calendar_sources_calendar": {
-          "name": "calendar_sources_calendar",
-          "nullsNotDistinct": false,
-          "columns": ["google_calendar_id"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "calendar_sources_last_sync_outcome_known": {
-          "name": "calendar_sources_last_sync_outcome_known",
-          "value": "\"calendar_sources\".\"last_sync_outcome\" IN ('ok', 'refused', 'unreachable', 'token_expired', 'not_wired')"
-        },
-        "calendar_sources_paused_reason_known": {
-          "name": "calendar_sources_paused_reason_known",
-          "value": "\"calendar_sources\".\"paused_reason\" IS NULL OR \"calendar_sources\".\"paused_reason\" IN ('watch_paused')"
-        },
-        "calendar_sources_watched_by_human": {
-          "name": "calendar_sources_watched_by_human",
-          "value": "\"calendar_sources\".\"watched_by\" ~ '^human:[A-Za-z0-9][A-Za-z0-9_-]*$'"
-        },
-        "calendar_sources_area_form": {
-          "name": "calendar_sources_area_form",
-          "value": "\"calendar_sources\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
-        },
-        "calendar_sources_label_given": {
-          "name": "calendar_sources_label_given",
-          "value": "length(btrim(\"calendar_sources\".\"label\")) BETWEEN 1 AND 200"
-        },
-        "calendar_sources_dirty_generation_nonnegative": {
-          "name": "calendar_sources_dirty_generation_nonnegative",
-          "value": "\"calendar_sources\".\"dirty_generation\" >= 0"
-        },
-        "calendar_sources_walk_cursor_in_walk": {
-          "name": "calendar_sources_walk_cursor_in_walk",
-          "value": "(\"calendar_sources\".\"page_token\" IS NULL AND \"calendar_sources\".\"full_scan_started_at\" IS NULL) OR \"calendar_sources\".\"walk_generation\" IS NOT NULL"
-        },
-        "calendar_sources_walk_claim_together": {
-          "name": "calendar_sources_walk_claim_together",
-          "value": "(\"calendar_sources\".\"walk_claim\" IS NULL) = (\"calendar_sources\".\"walk_claimed_until\" IS NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.meeting_link_suggestions": {
-      "name": "meeting_link_suggestions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "meeting_page_id": {
-          "name": "meeting_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_page_id": {
-          "name": "entity_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "confidence_bp": {
-          "name": "confidence_bp",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "why": {
-          "name": "why",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "proposed_by": {
-          "name": "proposed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "engine": {
-          "name": "engine",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "trace_id": {
-          "name": "trace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "meeting_link_suggestions_pending": {
-          "name": "meeting_link_suggestions_pending",
-          "columns": [
-            {
-              "expression": "meeting_page_id",
+              "expression": "jd_area",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "entity_page_id",
+              "expression": "checked_at",
               "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"meeting_link_suggestions\".\"state\" = 'pending'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "meeting_link_suggestions_meeting": {
-          "name": "meeting_link_suggestions_meeting",
-          "columns": [
-            {
-              "expression": "meeting_page_id",
-              "isExpression": false,
-              "asc": true,
+              "asc": false,
               "nulls": "last"
             }
           ],
@@ -13083,369 +13162,22 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "meeting_link_suggestions_meeting_page_id_pages_id_fk": {
-          "name": "meeting_link_suggestions_meeting_page_id_pages_id_fk",
-          "tableFrom": "meeting_link_suggestions",
-          "tableTo": "pages",
-          "columnsFrom": ["meeting_page_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "meeting_link_suggestions_entity_page_id_pages_id_fk": {
-          "name": "meeting_link_suggestions_entity_page_id_pages_id_fk",
-          "tableFrom": "meeting_link_suggestions",
-          "tableTo": "pages",
-          "columnsFrom": ["entity_page_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "meeting_link_suggestions_confidence_bp_range": {
-          "name": "meeting_link_suggestions_confidence_bp_range",
-          "value": "\"meeting_link_suggestions\".\"confidence_bp\" BETWEEN 0 AND 10000"
+        "channel_checks_outcome_known": {
+          "name": "channel_checks_outcome_known",
+          "value": "\"channel_checks\".\"outcome\" IN ('in_step', 'drift', 'not_mapped', 'channel_unreadable', 'zulip_unreachable', 'not_wired')"
         },
-        "meeting_link_suggestions_why_given": {
-          "name": "meeting_link_suggestions_why_given",
-          "value": "length(btrim(\"meeting_link_suggestions\".\"why\")) BETWEEN 1 AND 300"
+        "channel_checks_area_form": {
+          "name": "channel_checks_area_form",
+          "value": "\"channel_checks\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
         },
-        "meeting_link_suggestions_state_known": {
-          "name": "meeting_link_suggestions_state_known",
-          "value": "\"meeting_link_suggestions\".\"state\" IN ('pending', 'applied', 'accepted', 'rejected', 'undone')"
-        },
-        "meeting_link_suggestions_proposed_by_identity": {
-          "name": "meeting_link_suggestions_proposed_by_identity",
-          "value": "\"meeting_link_suggestions\".\"proposed_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
-        },
-        "meeting_link_suggestions_decided_by_human": {
-          "name": "meeting_link_suggestions_decided_by_human",
-          "value": "\"meeting_link_suggestions\".\"decided_by\" IS NULL OR \"meeting_link_suggestions\".\"decided_by\" ~ '^human:[A-Za-z0-9][A-Za-z0-9_-]*$'"
-        },
-        "meeting_link_suggestions_decided_together": {
-          "name": "meeting_link_suggestions_decided_together",
-          "value": "(\"meeting_link_suggestions\".\"decided_by\" IS NULL) = (\"meeting_link_suggestions\".\"decided_at\" IS NULL) AND (\"meeting_link_suggestions\".\"decided_by\" IS NULL) = (\"meeting_link_suggestions\".\"state\" IN ('pending', 'applied'))"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.meeting_recordings": {
-      "name": "meeting_recordings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "meeting_page_id": {
-          "name": "meeting_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "zoom_meeting_uuid": {
-          "name": "zoom_meeting_uuid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "zoom_file_id": {
-          "name": "zoom_file_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_kind": {
-          "name": "file_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "r2_key": {
-          "name": "r2_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "failure_reason": {
-          "name": "failure_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "host_email": {
-          "name": "host_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_from": {
-          "name": "recorded_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_to": {
-          "name": "recorded_to",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stored_at": {
-          "name": "stored_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "attached_by": {
-          "name": "attached_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "copy_attempt": {
-          "name": "copy_attempt",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "copy_lease_until": {
-          "name": "copy_lease_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "meeting_recordings_meeting": {
-          "name": "meeting_recordings_meeting",
-          "columns": [
-            {
-              "expression": "meeting_page_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "meeting_recordings_zoom_uuid": {
-          "name": "meeting_recordings_zoom_uuid",
-          "columns": [
-            {
-              "expression": "zoom_meeting_uuid",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "meeting_recordings_meeting_page_id_pages_id_fk": {
-          "name": "meeting_recordings_meeting_page_id_pages_id_fk",
-          "tableFrom": "meeting_recordings",
-          "tableTo": "pages",
-          "columnsFrom": ["meeting_page_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "meeting_recordings_zoom_file": {
-          "name": "meeting_recordings_zoom_file",
-          "nullsNotDistinct": false,
-          "columns": ["zoom_file_id"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "meeting_recordings_state_known": {
-          "name": "meeting_recordings_state_known",
-          "value": "\"meeting_recordings\".\"state\" IN ('pending', 'copying', 'stored', 'too_large', 'failed', 'not_wired')"
-        },
-        "meeting_recordings_file_kind_known": {
-          "name": "meeting_recordings_file_kind_known",
-          "value": "\"meeting_recordings\".\"file_kind\" IN ('video', 'audio')"
-        },
-        "meeting_recordings_stored_complete": {
-          "name": "meeting_recordings_stored_complete",
-          "value": "\"meeting_recordings\".\"state\" <> 'stored' OR (\"meeting_recordings\".\"r2_key\" IS NOT NULL AND \"meeting_recordings\".\"sha256\" IS NOT NULL AND \"meeting_recordings\".\"bytes\" IS NOT NULL AND \"meeting_recordings\".\"stored_at\" IS NOT NULL)"
-        },
-        "meeting_recordings_bytes_bounded": {
-          "name": "meeting_recordings_bytes_bounded",
-          "value": "\"meeting_recordings\".\"bytes\" IS NULL OR \"meeting_recordings\".\"bytes\" BETWEEN 0 AND 4294967296"
-        },
-        "meeting_recordings_sha256_form": {
-          "name": "meeting_recordings_sha256_form",
-          "value": "\"meeting_recordings\".\"sha256\" IS NULL OR \"meeting_recordings\".\"sha256\" ~ '^[0-9a-f]{64}$'"
-        },
-        "meeting_recordings_attached_by_human": {
-          "name": "meeting_recordings_attached_by_human",
-          "value": "\"meeting_recordings\".\"attached_by\" IS NULL OR (\"meeting_recordings\".\"attached_by\" ~ '^human:[A-Za-z0-9][A-Za-z0-9_-]*$' AND \"meeting_recordings\".\"meeting_page_id\" IS NOT NULL)"
-        },
-        "meeting_recordings_lease_paired": {
-          "name": "meeting_recordings_lease_paired",
-          "value": "(\"meeting_recordings\".\"copy_attempt\" IS NULL) = (\"meeting_recordings\".\"copy_lease_until\" IS NULL)"
-        },
-        "meeting_recordings_stored_unleased": {
-          "name": "meeting_recordings_stored_unleased",
-          "value": "\"meeting_recordings\".\"state\" <> 'stored' OR \"meeting_recordings\".\"copy_attempt\" IS NULL"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.meeting_series": {
-      "name": "meeting_series",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "jd_area": {
-          "name": "jd_area",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recurring_event_id": {
-          "name": "recurring_event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "zoom_meeting_id": {
-          "name": "zoom_meeting_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "entity_page_id": {
-          "name": "entity_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "set_by": {
-          "name": "set_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "set_at": {
-          "name": "set_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "meeting_series_recurring": {
-          "name": "meeting_series_recurring",
-          "columns": [
-            {
-              "expression": "source_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "recurring_event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "meeting_series_source_id_calendar_sources_id_fk": {
-          "name": "meeting_series_source_id_calendar_sources_id_fk",
-          "tableFrom": "meeting_series",
-          "tableTo": "calendar_sources",
-          "columnsFrom": ["source_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "meeting_series_entity_page_id_pages_id_fk": {
-          "name": "meeting_series_entity_page_id_pages_id_fk",
-          "tableFrom": "meeting_series",
-          "tableTo": "pages",
-          "columnsFrom": ["entity_page_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "meeting_series_keyed": {
-          "name": "meeting_series_keyed",
-          "value": "\"meeting_series\".\"recurring_event_id\" IS NOT NULL OR \"meeting_series\".\"zoom_meeting_id\" IS NOT NULL"
-        },
-        "meeting_series_area_form": {
-          "name": "meeting_series_area_form",
-          "value": "\"meeting_series\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
-        },
-        "meeting_series_set_by_identity": {
-          "name": "meeting_series_set_by_identity",
-          "value": "\"meeting_series\".\"set_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        "channel_checks_count_counted": {
+          "name": "channel_checks_count_counted",
+          "value": "\"channel_checks\".\"members_without_read_count\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -13652,74 +13384,430 @@
       },
       "isRLSEnabled": false
     },
-    "public.task_origins": {
-      "name": "task_origins",
+    "public.calendar_events": {
+      "name": "calendar_events",
       "schema": "",
       "columns": {
-        "task_id": {
-          "name": "task_id",
+        "id": {
+          "name": "id",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
         },
-        "origin": {
-          "name": "origin",
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "meeting_page_id": {
-          "name": "meeting_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "transcript_page_id": {
-          "name": "transcript_page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "line_no": {
-          "name": "line_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "excerpt": {
-          "name": "excerpt",
+        "ical_uid": {
+          "name": "ical_uid",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "zulip_message_id": {
-          "name": "zulip_message_id",
-          "type": "bigint",
+        "recurring_event_id": {
+          "name": "recurring_event_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "stated_due": {
-          "name": "stated_due",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_by": {
-          "name": "recorded_by",
+        "status": {
+          "name": "status",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "recorded_at": {
-          "name": "recorded_at",
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "all_day": {
+          "name": "all_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "organizer_email": {
+          "name": "organizer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zoom_meeting_id": {
+          "name": "zoom_meeting_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "platform_page_ids": {
+          "name": "platform_page_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "html_link": {
+          "name": "html_link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "etag": {
+          "name": "etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_updated_at": {
+          "name": "source_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synced_at": {
+          "name": "synced_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         }
       },
       "indexes": {
-        "task_origins_meeting": {
-          "name": "task_origins_meeting",
+        "calendar_events_source_event": {
+          "name": "calendar_events_source_event",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendar_events_zoom": {
+          "name": "calendar_events_zoom",
+          "columns": [
+            {
+              "expression": "zoom_meeting_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendar_events_recurring": {
+          "name": "calendar_events_recurring",
+          "columns": [
+            {
+              "expression": "recurring_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_events_source_id_calendar_sources_id_fk": {
+          "name": "calendar_events_source_id_calendar_sources_id_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "calendar_sources",
+          "columnsFrom": ["source_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "calendar_events_status_known": {
+          "name": "calendar_events_status_known",
+          "value": "\"calendar_events\".\"status\" IN ('confirmed', 'tentative', 'cancelled')"
+        },
+        "calendar_events_summary_bounded": {
+          "name": "calendar_events_summary_bounded",
+          "value": "length(\"calendar_events\".\"summary\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.meeting_series": {
+      "name": "meeting_series",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "jd_area": {
+          "name": "jd_area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recurring_event_id": {
+          "name": "recurring_event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zoom_meeting_id": {
+          "name": "zoom_meeting_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entity_page_id": {
+          "name": "entity_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "meeting_series_recurring": {
+          "name": "meeting_series_recurring",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recurring_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "meeting_series_source_id_calendar_sources_id_fk": {
+          "name": "meeting_series_source_id_calendar_sources_id_fk",
+          "tableFrom": "meeting_series",
+          "tableTo": "calendar_sources",
+          "columnsFrom": ["source_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meeting_series_entity_page_id_pages_id_fk": {
+          "name": "meeting_series_entity_page_id_pages_id_fk",
+          "tableFrom": "meeting_series",
+          "tableTo": "pages",
+          "columnsFrom": ["entity_page_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "meeting_series_keyed": {
+          "name": "meeting_series_keyed",
+          "value": "\"meeting_series\".\"recurring_event_id\" IS NOT NULL OR \"meeting_series\".\"zoom_meeting_id\" IS NOT NULL"
+        },
+        "meeting_series_area_form": {
+          "name": "meeting_series_area_form",
+          "value": "\"meeting_series\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
+        },
+        "meeting_series_set_by_identity": {
+          "name": "meeting_series_set_by_identity",
+          "value": "\"meeting_series\".\"set_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.meeting_link_suggestions": {
+      "name": "meeting_link_suggestions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "meeting_page_id": {
+          "name": "meeting_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_page_id": {
+          "name": "entity_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence_bp": {
+          "name": "confidence_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "why": {
+          "name": "why",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposed_by": {
+          "name": "proposed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "engine": {
+          "name": "engine",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "meeting_link_suggestions_pending": {
+          "name": "meeting_link_suggestions_pending",
+          "columns": [
+            {
+              "expression": "meeting_page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"meeting_link_suggestions\".\"state\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "meeting_link_suggestions_meeting": {
+          "name": "meeting_link_suggestions_meeting",
           "columns": [
             {
               "expression": "meeting_page_id",
@@ -13735,29 +13823,20 @@
         }
       },
       "foreignKeys": {
-        "task_origins_task_id_tasks_id_fk": {
-          "name": "task_origins_task_id_tasks_id_fk",
-          "tableFrom": "task_origins",
-          "tableTo": "tasks",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "task_origins_meeting_page_id_pages_id_fk": {
-          "name": "task_origins_meeting_page_id_pages_id_fk",
-          "tableFrom": "task_origins",
+        "meeting_link_suggestions_meeting_page_id_pages_id_fk": {
+          "name": "meeting_link_suggestions_meeting_page_id_pages_id_fk",
+          "tableFrom": "meeting_link_suggestions",
           "tableTo": "pages",
           "columnsFrom": ["meeting_page_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "task_origins_transcript_page_id_pages_id_fk": {
-          "name": "task_origins_transcript_page_id_pages_id_fk",
-          "tableFrom": "task_origins",
+        "meeting_link_suggestions_entity_page_id_pages_id_fk": {
+          "name": "meeting_link_suggestions_entity_page_id_pages_id_fk",
+          "tableFrom": "meeting_link_suggestions",
           "tableTo": "pages",
-          "columnsFrom": ["transcript_page_id"],
+          "columnsFrom": ["entity_page_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -13767,21 +13846,29 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "task_origins_origin_known": {
-          "name": "task_origins_origin_known",
-          "value": "\"task_origins\".\"origin\" IN ('chat', 'meeting', 'agent')"
+        "meeting_link_suggestions_confidence_bp_range": {
+          "name": "meeting_link_suggestions_confidence_bp_range",
+          "value": "\"meeting_link_suggestions\".\"confidence_bp\" BETWEEN 0 AND 10000"
         },
-        "task_origins_line_with_transcript": {
-          "name": "task_origins_line_with_transcript",
-          "value": "(\"task_origins\".\"line_no\" IS NULL) OR (\"task_origins\".\"transcript_page_id\" IS NOT NULL AND \"task_origins\".\"line_no\" >= 1)"
+        "meeting_link_suggestions_why_given": {
+          "name": "meeting_link_suggestions_why_given",
+          "value": "length(btrim(\"meeting_link_suggestions\".\"why\")) BETWEEN 1 AND 300"
         },
-        "task_origins_excerpt_bounded": {
-          "name": "task_origins_excerpt_bounded",
-          "value": "\"task_origins\".\"excerpt\" IS NULL OR length(\"task_origins\".\"excerpt\") <= 300"
+        "meeting_link_suggestions_state_known": {
+          "name": "meeting_link_suggestions_state_known",
+          "value": "\"meeting_link_suggestions\".\"state\" IN ('pending', 'applied', 'accepted', 'rejected', 'undone')"
         },
-        "task_origins_recorded_by_identity": {
-          "name": "task_origins_recorded_by_identity",
-          "value": "\"task_origins\".\"recorded_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        "meeting_link_suggestions_proposed_by_identity": {
+          "name": "meeting_link_suggestions_proposed_by_identity",
+          "value": "\"meeting_link_suggestions\".\"proposed_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        },
+        "meeting_link_suggestions_decided_by_human": {
+          "name": "meeting_link_suggestions_decided_by_human",
+          "value": "\"meeting_link_suggestions\".\"decided_by\" IS NULL OR \"meeting_link_suggestions\".\"decided_by\" ~ '^human:[A-Za-z0-9][A-Za-z0-9_-]*$'"
+        },
+        "meeting_link_suggestions_decided_together": {
+          "name": "meeting_link_suggestions_decided_together",
+          "value": "(\"meeting_link_suggestions\".\"decided_by\" IS NULL) = (\"meeting_link_suggestions\".\"decided_at\" IS NULL) AND (\"meeting_link_suggestions\".\"decided_by\" IS NULL) = (\"meeting_link_suggestions\".\"state\" IN ('pending', 'applied'))"
         }
       },
       "isRLSEnabled": false
@@ -13789,10 +13876,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

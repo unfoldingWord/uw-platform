@@ -176,6 +176,12 @@ export { carriedCommits } from './gates/carry.ts';
 export { parseDeclaration, parseReviewProvider } from './github/declaration.ts';
 export { fullSha, sameRepository } from './github/identifiers.ts';
 export { parseReviewVerdict, parseScoutVerdict } from './github/verdicts.ts';
+export {
+  declarationInstructions,
+  restatedFormats,
+  scoutInstructions,
+  verdictInstructions,
+} from './github/formats.ts';
 export { reviewBody } from './github/review-body.ts';
 export { parseReviewFindings } from './github/review-findings.ts';
 export { blockedByOf, doneWhenOf } from './github/issue-body.ts';

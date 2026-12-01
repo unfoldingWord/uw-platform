@@ -8,6 +8,7 @@ import {
 } from '@uw/contracts';
 import { allowed } from '../access.ts';
 import { engineDescriptor } from '../engines.ts';
+import { restatedFormatMessage, restatedFormats } from '../github/formats.ts';
 import { lockKeys } from '../lock-keys.ts';
 import {
   createItem,
@@ -217,6 +218,11 @@ export async function activateIn(
   }
   if (persona.page.status !== 'suggested') {
     return refused('not_permitted', { why: 'not_suggested' });
+  }
+  const found = restatedFormats(persona.page.bodyMd);
+  const message = restatedFormatMessage(found);
+  if (message !== null) {
+    return refused('page_restates_answer_format', { pageId: persona.page.id, found, message });
   }
   const reserved = await refuseReservedEngine(ports, tx, activation, persona);
   if (reserved !== null) return reserved;

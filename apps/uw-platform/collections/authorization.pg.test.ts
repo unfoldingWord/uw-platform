@@ -211,7 +211,7 @@ async function provesClosedReasons(db: Database, { admin, editor }: Rig) {
   expect(await createRow(db, again, requestOf(editor))).toMatchObject({ reason: 'page_exists' });
 }
 
-async function provesAgentsSuggest(db: Database, { editor }: Rig) {
+async function provesAgentsSuggest(db: Database, { editor, finance }: Rig) {
   const agent = agentOf(editor, 'laptop');
   const rowId = randomUUID();
   const command = {
@@ -229,15 +229,15 @@ async function provesAgentsSuggest(db: Database, { editor }: Rig) {
     status: 'accepted',
     rowId,
   });
-  expect((await replyOf(db, editor, 'tasks')).rows[0]?.values['status']).toBe('suggested');
+  const landed = (await replyOf(db, editor, 'tasks')).rows[0]?.values;
+  expect(landed?.['status']).toBe('suggested');
+  expect(landed?.['assignees']).toEqual([editor.personId]);
   expect(
     await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(agent)),
   ).toMatchObject({ reason: 'not_permitted' });
   expect(
-    await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(editor)),
+    await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(finance)),
   ).toMatchObject({ reason: 'not_task_confirmer' });
-  const self = [editor.personId];
-  accepted(await setProperty(db, set('tasks', rowId, 'assignees', self), requestOf(editor)));
   accepted(await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(editor)));
 }
 

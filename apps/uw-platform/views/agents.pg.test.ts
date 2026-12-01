@@ -212,6 +212,7 @@ async function jobCardShowsLocksAndChecks(db: Database): Promise<void> {
     ['nothing_forbidden', 'true'],
     ['owner_permitted', 'true'],
     ['engine_available', 'true'],
+    ['no_answer_format', 'true'],
     ['practice_run', 'true'],
   ]);
   expect(document.querySelector('form[data-command="activate_persona"]')).not.toBeNull();

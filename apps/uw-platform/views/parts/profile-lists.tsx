@@ -9,7 +9,8 @@ import { readRows } from '../../collections/reader.ts';
 import { pagesOwnedBy, type PageSummary } from '../../pages/reads.ts';
 import { CellValue } from './collection-cells.tsx';
 import type { ScreenKernel } from './frame.tsx';
-import { collectionRowPath, pagePath } from './paths.ts';
+import { readTasks, shownCount, TaskLines, type ReadTasks } from './task-lines.tsx';
+import { collectionRowPath, pagePath, personPath } from './paths.ts';
 
 type Db = Parameters<typeof loadCollection>[0];
 
@@ -22,7 +23,8 @@ type ListedRow = {
 };
 
 export type ProfileLists = {
-  readonly tasks: readonly ListedRow[];
+  readonly personId: string;
+  readonly tasks: ReadTasks | null;
   readonly work: readonly ListedRow[];
   readonly pages: readonly PageSummary[];
 };
@@ -88,13 +90,6 @@ const notComplete: FilterGroup = {
 };
 
 const asks = {
-  tasks: {
-    key: 'tasks',
-    people: ['assignees'],
-    also: [notComplete],
-    facts: ['status', 'due'],
-    sort: 'due',
-  },
   programs: { key: 'program', people: ['lead', 'team'], also: [], facts: ['health'], sort: null },
   projects: { key: 'project', people: ['manager', 'team'], also: [], facts: ['phase'], sort: null },
 } as const satisfies Record<string, Ask>;
@@ -103,14 +98,24 @@ export async function profileLists(
   db: Db,
   screen: ScreenKernel,
   personId: string,
+  cursor: string | null = null,
 ): Promise<ProfileLists> {
   const [tasks, programs, projects, pages] = await Promise.all([
-    rowsFor(db, screen, asks.tasks, personId),
+    readTasks(
+      db,
+      screen,
+      {
+        kind: 'group',
+        conjunction: 'and',
+        children: [holding(['assignees'], personId), notComplete],
+      },
+      cursor,
+    ),
     rowsFor(db, screen, asks.programs, personId),
     rowsFor(db, screen, asks.projects, personId),
     pagesOwnedBy(db, screen.caller.actor, `human:${personId}`, screen.at, MOST_LISTED),
   ]);
-  return { tasks, work: [...programs, ...projects], pages };
+  return { personId, tasks, work: [...programs, ...projects], pages };
 }
 
 function Facts(props: { readonly listed: ListedRow }) {
@@ -163,8 +168,28 @@ export function ProfileListSections(props: { readonly lists: ProfileLists }) {
   const readable = 'Only what you can read';
   return (
     <>
-      <Section title="Open tasks" sub={readable}>
-        <Rows label="Open tasks" rows={lists.tasks} empty="No open tasks that you can read." />
+      <Section
+        title="Open tasks"
+        headingId="open-tasks"
+        sub={lists.tasks === null ? readable : `${shownCount(lists.tasks, 'open')} · ${readable}`}
+      >
+        <TaskLines
+          pageHref={(cursor) =>
+            `${personPath(lists.personId)}${cursor === null ? '' : `?tasks_after=${cursor}`}#open-tasks`
+          }
+          label="Open tasks"
+          read={
+            lists.tasks ?? {
+              rows: [],
+              people: new Map(),
+              mayWrite: () => false,
+              today: '',
+              cursor: null,
+              next: null,
+            }
+          }
+          empty="No open tasks that you can read."
+        />
       </Section>
       <Section title="Programs and projects" sub="Ones they lead, manage or are on the team of">
         <Rows label="Programs and projects" rows={lists.work} empty="None that you can read." />

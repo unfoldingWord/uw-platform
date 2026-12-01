@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { ButtonLink } from '@uw/ui/components/button.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { Table } from '@uw/ui/components/table.tsx';
@@ -10,7 +11,7 @@ import { renderScreen, screenKernel, screenRefusal } from '../parts/frame.tsx';
 import { moduleCodes, pageNames } from '../parts/names.ts';
 import { pageStatusWords } from '../parts/page-status.tsx';
 import { TargetLink, enforcementLabels, inForceWords, levelWords } from '../parts/policy-facts.tsx';
-import { pagePath, wikiPath, wikiPoliciesPath } from '../parts/paths.ts';
+import { newPolicyPath, pagePath, wikiPath, wikiPoliciesPath } from '../parts/paths.ts';
 import { wikiBranch } from '../parts/wiki-tree.ts';
 
 const spec = {
@@ -98,6 +99,11 @@ export async function wikiPoliciesScreen(c: Context<AppEnv>): Promise<Response> 
         eyebrow: pageNames.wiki,
         title: 'Policies',
         lede: 'Every policy you can read, with the level it binds at and how. A policy below can replace a default above it, never a required one.',
+        actions: (
+          <ButtonLink href={newPolicyPath()} variant="primary" icon="plus">
+            New policy
+          </ButtonLink>
+        ),
       }}
     >
       {policies.length === 0 ? (

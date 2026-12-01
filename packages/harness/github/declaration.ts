@@ -6,6 +6,7 @@ import {
   type RiskDomain,
 } from '@uw/contracts';
 import { fencedBlock, type BlockProblem } from './fenced-block.ts';
+import { declarationFormat } from './formats.ts';
 import { normalisedIdentifier } from './identifiers.ts';
 
 export type DeclarationProblem =
@@ -22,13 +23,7 @@ type Read<T> =
 type Fields = ReadonlyMap<string, string>;
 
 const fieldLine = /^([a-z_]+): (.*)$/u;
-const declarationKeys: readonly string[] = [
-  'closes',
-  'risks',
-  'touches',
-  'risk_tier',
-  'risk_domains',
-];
+const declarationKeys: readonly string[] = declarationFormat.keys;
 const knownKeys: ReadonlySet<string> = new Set(declarationKeys);
 
 export const DECLARED_CLOSES_LIMIT = 50;
@@ -82,14 +77,15 @@ function inSchemaOrder(domains: readonly RiskDomain[]): RiskDomain[] {
 
 function assemble(fields: Fields): DeclarationParse {
   const field = (key: string): string => fields.get(key) ?? '';
-  const closes = setOf(field('closes'));
+  const [closesKey, risksKey, touchesKey, tierKey, domainsKey] = declarationFormat.keys;
+  const closes = setOf(field(closesKey));
   if (!closesWithinLimit(closes)) return refused('invalid_value');
   const parsed = pullRequestDeclarationSchema.safeParse({
     closes,
-    risks: field('risks'),
-    touches: field('touches'),
-    riskTier: field('risk_tier'),
-    riskDomains: listOf(field('risk_domains')),
+    risks: field(risksKey),
+    touches: field(touchesKey),
+    riskTier: field(tierKey),
+    riskDomains: listOf(field(domainsKey)),
   });
   if (!parsed.success) return refused('invalid_value');
   const declaration = { ...parsed.data, riskDomains: inSchemaOrder(parsed.data.riskDomains) };
@@ -97,7 +93,7 @@ function assemble(fields: Fields): DeclarationParse {
 }
 
 export function parseDeclaration(body: string | null): DeclarationParse {
-  const block = fencedBlock(body, 'harness', declarationKeys);
+  const block = fencedBlock(body, declarationFormat.label, declarationKeys);
   if (!block.ok) return block;
   const fields = readFields(block.lines);
   if (!fields.ok) return fields;

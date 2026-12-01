@@ -59,7 +59,7 @@ export const tasksCollection: BuiltIn = {
       { key: 'priority', name: 'Priority', config: priority, source: column('priority') },
       { key: 'due', name: 'Due', config: { type: 'date' }, source: column('due') },
       { key: 'tags', name: 'Tags', config: tags, source: column('tags') },
-      { key: 'area', name: 'Area', config: { type: 'text' }, source: column('jd_area') },
+      { key: 'area', name: 'Area', config: { type: 'area' }, source: column('jd_area') },
       {
         key: 'project',
         name: 'Project',

@@ -14,10 +14,10 @@ export type TaskColumn =
   | 'priority'
   | 'tags'
   | 'description'
-  | 'files'
   | 'source'
   | 'page_id'
-  | 'related';
+  | 'related'
+  | 'jd_area';
 
 const fieldByColumn = {
   title: 'title',
@@ -27,10 +27,10 @@ const fieldByColumn = {
   priority: 'priority',
   tags: 'tags',
   description: 'description',
-  files: 'files',
   source: 'source',
   page_id: 'pageId',
   related: 'related',
+  jd_area: 'jdArea',
 } as const satisfies Record<TaskColumn, keyof typeof tasks.$inferInsert>;
 
 const fields: ReadonlyMap<string, string> = new Map(Object.entries(fieldByColumn));
@@ -102,6 +102,10 @@ export async function writeTaskColumn(
     .where(eq(tasks.id, stored.id));
 }
 
+export function creatorAssigned(actor: Principal): string[] {
+  return actor.personId === null ? [] : [actor.personId];
+}
+
 export type NewTaskRow = {
   readonly taskId: string;
   readonly jdArea: JdArea;
@@ -118,6 +122,7 @@ export async function insertTaskRow(tx: Transaction, task: NewTaskRow, write: Ta
   );
   const status = taskStatusSchema.catch('open').parse(set['status'] ?? 'open');
   await tx.insert(tasks).values({
+    assignees: creatorAssigned(write.actor),
     ...set,
     id: task.taskId,
     jdArea: task.jdArea,
