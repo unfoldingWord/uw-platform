@@ -130,16 +130,20 @@ function fenceMarkers(lines: readonly string[]): readonly string[] {
   );
 }
 
-const formatOnlyLabels = [scoutFormat.label, verdictFormat.label];
-const directiveLead = /\bwith(?: (?:a|an|the))?(?: fenced)?$/u;
+const directiveLead =
+  /(?:\bwith|\bfenced|\b(?:write|use|add|include|emit|output|put)(?: (?:a|an|the|your))?)$/u;
+const describedBy = /^ (?:parser|module|file|code|test|tests|function|reader|check)\b/u;
+const namedAsFormat = /^ block\b/u;
 
 function directiveAt(text: string, at: number, end: number): boolean {
-  const before = text
-    .slice(Math.max(0, at - 24), at)
+  const near = text
+    .slice(Math.max(0, at - 32), at)
     .replace(/`/gu, '')
     .trimEnd();
+  const before = near.replace(/ (?:a|an|the|your)(?: fenced)?$/u, '');
   const after = text.slice(end).replace(/^`/u, '');
-  return before.endsWith('fenced') || directiveLead.test(before) || /^ block\b/u.test(after);
+  if (describedBy.test(after)) return false;
+  return near.endsWith('fenced') || directiveLead.test(before) || namedAsFormat.test(after);
 }
 
 function labelUsed(text: string, label: string): boolean {
@@ -149,8 +153,7 @@ function labelUsed(text: string, label: string): boolean {
     if (at < 0) return false;
     const end = at + label.length;
     const whole = !wordCharacter.test(text.charAt(at - 1)) && !wordCharacter.test(text.charAt(end));
-    const anywhere = formatOnlyLabels.some((only) => only === label);
-    if (whole && (anywhere || directiveAt(text, at, end))) return true;
+    if (whole && directiveAt(text, at, end)) return true;
     from = end;
   }
 }

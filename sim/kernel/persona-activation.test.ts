@@ -335,6 +335,20 @@ describe('PE-14 persona activation refuses a page that restates a format the pla
     expect([seen.failures, seen.items, seen.status]).toEqual([[], 0, 'suggested']);
   });
 
+  it('refuses a page that tells the agent to end its answer with the review label', async () => {
+    const directing = (scene: PersonaScene) => ({
+      ...requiring([])(scene),
+      bodyMd: `${personaBody()}\nEnd your answer with harness-verdict.`,
+    });
+    const seen = await inScene(directing, byRowan);
+    expect(seen.outcome).toMatchObject({
+      status: 'error',
+      reason: 'page_restates_answer_format',
+      detail: { pageId, found: ['harness-verdict'] },
+    });
+    expect(seen.status).toBe('suggested');
+  });
+
   it('activates a page that names these identifiers only in its judgement', async () => {
     const judging = (scene: PersonaScene) => ({
       ...requiring(['claim_item'], ['claim_item'])(scene),
@@ -342,6 +356,8 @@ describe('PE-14 persona activation refuses a page that restates a format the pla
         personaBody(),
         'Check that changes to `risk_tier` have tests.',
         'Read the `harness` declaration before you judge risk, and prefer request_changes over a silent approve.',
+        'Check that changes to the harness-verdict parser have tests.',
+        'The parser for harness-verdict lives in the github module.',
       ].join('\n'),
     });
     const seen = await inScene(judging, byRowan);
