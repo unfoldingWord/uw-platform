@@ -85,6 +85,12 @@ describe('activationChecks reports all six activation checks at once, without wr
     expect(check?.message).toContain('Remove it');
   });
 
+  it('PE-14 passes no_answer_format when the page only names a format identifier in judgement', async () => {
+    const judging = `${body}\nCheck that changes to \`risk_tier\` have tests.`;
+    const checks = await activationChecks(input({}, judging));
+    expect(checks.find((found) => found.key === 'no_answer_format')?.passed).toBe(true);
+  });
+
   it('fails only the check that a forbidden action breaks, and names it', async () => {
     const checks = await activationChecks(input({ toolset: ['read_page', 'approve'] }));
     expect(verdicts(checks)).toMatchObject({ actions_exist: true, nothing_forbidden: false });

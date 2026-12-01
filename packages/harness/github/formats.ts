@@ -87,37 +87,19 @@ export function declarationInstructions(): readonly string[] {
 }
 
 const wordCharacter = /[a-z0-9_-]/u;
-
-function isWordAt(text: string, index: number): boolean {
-  return wordCharacter.test(text.charAt(index));
-}
-
-function standsAlone(text: string, needle: string, opener = ''): boolean {
-  let from = 0;
-  for (;;) {
-    const at = text.indexOf(`${opener}${needle}`, from);
-    if (at < 0) return false;
-    const end = at + opener.length + needle.length;
-    const before = opener === '' && isWordAt(text, at - 1);
-    const after = isWordAt(text, end) || text.charAt(end) === '/';
-    if (!before && !after) return true;
-    from = at + 1;
-  }
-}
-
-const openers = ['```', '~~~', '`'];
-const labels = [scoutFormat.label, verdictFormat.label];
-const snakeWords = [
-  ...declarationFormat.keys,
-  ...verdictFormat.verdicts,
-  ...declarationFormat.tiers,
-].filter((word) => word.includes('_'));
-const pairs: readonly (readonly [string, readonly string[]])[] = [
+const fenceOpeners = ['```', '~~~'];
+const labels = [scoutFormat.label, verdictFormat.label, declarationFormat.label];
+const lineLead = /^[-*>\s]*`?/u;
+const values: ReadonlyMap<string, readonly string[] | 'any'> = new Map<
+  string,
+  readonly string[] | 'any'
+>([
   [scoutFormat.keys[0], scoutFormat.premises],
   [verdictFormat.keys[0], verdictFormat.verdicts],
   [declarationFormat.keys[0], ['#', 'none']],
-  [declarationFormat.keys[3], declarationFormat.tiers],
-];
+  [declarationFormat.keys[3], 'any'],
+  [declarationFormat.keys[4], 'any'],
+]);
 const weightLines = verdictFormat.weights.flatMap((weight) =>
   ['-', '*'].map((mark) => `${mark} ${weight}:`),
 );
@@ -129,16 +111,73 @@ function normalised(text: string): string {
     .replace(/[ \t]+/gu, ' ');
 }
 
-function pairMarkers(text: string): readonly string[] {
-  return pairs.flatMap(([key, words]) =>
-    words
-      .map((word) => `${key}: ${word}`)
-      .filter((pair) => standsAlone(text, pair.replace(/: #$/u, ':')) && text.includes(pair)),
+function linesOf(text: string): readonly string[] {
+  return text.split('\n').map((line) => line.trim());
+}
+
+function fenceMarkers(lines: readonly string[]): readonly string[] {
+  return labels.filter((label) =>
+    lines.some((line) =>
+      fenceOpeners.some((opener) => {
+        if (!line.startsWith(opener)) return false;
+        const info = line
+          .slice(opener.length)
+          .replace(/^[`~]+/u, '')
+          .trim();
+        return info === label || info.startsWith(`${label} `);
+      }),
+    ),
   );
 }
 
-function weightMarkers(text: string): readonly string[] {
-  const lines = text.split('\n').map((line) => line.trim());
+function namedAsBlock(text: string, label: string): boolean {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(label, from);
+    if (at < 0) return false;
+    const end = at + label.length;
+    const whole = !wordCharacter.test(text.charAt(at - 1)) && !wordCharacter.test(text.charAt(end));
+    const before = text
+      .slice(Math.max(0, at - 9), at)
+      .replace(/`/gu, '')
+      .trimEnd();
+    const after = text.slice(end).replace(/^`/u, '');
+    if (whole && (before.endsWith('fenced') || /^ block\b/u.test(after))) {
+      return true;
+    }
+    from = end;
+  }
+}
+
+function keyValue(fragment: string): string | null {
+  const colon = fragment.indexOf(': ');
+  if (colon < 1) return null;
+  const key = fragment.slice(0, colon);
+  const allowed = values.get(key);
+  if (allowed === undefined) return null;
+  const value = fragment.slice(colon + 2).trim();
+  if (value === '') return null;
+  if (allowed === 'any' || allowed.some((word) => value.startsWith(word))) return `${key}:`;
+  return null;
+}
+
+function keyMarkers(text: string, lines: readonly string[]): readonly string[] {
+  const fromLines = lines.map((line) => keyValue(line.replace(lineLead, '')));
+  const fromInline = text
+    .split('`')
+    .filter((_part, index) => index % 2 === 1)
+    .map((part) => keyValue(part.trim()));
+  const fromProse = [...values.keys()].flatMap((key) => {
+    const allowed = values.get(key);
+    if (allowed === undefined || allowed === 'any') return [];
+    return allowed.some((word) => text.includes(` ${key}: ${word}`)) ? [`${key}:`] : [];
+  });
+  return [...fromLines, ...fromInline, ...fromProse].filter(
+    (marker): marker is string => marker !== null,
+  );
+}
+
+function weightMarkers(text: string, lines: readonly string[]): readonly string[] {
   return weightLines.filter(
     (mark) => lines.some((line) => line.startsWith(mark)) || text.includes(`\`${mark}`),
   );
@@ -146,14 +185,12 @@ function weightMarkers(text: string): readonly string[] {
 
 export function restatedFormats(text: string): readonly string[] {
   const read = normalised(text);
+  const lines = linesOf(read);
   const found = [
-    ...[...labels, declarationFormat.label].flatMap((label) =>
-      openers.filter((opener) => standsAlone(read, label, opener)).map(() => label),
-    ),
-    ...labels.filter((label) => standsAlone(read, label)),
-    ...snakeWords.filter((word) => standsAlone(read, word)),
-    ...pairMarkers(read),
-    ...weightMarkers(read),
+    ...fenceMarkers(lines),
+    ...labels.filter((label) => namedAsBlock(read, label)),
+    ...keyMarkers(read, lines),
+    ...weightMarkers(read, lines),
   ];
   return [...new Set(found)];
 }

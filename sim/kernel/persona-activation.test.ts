@@ -323,16 +323,30 @@ describe('PE-14 persona activation refuses a page that restates a format the pla
   it('refuses page_restates_answer_format, says why, and records nothing', async () => {
     const restating = (scene: PersonaScene) => ({
       ...requiring([])(scene),
-      bodyMd: `${personaBody()}\nSet \`risk_tier\` in the declaration.`,
+      bodyMd: `${personaBody()}\nOpen the body with:\nrisk_tier: <low, medium or high>`,
     });
     const seen = await inScene(restating, byRowan);
     expect(seen.outcome).toMatchObject({
       status: 'error',
       reason: 'page_restates_answer_format',
-      detail: { pageId, found: ['risk_tier'] },
+      detail: { pageId, found: ['risk_tier:'] },
     });
     expect(JSON.stringify(seen.outcome)).toContain('Remove it');
     expect([seen.failures, seen.items, seen.status]).toEqual([[], 0, 'suggested']);
+  });
+
+  it('activates a page that names these identifiers only in its judgement', async () => {
+    const judging = (scene: PersonaScene) => ({
+      ...requiring(['claim_item'], ['claim_item'])(scene),
+      bodyMd: [
+        personaBody(),
+        'Check that changes to `risk_tier` have tests.',
+        'Read the `harness` declaration before you judge risk, and prefer request_changes over a silent approve.',
+      ].join('\n'),
+    });
+    const seen = await inScene(judging, byRowan);
+    expect(seen.outcome).toMatchObject({ status: 'accepted' });
+    expect(seen.status).toBe('active');
   });
 });
 

@@ -55,12 +55,13 @@ describe('PE-14 the formats the platform reads are defined once', () => {
 describe('PE-14 a page that restates a format is found', () => {
   it.each([
     ['the scout block label', 'End your answer with a fenced `harness-scout` block.'],
-    ['the review block label', 'Open with harness-verdict.'],
+    ['the review block label', 'Open with a `harness-verdict` block.'],
     ['a declaration fence', '```harness\ncloses: #1\n```'],
-    ['the declaration in backticks', 'Its body opens with a fenced `harness` declaration.'],
-    ['a risk tier key', 'Set risk_tier to medium.'],
+    ['a risk tier line', 'Write this:\nrisk_tier: <low, medium or high>'],
+    ['a fenced declaration', 'Its body opens with a fenced `harness` declaration.'],
     ['a premise pair', 'Write premise: held when it is stale.'],
-    ['a verdict word', 'Answer approve or request_changes.'],
+    ['a verdict pair in backticks', 'Write `verdict: request_changes` when it must not ship.'],
+    ['a declaration line in a list', '- `closes: #<issue>`'],
     ['a weighted finding line', 'Write each finding as\n- real: the defect'],
     ['a weighted finding in backticks', 'Start each with `- plausible: ...`.'],
   ])('%s is found', (_name, text) => {
@@ -72,6 +73,10 @@ describe('PE-14 a page that restates a format is found', () => {
     ['the branch name', 'Work on the branch `harness/<item>` and nowhere else.'],
     ['judgement about weights', 'Give every finding a weight: real for a defect you are sure of.'],
     ['plain words', 'Approve only a change you would ship. The premise holds or it does not.'],
+    ['a key named in judgement', 'Check that changes to `risk_tier` have tests.'],
+    ['a verdict word named in judgement', 'Prefer request_changes over a silent approve.'],
+    ['the declaration named in judgement', 'Read the `harness` declaration before you judge risk.'],
+    ['a block named in judgement', 'The parser for harness-verdict lives in the github module.'],
   ])('%s is not found', (_name, text) => {
     expect(restatedFormats(text)).toEqual([]);
     expect(restatedFormatMessage([])).toBeNull();
