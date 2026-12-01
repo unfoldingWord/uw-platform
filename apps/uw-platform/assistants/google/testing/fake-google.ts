@@ -53,7 +53,10 @@ export type FakeGoogle = {
   failNext(status: number): void;
   failNextAt(path: string, status: number): void;
   readonly directory: Pick<FakeDirectory, 'add' | 'addGroup' | 'user' | 'suspend' | 'pageSize'>;
-  readonly gmail: Pick<FakeGmail, 'deliver' | 'sent' | 'labelsOf' | 'expireHistory'>;
+  readonly gmail: Pick<
+    FakeGmail,
+    'deliver' | 'deliverTogether' | 'sent' | 'labelsOf' | 'expireHistory'
+  >;
 };
 
 const SCOPE_ROOT = 'https://www.googleapis.com/auth/';

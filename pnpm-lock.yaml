@@ -9,6 +9,7 @@ overrides:
   sharp: '>=0.35.4'
   vite: '>=8.3.3'
   zod: ^4.6.6
+  cross-spawn: '>=7.1.0 <8'
 
 importers:
 

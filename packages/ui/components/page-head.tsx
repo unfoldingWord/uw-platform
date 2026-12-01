@@ -1,5 +1,13 @@
 import type { Child } from 'hono/jsx';
 
+const documentHeading =
+  'm-0 text-2xl leading-tight font-heavy tracking-heading text-balance text-accent-text';
+const listHeading = 'm-0 text-xl leading-tight font-heavy tracking-tight text-balance text-text';
+
+export function DocumentTitle(props: { readonly text: string }) {
+  return <h1 class={documentHeading}>{props.text}</h1>;
+}
+
 export function PageHead(props: {
   readonly title: string;
   readonly eyebrow?: string | undefined;
@@ -13,9 +21,7 @@ export function PageHead(props: {
   const eyebrow = big
     ? 'm-0 mb-1 font-mono text-sm font-semibold text-accent-text'
     : 'm-0 mb-1 text-sm text-text-3';
-  const heading = big
-    ? 'm-0 text-2xl leading-tight font-heavy tracking-heading text-balance text-accent-text'
-    : 'm-0 text-xl leading-tight font-heavy tracking-tight text-balance text-text';
+  const heading = big ? documentHeading : listHeading;
   return (
     <div
       class={`flex flex-wrap items-end justify-between gap-4 ${props.flush === true ? '' : 'mb-6'}`}

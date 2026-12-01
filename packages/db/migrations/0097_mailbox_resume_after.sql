@@ -1,0 +1,2 @@
+ALTER TABLE "assistant_mailboxes" ADD COLUMN "resume_after" text;--> statement-breakpoint
+ALTER TABLE "assistant_mailboxes" ADD CONSTRAINT "assistant_mailboxes_resume_after_shape" CHECK ("assistant_mailboxes"."resume_after" ~ '^[A-Za-z0-9]{1,64}$');

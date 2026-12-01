@@ -666,6 +666,20 @@
       "when": 1795918594872,
       "tag": "0096_person_workspace_suspended",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796062158055,
+      "tag": "0097_mailbox_resume_after",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796124876128,
+      "tag": "0098_tasks_area_comments_files",
+      "breakpoints": true
     }
   ]
 }

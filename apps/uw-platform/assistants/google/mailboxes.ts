@@ -7,10 +7,12 @@ export type SweptMailbox = {
   readonly personId: string;
   readonly address: string;
   readonly historyId: string | null;
+  readonly resumeAfter: string | null;
   readonly labelId: string | null;
 };
 export type MailboxCursor = {
   readonly historyId: string | null;
+  readonly resumeAfter: string | null;
   readonly labelId: string | null;
   readonly sweptAt: Date;
 };
@@ -25,6 +27,7 @@ export async function mailboxesToSweep(
       personId: assistantMailboxes.personId,
       address: assistantMailboxes.address,
       historyId: assistantMailboxes.historyId,
+      resumeAfter: assistantMailboxes.resumeAfter,
       labelId: assistantMailboxes.processedLabelId,
     })
     .from(assistantMailboxes)
@@ -42,6 +45,7 @@ export async function saveCursor(
     .update(assistantMailboxes)
     .set({
       historyId: cursor.historyId,
+      resumeAfter: cursor.resumeAfter,
       processedLabelId: cursor.labelId,
       sweptAt: cursor.sweptAt,
     })

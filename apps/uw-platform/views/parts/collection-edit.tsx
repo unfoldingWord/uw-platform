@@ -21,9 +21,13 @@ export type EditTarget = {
   readonly compact: boolean;
   readonly people: readonly Choice[];
   readonly rows: readonly Choice[];
+  readonly areas?: readonly Choice[] | undefined;
+  readonly place?: string | undefined;
 };
 
 type Kind = 'text' | 'number' | 'date' | 'range' | 'single' | 'boolean' | 'list';
+
+const FILTER_FROM = 8;
 
 const fixedKinds: ReadonlyMap<string, Kind> = new Map<string, Kind>([
   ['number', 'number'],
@@ -92,24 +96,72 @@ function Single(props: {
   );
 }
 
+function ListFilter(props: { readonly label: string }) {
+  return (
+    <input
+      type="search"
+      data-pick-filter=""
+      aria-label={`Filter ${props.label}`}
+      placeholder="Type to filter"
+      class={control}
+    />
+  );
+}
+
 function List(props: { readonly target: EditTarget; readonly label: string }) {
   const chosen = new Set(selectedIds(props.target.value));
+  const choices = choicesOf(props.target);
+  const long = choices.length > FILTER_FROM;
   return (
-    <fieldset class="m-0 flex flex-wrap gap-2 border-0 p-0">
+    <fieldset data-pick="" class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend class="sr-only">{props.label}</legend>
-      {choicesOf(props.target).map((choice) => (
-        <label class="flex items-center gap-1 text-sm">
-          <input
-            type="checkbox"
-            name={`value.${choice.value}`}
-            value={choice.value}
-            checked={chosen.has(choice.value)}
-            class="outline-offset-2 outline-accent-text focus-visible:outline-2"
-          />
-          {choice.label}
-        </label>
-      ))}
+      {long ? <ListFilter label={props.label} /> : null}
+      <span class={`flex flex-wrap gap-2 ${long ? 'max-h-aside overflow-y-auto' : ''}`}>
+        {choices.map((choice) => (
+          <label data-pick-choice="" class="flex items-center gap-1 text-sm">
+            <input
+              type="checkbox"
+              name={`value.${choice.value}`}
+              value={choice.value}
+              checked={chosen.has(choice.value)}
+              class="outline-offset-2 outline-accent-text focus-visible:outline-2"
+            />
+            {choice.label}
+          </label>
+        ))}
+      </span>
     </fieldset>
+  );
+}
+
+function AreaInput(props: {
+  readonly target: EditTarget;
+  readonly id: string;
+  readonly label: string;
+}) {
+  const listId = `${props.id}-areas`;
+  return (
+    <>
+      <input
+        id={props.id}
+        type="text"
+        name="value"
+        list={listId}
+        value={textOf(props.target.value)}
+        aria-label={props.label}
+        placeholder="Type a number or a name"
+        pattern="[0-9]0-[0-9]9"
+        autocomplete="off"
+        class={control}
+      />
+      <datalist id={listId}>
+        {(props.target.areas ?? []).map((area) => (
+          <option value={area.value} label={area.label}>
+            {area.label}
+          </option>
+        ))}
+      </datalist>
+    </>
   );
 }
 
@@ -167,6 +219,7 @@ function Control(props: {
   if (kind === 'list') return <List target={props.target} label={props.label} />;
   if (kind === 'range') return <Range target={props.target} label={props.label} />;
   if (kind === 'boolean') return <YesNo {...props} />;
+  if (props.target.property.config.type === 'area') return <AreaInput {...props} />;
   const multiline =
     props.target.property.config.type === 'text' && props.target.property.config.multiline;
   if (multiline && !props.target.compact) {
@@ -200,7 +253,7 @@ function SaveButton(props: { readonly compact: boolean; readonly label: string }
 
 export function PropertyEditor(props: { readonly target: EditTarget }) {
   const { target } = props;
-  const scope = `${target.rowId}-${target.property.key}`;
+  const scope = `${target.place ?? ''}${target.rowId}-${target.property.key}`;
   const id = domId('edit', scope);
   const label = `${target.property.name} of ${target.rowTitle === '' ? 'Untitled' : target.rowTitle}`;
   return (

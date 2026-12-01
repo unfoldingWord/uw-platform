@@ -545,8 +545,16 @@ _Avoid_: template (alone, that is a stage graph or a knowledge page tagged templ
 _Avoid_: inline database, linked view, embed (alone, that is another page's text)
 
 **Task**:
-A row of `tasks`: a unit of a person's work in a JD area, with a status, assignees, priority, tags, a due date, an optional parent page and a source. Listed by the tasks collection.
+A row of `tasks`: a unit of a person's work in a JD area, with a status, assignees, priority, tags, a due date, an optional parent page and a source. Listed by the tasks collection. A new task is assigned to its maker.
 _Avoid_: item (that is a harness's), to-do, ticket, card
+
+**Checklist**:
+The `- [ ]` and `- [x]` lines of a task's description. Not a field of its own: ticking an item rewrites its line.
+_Avoid_: subtasks, todo list
+
+**Task line**:
+The one-line form of a task wherever it is listed outside its collection: a check, the title, due date in words, checklist progress, area and assignees.
+_Avoid_: task card, task row
 
 **Directory entry**:
 The directory fields of one person (role, team, employment, joined date, contact details, compliance), a row of `directory_entries` owned by the people module. The directory collection lists people with these fields; a person's row page is their profile (ADR 0025).

@@ -24,6 +24,8 @@ import { pageLink } from '../parts/page-shown.ts';
 import { reviewDueFor, type LapsedPage } from '../../pages/verification.ts';
 import { moduleCodes } from '../parts/names.ts';
 import { pageNames } from '../parts/names.ts';
+import { suggestedTasks } from '../parts/suggested-tasks.tsx';
+import { cursorParam } from '../parts/task-lines.tsx';
 
 const REFRESH_EVERY_MS = 60_000;
 
@@ -352,6 +354,15 @@ function Figures(props: {
   );
 }
 
+async function personalOf(c: Context<AppEnv>, screen: ScreenKernel) {
+  const db = c.get('database')?.db ?? null;
+  if (db === null) return { toReview: [], suggested: null };
+  return {
+    toReview: await reviewDueFor(db, screen.caller.actor, screen.at),
+    suggested: await suggestedTasks(db, screen, cursorParam(c.req.query('suggested_after'))),
+  };
+}
+
 export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
   const screen = screenKernel(c);
   if (screen === null) return screenRefusal(c);
@@ -361,9 +372,7 @@ export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
   const notes = capNotes(waiting);
   const cards = await cardsOf(screen, waiting.rows);
   const person = personName(screen.caller.actor.email);
-  const database = c.get('database');
-  const toReview =
-    database === null ? [] : await reviewDueFor(database.db, screen.caller.actor, screen.at);
+  const { toReview, suggested } = await personalOf(c, screen);
   const harnesses = liveCursors(
     cursors,
     rows.map((row) => row.harnessId),
@@ -398,6 +407,7 @@ export async function homeScreen(c: Context<AppEnv>): Promise<Response> {
       }
     >
       <WaitingSection rows={rows} notes={notes} waiting={summary.value} />
+      {suggested}
       <HarnessCards cards={cards} />
     </OverviewShape>,
   );

@@ -129,6 +129,7 @@ export const operatorsByType: Readonly<Record<PropertyType, readonly FilterOpera
   person: [...listOps, ...emptyOps],
   relation: [...listOps, ...emptyOps],
   files: [...emptyOps],
+  area: [...choiceOps],
   date: [...dateOps, ...emptyOps],
   date_range: [...dateOps, ...emptyOps],
   checkbox: ['is'],
@@ -151,6 +152,7 @@ const sortableTypes: ReadonlySet<PropertyType> = new Set([
   'number',
   'select',
   'status',
+  'area',
   'date',
   'date_range',
   'checkbox',
@@ -168,6 +170,7 @@ const groupableTypes: ReadonlySet<PropertyType> = new Set([
   'person',
   'checkbox',
   'relation',
+  'area',
 ]);
 
 export function sortableType(type: PropertyType): boolean {

@@ -168,6 +168,7 @@ export const errorReasonSchema = z.enum([
   'expression_exists',
   'expression_decided',
   'program_not_found',
+  'comment_exists',
 ]);
 
 export const refusalSchema = z.object({

@@ -11,8 +11,10 @@ import {
   serveFile,
   storeFile,
   uploadRefusal,
-  type Served,
+  type ServedFile,
 } from './files.ts';
+
+type Sent = { readonly file: ServedFile; readonly bytes: Uint8Array };
 
 const inline: ReadonlySet<string> = new Set([
   'image/png',
@@ -25,12 +27,12 @@ const inline: ReadonlySet<string> = new Set([
   'application/pdf',
 ]);
 
-function fromThisSite(request: Request): boolean {
+export function fromThisSite(request: Request): boolean {
   const site = request.headers.get('sec-fetch-site');
   return site === null || site === 'same-origin';
 }
 
-function mediaType(request: Request): string {
+export function mediaType(request: Request): string {
   return (request.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
 }
 
@@ -113,7 +115,7 @@ export async function downloadFile(c: Context<AppEnv>): Promise<Response> {
   return servedResponse(c.req.header('range') ?? null, served);
 }
 
-function servedHeaders(served: Served): Record<string, string> {
+function servedHeaders(served: Sent): Record<string, string> {
   const { file } = served;
   const placed = inline.has(file.contentType) ? 'inline' : 'attachment';
   return {
@@ -127,7 +129,7 @@ function servedHeaders(served: Served): Record<string, string> {
   };
 }
 
-function servedResponse(range: string | null, served: Served): Response {
+export function servedResponse(range: string | null, served: Sent): Response {
   const headers = servedHeaders(served);
   const size = served.bytes.byteLength;
   const span = rangeOf(range, size);
