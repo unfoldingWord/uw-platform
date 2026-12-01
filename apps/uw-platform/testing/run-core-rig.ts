@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '@uw/db/client';
-import type { Caller, RunStart } from '@uw/harness';
+import type { Caller, PullRequestFacts, RunStart } from '@uw/harness';
 import type { EngineWork, EngineWorkResult } from '../engines/seam.ts';
 import { platformStore } from '../ports/store.ts';
 import { runWorkflow } from '../runs/run-core.ts';
-import { allEvents } from './commands.ts';
+import { accepted, allEvents, callerOf } from './commands.ts';
 import {
   ended,
   fakeSteps,
@@ -90,4 +90,35 @@ export function itemRow(rig: HostRig) {
 export async function runNames(rig: HostRig): Promise<string[]> {
   const events = await allEvents(rig.db, rig.harnessId);
   return events.filter((event) => event.itemId === rig.itemId).map((event) => event.name);
+}
+
+function factsFor(itemId: string): PullRequestFacts {
+  return {
+    ref: { repo: 'unfoldingWord/uw-platform', number: 7 },
+    state: 'open',
+    draft: false,
+    head,
+    headRef: `harness/${itemId}`,
+    headRepo: 'unfoldingWord/uw-platform',
+    base: '0'.repeat(40),
+    baseRef: 'main',
+    defaultBranch: 'main',
+    checks: [],
+    reviews: [],
+    files: null,
+    declaration: null,
+    closes: [],
+    comparison: null,
+    freshAt: new Date(),
+  };
+}
+
+export async function onPullRequest(rig: HostRig): Promise<void> {
+  rig.facts = factsFor(rig.itemId);
+  const person = callerOf(rig.admin);
+  accepted(await rig.kernel.items.claim(person, { itemId: rig.itemId, delegationId: null }));
+  const change = { pullRequest: { repo: 'unfoldingWord/uw-platform', number: 7 }, head };
+  accepted(
+    await rig.kernel.items.submit(person, { itemId: rig.itemId, to: null, evidence: {}, change }),
+  );
 }

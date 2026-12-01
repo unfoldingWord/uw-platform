@@ -1483,6 +1483,23 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Consequences.** `TurnRequest` can carry one `stepTool` and `TurnResult` its `stepCalls`; the two message engines offer and read it, and #270 uses the same path for the review verdict. The contract takes 15.25.0 for `scout_unreadable`, `premiseSchema` and `premiseReportSchema`, and migration 0104 widens the run failure check.
 
+## 0064 The Reviewer reports its verdict through the same tool path, and an answer that cannot be read goes to a person
+
+*2026-12-01. #270.*
+
+**Decision.** The Reviewer reports its review by calling a step tool, `report_review`, with `verdict` (`approve` or `request_changes`) and `findings`, each finding a weight and a one-line text. The input is the contract's `reviewReportSchema`. On a message engine the step tool works as in 0063. The Codex Reviewer runs in a sandbox that sees only the public verbs over MCP, so the same schema is handed to `codex exec --output-schema`, and its last message is read as JSON against the same check. Until #271 corrects stored persona pages, a `harness-verdict` block is still read when no report came. If neither is readable, the run asks once more: a message engine continues the same conversation, and Codex runs again with the reminder after the original prompt. If the answer still cannot be read, the run fails `review_unreadable` and hands the item to the person who delegated it, with that reason. The Reviewer then waits until a person acts. It no longer completes the run as `review_withheld`, so the head is not marked as reviewed and the Reviewer can review it once a person lets it go on.
+
+**Why.**
+- **`review_withheld` stalled the item quietly.** It counted as reviewed at the head, so the Reviewer never tried again, and nobody was told.
+- **One definition for both engines.** The tool and the Codex schema come from one contract schema, so they cannot drift apart.
+- **A person decides after two failed tries.** Retrying on a timer would spend model calls on an answer that has failed twice.
+
+**Rejected.**
+- Serving `report_review` over the platform's MCP endpoint for the Codex run. It would put a non-verb tool on the public surface.
+- Keeping the text block for Codex only. Two formats would stay in use for one verdict.
+
+**Consequences.** The contract takes 15.26.0 for `review_unreadable` (as a run failure and a hand-off reason) and `reviewReportSchema`, and migration 0105 widens the run failure check. `refusedByEngine` becomes `waitingOnPerson`, which holds after either hand-off failure until a person acts. Home names the hand-off reason. `review_withheld` remains for the kernel's own cases, such as a run with no pull request to review.
+
 # Part 2. Workflow design decisions
 
 The shorter decisions of the workflow module (the "harness" in code), under their original ids. An id that a Part 1 entry now states in full points there. Entries that only narrated the order of the first builds were dropped.

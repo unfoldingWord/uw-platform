@@ -35,17 +35,17 @@ describe('UC-2 the Reviewer prompt fences every outside string', () => {
       { source: 'pr_diff', text: diff },
     ]);
     expect(scan.outside).not.toContain(injection);
-    expect(scan.outside).toContain('```harness-verdict');
+    expect(scan.outside).toContain('report_review');
     expect(scan.outside).toContain('- Keep it small.');
   });
 });
 
 describe('RV-1 the Reviewer prompt asks for the weight of every finding', () => {
-  it('RV-1 names the three weights on the finding lines', () => {
+  it('RV-1 names the three weights a finding can carry', () => {
     const scan = scanFences(reviewPrompt(reviewSourceOf(fromIssue, itemId, diff)));
-    expect(scan.outside).toContain('- real: <a defect you are sure of>');
-    expect(scan.outside).toContain('- plausible: <a defect that may be real>');
-    expect(scan.outside).toContain('- theoretical: <a defect that only could be real>');
+    expect(scan.outside).toContain('- `real`: a defect you are sure of');
+    expect(scan.outside).toContain('- `plausible`: a defect that may be real');
+    expect(scan.outside).toContain('- `theoretical`: a defect that only could be real');
   });
 });
 

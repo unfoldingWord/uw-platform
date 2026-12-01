@@ -3,12 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { VerbName } from '@uw/contracts';
 import { systemPrincipal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
-import {
-  ProviderMismatchError,
-  type Caller,
-  type PullRequestFacts,
-  type RunStart,
-} from '@uw/harness';
+import { ProviderMismatchError, type Caller, type RunStart } from '@uw/harness';
 import { accepted, allEvents, callerOf } from '../testing/commands.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import {
@@ -28,6 +23,7 @@ import {
   held,
   holds,
   itemRow,
+  onPullRequest,
   runNames,
   runRow,
   runningAs,
@@ -166,37 +162,6 @@ async function personaTools(db: Database): Promise<void> {
   await r.run();
   expect(r.calls.works[0]?.toolset).toEqual(['read_page', 'submit_to_gate', 'write_page']);
   expect(r.calls.scouts[0]?.toolset).toEqual(['read_page']);
-}
-
-function factsFor(itemId: string): PullRequestFacts {
-  return {
-    ref: { repo: 'unfoldingWord/uw-platform', number: 7 },
-    state: 'open',
-    draft: false,
-    head,
-    headRef: `harness/${itemId}`,
-    headRepo: 'unfoldingWord/uw-platform',
-    base: '0'.repeat(40),
-    baseRef: 'main',
-    defaultBranch: 'main',
-    checks: [],
-    reviews: [],
-    files: null,
-    declaration: null,
-    closes: [],
-    comparison: null,
-    freshAt: new Date(),
-  };
-}
-
-async function onPullRequest(rig: HostRig): Promise<void> {
-  rig.facts = factsFor(rig.itemId);
-  const person = callerOf(rig.admin);
-  accepted(await rig.kernel.items.claim(person, { itemId: rig.itemId, delegationId: null }));
-  const change = { pullRequest: { repo: 'unfoldingWord/uw-platform', number: 7 }, head };
-  accepted(
-    await rig.kernel.items.submit(person, { itemId: rig.itemId, to: null, evidence: {}, change }),
-  );
 }
 
 async function mismatch(db: Database): Promise<void> {

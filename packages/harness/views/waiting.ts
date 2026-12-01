@@ -1,4 +1,10 @@
-import { eventEvidenceSchemas, type Harness, type ItemState, type Principal } from '@uw/contracts';
+import {
+  eventEvidenceSchemas,
+  type HandOffReason,
+  type Harness,
+  type ItemState,
+  type Principal,
+} from '@uw/contracts';
 import { allowed, isAgent, readsDelegation } from '../access.ts';
 import type { Caller } from '../caller.ts';
 import type { Delegation, GitHubFacts, Ports, StoreTransaction } from '../ports.ts';
@@ -131,6 +137,7 @@ async function failedRows(scope: Scope): Promise<FailedRows> {
 type HandOff = {
   readonly itemId: string;
   readonly harness: Harness;
+  readonly why: HandOffReason;
   readonly rounds: number | null;
 };
 
@@ -152,7 +159,12 @@ async function handOffsTo(
     const evidence = eventEvidenceSchemas.handed_to_person.parse(event.evidence);
     const harness = scope.readable.get(event.harnessId);
     if (event.itemId === null || harness === undefined || found.has(event.itemId)) continue;
-    found.set(event.itemId, { itemId: event.itemId, harness, rounds: evidence.rounds });
+    found.set(event.itemId, {
+      itemId: event.itemId,
+      harness,
+      why: evidence.why,
+      rounds: evidence.rounds,
+    });
   }
   return { found: [...found.values()], capped: events.length === VIEW_LIMIT };
 }
@@ -165,7 +177,8 @@ async function handedRows(scope: Scope): Promise<LapsedRows> {
   const rows = found.flatMap((handOff): WaitingRow[] => {
     const item = byId.get(handOff.itemId);
     if (item === undefined || item.holder !== holder || item.gateStatus === 'done') return [];
-    return [{ kind: 'handed_to_person', harness: handOff.harness, item, rounds: handOff.rounds }];
+    const { harness, why, rounds } = handOff;
+    return [{ kind: 'handed_to_person', harness, item, why, rounds }];
   });
   return { rows, capped };
 }

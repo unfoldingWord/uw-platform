@@ -153,18 +153,19 @@ export function complete(
   return completeAfter(ports, caller, runId, { ...input, before: () => [] });
 }
 
-async function handOffAfterRefusal(
+async function handOffAfterFailure(
   tx: StoreTransaction,
   held: Held,
   why: RunFailure,
 ): Promise<readonly EventDraft[]> {
-  if (why !== 'engine_refused' || held.run.delegationId === null) return [];
+  if (why !== 'engine_refused' && why !== 'review_unreadable') return [];
+  if (held.run.delegationId === null) return [];
   const delegation = await tx.delegations.read.byId(held.run.delegationId);
   if (delegation === null) return [];
   return [
     draft('handed_to_person', {
       personId: delegation.personId,
-      why: 'engine_refused',
+      why,
       rounds: null,
     }),
   ];
@@ -181,7 +182,7 @@ export function fail(
   }
   return onRun(ports, caller, { runId, outcomes: live }, async (tx, held) => {
     const next = ended(held.run, { outcome: 'failed', failure: input.why }, held.context.at);
-    const handed = await handOffAfterRefusal(tx, held, input.why);
+    const handed = await handOffAfterFailure(tx, held, input.why);
     return endRun(tx, held, next, [
       draft('run_failed', { runId, step: input.step, why: input.why, detail: input.detail }),
       ...released(held.item, held.run),

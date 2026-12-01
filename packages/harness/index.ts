@@ -179,6 +179,7 @@ export { parseReviewVerdict, parseScoutVerdict } from './github/verdicts.ts';
 export {
   declarationInstructions,
   premiseReport,
+  reviewReport,
   restatedFormats,
   scoutInstructions,
   verdictInstructions,

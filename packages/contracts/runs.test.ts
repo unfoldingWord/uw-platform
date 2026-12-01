@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { runFailureSchema, runStopSchema } from './closed-sets.ts';
-import { eventEvidenceSchemas } from './event-evidence.ts';
+import { runFailureSchema, runResultSchema, runStopSchema } from './closed-sets.ts';
+import { eventEvidenceSchemas, handOffReasonSchema } from './event-evidence.ts';
 import { eventSchema } from './events.ts';
 import {
   modelIdSchema,
@@ -212,5 +212,15 @@ describe('review ids and step input keys', () => {
     };
     expect(verbIo.record_run_step.input.safeParse(input).success).toBe(true);
     expect(verbIo.record_run_step.input.safeParse({ ...input, cost_minor: 4 }).success).toBe(false);
+  });
+});
+
+describe('PE-12 an answer the platform cannot read is not a verdict', () => {
+  it('PE-12 an unreadable scout or review answer is a failure of its own, never a result', () => {
+    for (const why of ['scout_unreadable', 'review_unreadable'] as const) {
+      expect(runFailureSchema.options).toContain(why);
+      expect(runResultSchema.options).not.toContain(why);
+    }
+    expect(handOffReasonSchema.options).toContain('review_unreadable');
   });
 });

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { reviewReport } from '@uw/harness';
+import { stepToolOf } from '../tool-schemas.ts';
 import { fakeContainerHost, type FakeContainerHost } from '../sandbox/testing.ts';
 import type { EngineWork } from '../seam.ts';
 import { codexSandboxEngine } from './index.ts';
@@ -117,7 +119,56 @@ async function crashFails(): Promise<void> {
   expect(crashed.sessions.map((session) => session.destroyed)).toEqual([true]);
 }
 
+const step = stepToolOf(reviewReport);
+const report = { verdict: 'request_changes', findings: [{ weight: 'real', text: 'a defect' }] };
+
+function answering(text: string) {
+  return events.map((event) =>
+    event.type === 'item.completed'
+      ? { type: 'item.completed', item: { type: 'agent_message', text } }
+      : event,
+  );
+}
+
+async function reportsBySchema(): Promise<void> {
+  const host = fakeContainerHost([reply(answering(JSON.stringify(report)))]);
+  const result = await engineOn(host).engine.work({ ...work, step });
+  expect(result.reported).toEqual({ input: report });
+  const [session] = host.sessions;
+  const file = session?.files.find((found) => found.path === '/workspace/report-schema.json');
+  const schema = JSON.parse(file?.content ?? 'null') as Record<string, unknown>;
+  expect(schema).toMatchObject({
+    type: 'object',
+    additionalProperties: false,
+    required: ['verdict', 'findings'],
+  });
+  expect(file?.content).not.toMatch(/maxItems|maxLength|minLength|\$schema/u);
+  expect(session?.commands[0]?.command.join(' ')).toContain(
+    '--output-schema /workspace/report-schema.json',
+  );
+}
+
+async function noSchemaWithoutStep(): Promise<void> {
+  const host = fakeContainerHost([reply(events)]);
+  const result = await engineOn(host).engine.work(work);
+  expect(result.reported).toBeNull();
+  const [session] = host.sessions;
+  expect(session?.files.map((file) => file.path)).not.toContain('/workspace/report-schema.json');
+  expect(session?.commands[0]?.command.join(' ')).not.toContain('--output-schema');
+}
+
+async function proseIsNotAReport(): Promise<void> {
+  const host = fakeContainerHost([reply(events)]);
+  expect((await engineOn(host).engine.work({ ...work, step })).reported).toBeNull();
+}
+
 describe('codex-sandbox', () => {
+  it('a Codex reviewer answers in the report schema, read as the report', reportsBySchema);
+
+  it('a Codex run with no step tool gets no schema', noSchemaWithoutStep);
+
+  it('a Codex answer that is not JSON is no report', proseIsNotAReport);
+
   it(
     'HE-9 Codex runs in its own container with the toolset as MCP tools and no key in its environment',
     ownContainer,
