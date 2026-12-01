@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { advisoryLocks, githubRepoKey, lockKeyPrefixes } from './advisory-locks.ts';
+import {
+  advisoryLocks,
+  githubRepoKey,
+  lockKeyPrefixes,
+  pageTopicsKey,
+  zoomRecordingKey,
+} from './advisory-locks.ts';
 
 function clashes(keys: readonly string[]): string[] {
   return keys.flatMap((key, index) =>
@@ -35,7 +41,21 @@ describe('FD-8 FD-9 advisory lock keys live in one registry, in one key space', 
       'assistant-harness:',
       'assistant-pool',
       'jd-allocation:',
+      'comms-page-topics:',
+      'comms-zoom-recording:',
     ]);
+  });
+
+  it('#254 builds the page-topic key per channel, case-folded, under its registered prefix', () => {
+    expect(pageTopicsKey('30-39 Comms')).toBe('comms-page-topics:30-39 comms');
+    expect(pageTopicsKey('30-39 COMMS')).toBe(pageTopicsKey('30-39 comms'));
+    expect(lockKeyPrefixes).toContain('comms-page-topics:');
+    expect(clashes([...lockKeyPrefixes, ...Object.values(advisoryLocks)])).toEqual([]);
+  });
+
+  it('builds the Zoom recording key per meeting uuid, under its registered prefix', () => {
+    expect(zoomRecordingKey('uuid-1==')).toBe('comms-zoom-recording:uuid-1==');
+    expect(lockKeyPrefixes).toContain('comms-zoom-recording:');
   });
 
   it('builds the GitHub repository key under its registered prefix', () => {

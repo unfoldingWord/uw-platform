@@ -39,6 +39,16 @@ binding = "STORE_ZULIP_WEBHOOK_TOKEN"
 store_id = "set-at-go-live"
 secret_name = "UW_STAGING_ZULIP_WEBHOOK_TOKEN"
 
+[[env.staging.secrets_store_secrets]]
+binding = "STORE_ZOOM_WEBHOOK_SECRET"
+store_id = "set-at-go-live"
+secret_name = "UW_STAGING_ZOOM_WEBHOOK_SECRET"
+
+[[env.staging.secrets_store_secrets]]
+binding = "STORE_GOOGLE_CALENDAR_CHANNEL_TOKEN"
+store_id = "set-at-go-live"
+secret_name = "UW_STAGING_GOOGLE_CALENDAR_CHANNEL_TOKEN"
+
 [env.production]
 name = "uw-ingest"
 workers_dev = true
@@ -67,3 +77,13 @@ secret_name = "UW_PRODUCTION_GITHUB_WEBHOOK_SECRET"
 binding = "STORE_ZULIP_WEBHOOK_TOKEN"
 store_id = "set-at-go-live"
 secret_name = "UW_PRODUCTION_ZULIP_WEBHOOK_TOKEN"
+
+[[env.production.secrets_store_secrets]]
+binding = "STORE_ZOOM_WEBHOOK_SECRET"
+store_id = "set-at-go-live"
+secret_name = "UW_PRODUCTION_ZOOM_WEBHOOK_SECRET"
+
+[[env.production.secrets_store_secrets]]
+binding = "STORE_GOOGLE_CALENDAR_CHANNEL_TOKEN"
+store_id = "set-at-go-live"
+secret_name = "UW_PRODUCTION_GOOGLE_CALENDAR_CHANNEL_TOKEN"

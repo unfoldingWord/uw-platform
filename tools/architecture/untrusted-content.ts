@@ -29,6 +29,7 @@ const outsideReads = [
   /['"`](?:resolve_context|read_page|search_pages|query_entities)['"`]/,
   /['"`](?:read_metric|read_observations|read_measure_run|preview_dashboard)['"`]/,
   /['"`](?:read_story|list_stories)['"`]/,
+  /['"`](?:read_meeting|read_transcript|read_conversation|list_meetings)['"`]/,
   /\bbodyMd\b/,
   /\bfindings\b/,
   /\bissue\s*\??\.\s*(?:title|body)\b/,

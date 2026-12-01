@@ -1,0 +1,9 @@
+{
+  "command": "suggest_task_from_line",
+  "requestId": "00000000-0000-4000-8000-000000254900",
+  "transcriptPageId": "00000000-0000-4000-8000-000000254005",
+  "line": 12,
+  "title": "Send the report",
+  "ownerPersonId": null,
+  "due": "2026-12-01"
+}

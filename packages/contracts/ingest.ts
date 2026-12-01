@@ -3,7 +3,13 @@ import { principalSchema } from './principal.ts';
 
 export const INGEST_PAYLOAD_LIMIT_BYTES = 120_000;
 
-export const ingestSourceSchema = z.enum(['github', 'zulip', 'zulip-assistant']);
+export const ingestSourceSchema = z.enum([
+  'github',
+  'zulip',
+  'zulip-assistant',
+  'zoom',
+  'google_calendar',
+]);
 
 export const ingestRefusalSchema = z.enum([
   'unknown_source',
@@ -17,6 +23,7 @@ export const ingestRefusalSchema = z.enum([
   'queue_not_configured',
   'enqueue_failed',
   'payload_too_large',
+  'stale_delivery',
 ]);
 
 export const ingestEnvelopeSchema = z.object({

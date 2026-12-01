@@ -14,7 +14,14 @@ import { readPage } from '../../pages/store.ts';
 import { ancestorsOf, type Ancestor } from '../../pages/tree.ts';
 import type { ScreenKernel } from './frame.tsx';
 import { moduleCodes, pageNames } from './names.ts';
-import { agentQueuesPath, pagePath, storiesPath, wikiPath, wikiPoliciesPath } from './paths.ts';
+import {
+  agentQueuesPath,
+  meetingsPath,
+  pagePath,
+  storiesPath,
+  wikiPath,
+  wikiPoliciesPath,
+} from './paths.ts';
 import { wikiBranch } from './wiki-tree.ts';
 
 export const pageLink =
@@ -30,10 +37,13 @@ export const typeWords: Readonly<Record<string, string>> = {
   charter: 'Charter',
   decision: 'Decision',
   impact_story: 'Impact story',
+  meeting: 'Meeting',
+  transcript: 'Transcript',
+  intake: 'Intake item',
 };
 
 const BACK = /^\/harnesses\/[0-9a-f-]{36}\/controls$/;
-const MIRRORED = 'issue';
+const FIXED_TYPES: ReadonlySet<string> = new Set(['issue', 'transcript']);
 
 export function backOf(raw: string | undefined): string | null {
   return raw !== undefined && BACK.test(raw) ? raw : null;
@@ -66,7 +76,7 @@ export async function shownPage(
   const under = { parent: page.id, limit: CHILDREN_SHOWN };
   const children = (await listPages(database.db, actor, under, screen.at))?.pages ?? [];
   const backlinks = await backlinksOf(database.db, actor, page.id, screen.at);
-  const canEdit = mayWrite && page.type !== MIRRORED;
+  const canEdit = mayWrite && !FIXED_TYPES.has(page.type);
   return { page, versions, canEdit, ancestors, children, backlinks };
 }
 
@@ -92,8 +102,17 @@ const governanceCrumbs: ReadonlyMap<string, readonly { label: string; href: stri
 
 type ModuleHome = { readonly label: string; readonly href: string; readonly code: string };
 
+const meetingsHome: ModuleHome = {
+  label: pageNames.meetings,
+  href: meetingsPath(),
+  code: moduleCodes.meetings,
+};
+
 const moduleHomes: ReadonlyMap<string, ModuleHome> = new Map([
   ['impact_story', { label: pageNames.stories, href: storiesPath(), code: moduleCodes.stories }],
+  ['meeting', meetingsHome],
+  ['transcript', meetingsHome],
+  ['intake', meetingsHome],
 ]);
 
 function leadOf(shown: ShownPage) {

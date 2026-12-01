@@ -211,7 +211,7 @@ async function provesClosedReasons(db: Database, { admin, editor }: Rig) {
   expect(await createRow(db, again, requestOf(editor))).toMatchObject({ reason: 'page_exists' });
 }
 
-async function provesAgentsSuggest(db: Database, { editor }: Rig) {
+async function provesAgentsSuggest(db: Database, { editor, finance }: Rig) {
   const agent = agentOf(editor, 'laptop');
   const rowId = randomUUID();
   const command = {
@@ -229,10 +229,15 @@ async function provesAgentsSuggest(db: Database, { editor }: Rig) {
     status: 'accepted',
     rowId,
   });
-  expect((await replyOf(db, editor, 'tasks')).rows[0]?.values['status']).toBe('suggested');
+  const landed = (await replyOf(db, editor, 'tasks')).rows[0]?.values;
+  expect(landed?.['status']).toBe('suggested');
+  expect(landed?.['assignees']).toEqual([editor.personId]);
   expect(
     await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(agent)),
   ).toMatchObject({ reason: 'not_permitted' });
+  expect(
+    await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(finance)),
+  ).toMatchObject({ reason: 'not_task_confirmer' });
   accepted(await setProperty(db, set('tasks', rowId, 'status', 'open'), requestOf(editor)));
 }
 
@@ -255,6 +260,6 @@ describe.skipIf(!testServer)('#206 writes stay inside the caller grants', () => 
 describe.skipIf(!testServer)('#206 conflicts and agents', () => {
   it('answers a taken page type and a taken row id with closed reasons', () =>
     withRig(provesClosedReasons));
-  it('lands an agent task suggested, replays its retry and keeps confirming to a person', () =>
+  it('lands an agent task suggested, replays its retry and keeps confirming to a named person', () =>
     withRig(provesAgentsSuggest));
 });

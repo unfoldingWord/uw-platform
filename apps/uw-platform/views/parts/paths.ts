@@ -326,3 +326,35 @@ export function teamChartsPath(): string {
 export function teamCommandsPath(): string {
   return '/api/team/commands';
 }
+
+export function meetingsPath(): string {
+  return '/meetings';
+}
+
+export function meetingNewPath(): string {
+  return '/meetings/new';
+}
+
+export function meetingLinksPath(): string {
+  return '/meetings/links';
+}
+
+export function suggestedTasksPath(): string {
+  return '/meetings/suggested';
+}
+
+export function intakePath(): string {
+  return '/meetings/intake';
+}
+
+export function commsChannelsPath(): string {
+  return '/meetings/channels';
+}
+
+export function commsSettingsPath(): string {
+  return '/meetings/settings';
+}
+
+export function commsCommandsPath(): string {
+  return '/api/comms/commands';
+}

@@ -27,6 +27,9 @@ const gatingByType = {
   dashboard: 'gated',
   impact_story: 'gated',
   evidence_ledger: 'open',
+  meeting: 'open',
+  transcript: 'gated',
+  intake: 'open',
 } as const satisfies Record<PageType, Gating>;
 
 const gating: ReadonlyMap<string, Gating> = new Map(Object.entries(gatingByType));

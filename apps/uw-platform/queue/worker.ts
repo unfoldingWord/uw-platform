@@ -1,5 +1,9 @@
 import type { IngestSource } from '@uw/contracts';
 import { createLogger, type Logger, type LogSink } from '@uw/core/log';
+import { calendarIngestHandler } from '../comms/calendar/inbound.ts';
+import { zoomRecordings } from '../comms/zoom/client.ts';
+import { zoomConfigOf } from '../comms/zoom/config.ts';
+import { zoomIngestHandler, type ZoomIngestDeps } from '../comms/zoom/inbound.ts';
 import { commitOf, type Bindings } from '../env.ts';
 import { hyperdriveDatabase, type DatabaseHandle } from '../database.ts';
 import { githubAppOf } from '../github/app-config.ts';
@@ -16,6 +20,7 @@ import { notifierOf } from '../ports/notifier.ts';
 import { zulipConfigOf } from '../notify/zulip/config.ts';
 import { zulipIngestHandler } from '../notify/zulip/inbound.ts';
 import { withSecrets, type WorkerEnv } from '../secrets.ts';
+import { systemTimers } from '../timers.ts';
 import { unitHub, type UnitHub } from '../unit-hub.ts';
 import {
   batchTraceId,
@@ -30,6 +35,21 @@ function clientOf(env: Bindings, now: () => Date): GitHubClient | null {
   const config = githubAppOf(env);
   if (config === null) return null;
   return githubClient(config, platformGitHubTransport(now));
+}
+
+function zoomDeps(database: DatabaseHandle, env: Bindings, now: () => Date): ZoomIngestDeps {
+  const config = zoomConfigOf(env);
+  const outbound = {
+    fetcher: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
+    timers: systemTimers,
+  };
+  return {
+    db: database.db,
+    zoom: config === null ? null : zoomRecordings(config, outbound),
+    artifacts: env.MEETING_ARTIFACTS ?? null,
+    now,
+    newId: () => crypto.randomUUID(),
+  };
 }
 
 type HandlerHost = { readonly unit: UnitHub; readonly sink: LogSink; readonly now: () => Date };
@@ -47,7 +67,10 @@ function handlersFor(database: DatabaseHandle | null, env: Bindings, host: Handl
   );
   return new Map<IngestSource, IngestHandler>([
     ['github', githubIngestHandler({ db: database.db, kernel, client, now })],
-    ['zulip', zulipIngestHandler({ db: database.db, kernel, config: zulipConfigOf(env), now })],
+    [
+      'zulip',
+      zulipIngestHandler({ db: database.db, kernel, config: zulipConfigOf(env), notifier, now }),
+    ],
     [
       'zulip-assistant',
       assistantDmHandler({
@@ -57,6 +80,8 @@ function handlersFor(database: DatabaseHandle | null, env: Bindings, host: Handl
         startTurn: turnStarterOf(env.ASSISTANT_TURN),
       }),
     ],
+    ['zoom', zoomIngestHandler(zoomDeps(database, env, now))],
+    ['google_calendar', calendarIngestHandler({ db: database.db, now })],
   ]);
 }
 

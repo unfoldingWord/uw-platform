@@ -20,6 +20,7 @@ import {
   homePath,
   logOutPath,
   measuresPath,
+  meetingsPath,
   storiesPath,
   teamChartsPath,
   wikiPath,
@@ -69,6 +70,7 @@ const plainModules: ReadonlyMap<string, { readonly href: string; readonly code: 
     ['measures', { href: measuresPath(), code: moduleCodes.measures }],
     ['teamCharts', { href: teamChartsPath(), code: moduleCodes.teamCharts }],
     ['stories', { href: storiesPath(), code: moduleCodes.stories }],
+    ['meetings', { href: meetingsPath(), code: moduleCodes.meetings }],
   ],
 );
 

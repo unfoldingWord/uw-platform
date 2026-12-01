@@ -51,6 +51,13 @@ export const pageNames = {
   charts: 'Charts',
   teamCharts: 'Team Charts',
   stories: 'Story Bank',
+  meetings: 'Meetings',
+  meetingNew: 'New Meeting',
+  meetingLinks: 'Links',
+  suggestedTasks: 'Suggested Tasks',
+  intake: 'Intake',
+  commsChannels: 'Channels',
+  commsSettings: 'Settings',
 } as const;
 
 const smallWord = /^[a-z]/;
@@ -87,7 +94,8 @@ export type BuiltModule =
   | 'myAssistant'
   | 'measures'
   | 'teamCharts'
-  | 'stories';
+  | 'stories'
+  | 'meetings';
 export type PlatformArea = {
   readonly code: string;
   readonly name: string;
@@ -105,7 +113,7 @@ export const platformAreas: readonly PlatformArea[] = [
       { label: 'Colleague Directory', icon: 'users', built: 'directory' },
       { label: 'Team Charts', icon: 'diagram-project', built: 'teamCharts' },
       { label: 'Strategic Cascade', icon: 'layer-group', built: 'collections' },
-      { label: 'Meetings', icon: 'calendar' },
+      { label: 'Meetings', icon: 'calendar', built: 'meetings' },
       { label: 'JD Crosswalk', icon: 'table-cells', built: 'crosswalk' },
       { label: 'Dashboards', icon: 'chart-column', built: 'measures' },
     ],
@@ -179,6 +187,7 @@ export const moduleCodes: Readonly<Record<BuiltModule, string>> = {
   measures: '00',
   teamCharts: '00.05',
   stories: '40',
+  meetings: '00',
 };
 
 export const noModules = 'No modules enabled for this area';

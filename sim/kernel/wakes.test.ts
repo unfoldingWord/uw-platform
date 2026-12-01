@@ -222,6 +222,9 @@ async function failureAfterCommit(world: World): Promise<void> {
       notify: async () => {
         throw new Error('notifier down');
       },
+      announce: async () => {
+        throw new Error('notifier down');
+      },
     },
     hub: {
       ...world.adapters.hub,

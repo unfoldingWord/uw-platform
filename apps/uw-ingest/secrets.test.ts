@@ -21,9 +21,16 @@ async function health(env: Parameters<typeof worker.fetch>[1]) {
   };
 }
 
-describe('#160 uw-ingest reads its two secrets through the same seam', () => {
+const verifyingSecrets = [
+  'GITHUB_WEBHOOK_SECRET',
+  'GOOGLE_CALENDAR_CHANNEL_TOKEN',
+  'ZOOM_WEBHOOK_SECRET',
+  'ZULIP_WEBHOOK_TOKEN',
+];
+
+describe('#160 uw-ingest reads its four secrets through the same seam', () => {
   it('binds only the secrets uw-ingest verifies deliveries with', () => {
-    expect([...ingestSecretNames]).toEqual(['GITHUB_WEBHOOK_SECRET', 'ZULIP_WEBHOOK_TOKEN']);
+    expect([...ingestSecretNames]).toEqual(verifyingSecrets);
   });
 
   it('verifies a GitHub delivery against a webhook secret bound from the Secrets Store', async () => {
@@ -51,7 +58,7 @@ describe('#160 uw-ingest reads its two secrets through the same seam', () => {
         {
           name: 'secrets',
           status: 'ok',
-          detail: '1 from the Secrets Store, 1 from Worker secrets, 0 not set',
+          detail: '1 from the Secrets Store, 1 from Worker secrets, 2 not set',
         },
       ],
     });

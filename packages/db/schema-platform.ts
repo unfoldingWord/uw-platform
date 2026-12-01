@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  bigint,
   check,
   foreignKey,
   index,
@@ -13,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   commandNameSchema,
+  conversationVias,
   ingestSourceSchema,
   pageStatusSchema,
   pageTypeSchema,
@@ -308,9 +310,13 @@ export const pageComments = declareTable(
     createdAt: instant('created_at').notNull(),
     resolvedAt: instant('resolved_at'),
     resolvedBy: text('resolved_by'),
+    via: text('via').notNull().default('web'),
+    zulipMessageId: bigint('zulip_message_id', { mode: 'number' }),
   },
   { classification: 'internal', offlineEligibility: 'sync' },
   (t) => [
+    check('page_comments_via_known', oneOf(t.via, conversationVias)),
+    uniqueIndex('page_comments_zulip_message').on(t.zulipMessageId),
     check('page_comments_author_is_identity', matches(t.author, IDENTITY_PATTERN)),
     check('page_comments_body_bounded', sql`length(btrim(${t.bodyMd})) BETWEEN 1 AND 10000`),
     check(

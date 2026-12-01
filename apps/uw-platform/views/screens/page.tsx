@@ -81,6 +81,8 @@ import { withPanels } from '../parts/dashboard-panels.tsx';
 import { measureParts } from '../parts/measure-section.tsx';
 import { storyParts } from '../parts/story-section.tsx';
 import { learningParts } from '../parts/learning-section.tsx';
+import { noComms, pageComms, type PageComms } from '../parts/page-comms.tsx';
+import { TranscriptBody } from '../parts/transcript-body.tsx';
 import type { Principal } from '@uw/core/principal';
 import { shownPerson, shownText, Who, type Reading } from '../parts/person.tsx';
 import { commitOf } from '../../env.ts';
@@ -157,13 +159,14 @@ type Extras = {
   readonly reviewSets: readonly PendingReviewSet[];
   readonly targets: readonly PolicyTarget[];
   readonly refused: string | null;
-};
+} & PageComms;
 
 function Notices(props: { readonly shown: ShownPage; readonly extras: Extras }) {
   const { shown, extras } = props;
   const { back, saved } = extras;
   return (
     <>
+      {extras.commsBand}
       {back === null ? null : (
         <p class="m-0">
           <a href={back} class={pageLink}>
@@ -243,6 +246,7 @@ function Rail(props: { readonly shown: ShownPage; readonly extras: Extras }) {
   return (
     <>
       <Properties facts={facts(shown, extras)} />
+      {extras.commsRail}
       <Contents headings={extras.rendered.headings} />
       <Connected title="Pages under this one" mark="children" pages={shown.children} />
       <Connected title="Linked from" mark="backlinks" pages={shown.backlinks} />
@@ -291,8 +295,28 @@ function controlsOf(shown: ShownPage, extras: Extras): PageControlsShown {
   };
 }
 
+function transcriptBody(shown: ShownPage, extras: Extras) {
+  if (extras.transcript === null) return body(shown, extras);
+  const { page } = shown;
+  return (
+    <TranscriptBody
+      shown={extras.transcript}
+      page={page}
+      eyebrow={markOf(page)}
+      band={
+        <PageBand
+          status={<PageStatusLine page={page} />}
+          actions={<Actions shown={shown} extras={extras} />}
+        />
+      }
+      rail={<Rail shown={shown} extras={extras} />}
+    />
+  );
+}
+
 const bodies: ReadonlyMap<string, (shown: ShownPage, extras: Extras) => Child> = new Map([
   ['dashboard', dashboardBody],
+  ['transcript', transcriptBody],
 ]);
 
 function body(shown: ShownPage, extras: Extras) {
@@ -354,6 +378,7 @@ type Stored = Pick<
   | 'suggestions'
   | 'reviewSets'
   | 'targets'
+  | keyof PageComms
 >;
 
 const nothingStored: Stored = {
@@ -367,6 +392,7 @@ const nothingStored: Stored = {
   suggestions: [],
   reviewSets: [],
   targets: [],
+  ...noComms,
 };
 
 async function ownerOf(db: Executor, page: ShownPage['page']): Promise<PersonName | null> {
@@ -403,6 +429,7 @@ async function storedExtras(
     screen,
     await renderPage(database.db, actor, page, screen.at, commitOf(c.env)),
   );
+  const comms = await pageComms(c, database.db, screen, shown);
   return {
     rendered: await withPanels(database.db, screen, page, rendered),
     typed: (
@@ -410,8 +437,10 @@ async function storedExtras(
         {await measureParts(database.db, screen, page)}
         {await storyParts(database.db, screen, page)}
         {await learningParts(database.db, screen, page)}
+        {comms.commsSections}
       </>
     ),
+    ...comms,
     openComments: await openComments(database.db, page.id),
     favourite: await isFavourite(database.db, actor, page.id),
     filed:

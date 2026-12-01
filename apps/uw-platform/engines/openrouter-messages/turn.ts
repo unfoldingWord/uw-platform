@@ -12,6 +12,7 @@ import {
   ProviderMismatchError,
   ToolOutsideToolsetError,
   type ModelEngine,
+  type StepCall,
   type StopReason,
   type ToolCall,
   type TurnMessage,
@@ -67,14 +68,18 @@ function clientOf(config: EngineConfig): OpenAI | null {
 
 function messageOf(message: TurnMessage): ChatCompletionMessageParam {
   if (message.role === 'user') return { role: 'user', content: message.text };
-  if (message.role === 'tool') {
+  if (message.role === 'tool' || message.role === 'step') {
     const output = message.isError ? { error: message.output ?? null } : (message.output ?? null);
     return { role: 'tool', tool_call_id: message.callId, content: JSON.stringify(output) };
   }
-  const calls = message.toolCalls.map((call) => ({
+  const named = [
+    ...message.toolCalls.map((call) => ({ ...call, name: call.verb })),
+    ...(message.stepCalls ?? []),
+  ];
+  const calls = named.map((call) => ({
     id: call.callId,
     type: 'function' as const,
-    function: { name: call.verb, arguments: JSON.stringify(call.input ?? {}) },
+    function: { name: call.name, arguments: JSON.stringify(call.input ?? {}) },
   }));
   return {
     role: 'assistant',
@@ -86,16 +91,20 @@ function messageOf(message: TurnMessage): ChatCompletionMessageParam {
 function historyOf(request: TurnRequest): ChatCompletionMessageParam[] {
   const called = new Set<string>();
   for (const message of request.messages) {
-    if (message.role === 'assistant') message.toolCalls.forEach((call) => called.add(call.callId));
-    if (message.role === 'tool' && !called.has(message.callId)) {
+    if (message.role === 'assistant') {
+      message.toolCalls.forEach((call) => called.add(call.callId));
+      message.stepCalls?.forEach((call) => called.add(call.callId));
+    }
+    if ((message.role === 'tool' || message.role === 'step') && !called.has(message.callId)) {
       throw new Error(`tool result ${message.callId} answers no earlier tool call`);
     }
   }
   return [{ role: 'system', content: request.instructions }, ...request.messages.map(messageOf)];
 }
 
-function toolsOf(verbs: readonly VerbName[]): ChatCompletionTool[] {
-  return verbs.map(toolSchema).map((tool) => ({
+function toolsOf(request: TurnRequest): ChatCompletionTool[] {
+  const step = request.stepTool === undefined ? [] : [request.stepTool];
+  return [...request.tools.map(toolSchema), ...step].map((tool) => ({
     type: 'function',
     function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
   }));
@@ -114,7 +123,7 @@ function bodyOf(request: TurnRequest): OpenRouterBody {
   return {
     model: request.model,
     messages: historyOf(request),
-    tools: toolsOf(request.tools),
+    tools: toolsOf(request),
     tool_choice: 'auto',
     ...(provider === null ? {} : { provider }),
     usage: { include: true },
@@ -129,14 +138,22 @@ function argumentsOf(text: string): unknown {
   }
 }
 
-function callsOf(reply: ChatCompletion, offered: readonly VerbName[]): ToolCall[] {
-  const calls = reply.choices[0]?.message.tool_calls ?? [];
-  return calls.map((call) => {
+type Calls = { readonly toolCalls: ToolCall[]; readonly stepCalls: StepCall[] };
+
+function callsOf(reply: ChatCompletion, request: TurnRequest): Calls {
+  const found: Calls = { toolCalls: [], stepCalls: [] };
+  const offered: readonly VerbName[] = request.tools;
+  for (const call of reply.choices[0]?.message.tool_calls ?? []) {
     const name = call.type === 'function' ? call.function.name : call.custom.name;
+    if (call.type !== 'function') throw new ToolOutsideToolsetError(name);
+    const input = argumentsOf(call.function.arguments);
     const verb = offered.find((offeredName) => offeredName === name);
-    if (verb === undefined || call.type !== 'function') throw new ToolOutsideToolsetError(name);
-    return { callId: call.id, verb, input: argumentsOf(call.function.arguments) };
-  });
+    if (verb !== undefined) found.toolCalls.push({ callId: call.id, verb, input });
+    else if (name === request.stepTool?.name)
+      found.stepCalls.push({ callId: call.id, name, input });
+    else throw new ToolOutsideToolsetError(name);
+  }
+  return found;
 }
 
 function comparable(provider: string): string {
@@ -169,7 +186,7 @@ function resultFrom(reply: ChatCompletion, request: TurnRequest): TurnResult {
   const served = servedBy.safeParse(Reflect.get(reply, 'provider'));
   const provider = resolvedProvider(served.data, request.pinnedProvider);
   return {
-    toolCalls: callsOf(reply, request.tools),
+    ...callsOf(reply, request),
     text: reply.choices[0]?.message.content ?? null,
     stopReason: stopOf(reply),
     usage: usageOf(reply),

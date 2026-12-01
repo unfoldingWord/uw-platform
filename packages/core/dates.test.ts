@@ -13,6 +13,7 @@ import {
   formatZonedMinute,
   daysAfterDate,
   weekdayOfDate,
+  zonedClockInstant,
 } from './dates.ts';
 
 describe('formatDate', () => {
@@ -179,5 +180,25 @@ describe('PA-8 the person timezone helpers read wall time through the zone', () 
   it('steps a date by whole days and names its weekday', () => {
     expect(daysAfterDate('2026-12-31', 1)).toBe('2027-01-01');
     expect(weekdayOfDate('2026-11-28')).toBe(6);
+  });
+});
+
+describe('#254 zonedClockInstant reads a wall-clock time in a named zone', () => {
+  it('zonedClockInstant turns a date, a time and a zone into the instant, across daylight saving', () => {
+    expect(zonedClockInstant('2026-12-01', '14:00', 'America/New_York')?.toISOString()).toBe(
+      '2026-12-01T19:00:00.000Z',
+    );
+    expect(zonedClockInstant('2026-07-01', '14:00', 'America/New_York')?.toISOString()).toBe(
+      '2026-07-01T18:00:00.000Z',
+    );
+    expect(zonedClockInstant('2026-12-01', '09:30', 'UTC')?.toISOString()).toBe(
+      '2026-12-01T09:30:00.000Z',
+    );
+  });
+
+  it('zonedClockInstant answers null for an unknown zone, a bad time or a bad date', () => {
+    expect(zonedClockInstant('2026-12-01', '14:00', 'Mars/Olympus')).toBeNull();
+    expect(zonedClockInstant('2026-12-01', '24:00', 'UTC')).toBeNull();
+    expect(zonedClockInstant('2026-12-1', '14:00', 'UTC')).toBeNull();
   });
 });

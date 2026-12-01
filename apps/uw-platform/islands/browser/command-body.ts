@@ -22,6 +22,7 @@ import {
 import type { ZodType } from 'zod';
 import { assistantSchemas, assistantShapes, minorOf } from './assistant-body.ts';
 import { collectionSchemas, collectionShapes } from './collection-body.ts';
+import { commsSchemas, commsShapes } from './comms-body.ts';
 import { measureSchemas, measureShapes } from './measure-body.ts';
 import { storySchemas, storyShapes } from './story-body.ts';
 import { teamSchemas, teamShapes } from './team-body.ts';
@@ -32,6 +33,7 @@ const schemas = new Map<string, ZodType>([
   ...Object.entries(harnessCommandSchemas),
   ...collectionSchemas,
   ...assistantSchemas,
+  ...commsSchemas,
   ...measureSchemas,
   ...storySchemas,
   ...teamSchemas,
@@ -186,6 +188,7 @@ function stageRuleOf(row: ReadonlyMap<string, string>): Readonly<Record<string, 
 const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   ...collectionShapes,
   ...assistantShapes,
+  ...commsShapes,
   ...measureShapes,
   ...storyShapes,
   ...teamShapes,

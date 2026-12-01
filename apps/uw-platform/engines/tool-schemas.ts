@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { findVerb, type VerbName } from '@uw/contracts';
+import type { LoopStep } from '@uw/harness';
 
 export type ToolSchema = {
   readonly name: VerbName;
@@ -16,5 +17,28 @@ export function toolSchema(verb: VerbName): ToolSchema {
     name: verb,
     description: definition.summary,
     inputSchema: { ...schema, type: 'object' },
+  };
+}
+
+export function stepToolOf(definition: {
+  readonly name: string;
+  readonly description: string;
+  readonly input: z.ZodType;
+}): LoopStep {
+  const schema = z.toJSONSchema(definition.input, { io: 'input' });
+  if (schema['type'] !== 'object') throw new Error(`step tool ${definition.name} takes no object`);
+  return {
+    tool: {
+      name: definition.name,
+      description: definition.description,
+      inputSchema: { ...schema, type: 'object' },
+    },
+    problems: (input) => {
+      const read = definition.input.safeParse(input);
+      if (read.success) return [];
+      return read.error.issues.map(
+        (issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`,
+      );
+    },
   };
 }

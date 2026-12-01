@@ -17,8 +17,8 @@ const dependsOnLaterModule = (declared: (typeof modules)[number], position: numb
   declared.depends_on.some((dependency) => keys.indexOf(dependency) >= position);
 
 describe('the module registry', () => {
-  it('declares core, agents, strategy, charts and story_bank', () => {
-    expect(keys).toEqual(['core', 'agents', 'strategy', 'charts', 'story_bank']);
+  it('declares core, agents, strategy, charts, story_bank and comms', () => {
+    expect(keys).toEqual(['core', 'agents', 'strategy', 'charts', 'story_bank', 'comms']);
   });
 
   it.each(modules)('declares $key in the plan §14 shape', (declared) => {
@@ -57,9 +57,10 @@ describe('the module registry claims every page type and verb once', () => {
     ]);
     expect(moduleOf('charts').page_types).toEqual(['resource', 'measure', 'dashboard']);
     expect(moduleOf('story_bank').page_types).toEqual(['impact_story']);
+    expect(moduleOf('comms').page_types).toEqual(['meeting', 'transcript', 'intake']);
     expect(moduleOf('agents').page_types.at(-1)).toBe('evidence_ledger');
     expect(
-      ['agents', 'core', 'strategy', 'charts', 'story_bank']
+      ['agents', 'core', 'strategy', 'charts', 'story_bank', 'comms']
         .flatMap((key) => moduleOf(key).page_types)
         .sort(),
     ).toEqual(Object.keys(pageTypeRegistry).sort());
@@ -80,6 +81,7 @@ describe('the module registry claims every page type and verb once', () => {
       ...moduleOf('agents').mcp_tools,
       ...moduleOf('charts').mcp_tools,
       ...moduleOf('story_bank').mcp_tools,
+      ...moduleOf('comms').mcp_tools,
     ]).toEqual(verbRegistry.map((entry) => entry.name));
   });
 
@@ -116,6 +118,42 @@ describe('#201 the story bank module', () => {
       ],
       depends_on: ['core', 'strategy'],
       mcp_tools: ['add_story_expression', 'update_story_expression', 'read_story', 'list_stories'],
+    });
+  });
+});
+
+describe('#254 the comms module', () => {
+  it('CM-22 declares comms with its twelve tables, three page types and eight verbs, optional', () => {
+    expect(moduleOf('comms')).toMatchObject({
+      tables: [
+        'page_topic_links',
+        'chat_filings',
+        'channel_checks',
+        'calendar_sources',
+        'calendar_events',
+        'calendar_event_attendees',
+        'meeting_series',
+        'meetings',
+        'meeting_creates',
+        'meeting_recordings',
+        'meeting_link_suggestions',
+        'task_origins',
+      ],
+      routes: ['/api/comms/commands/:name', '/meetings'],
+      mcp_tools: [
+        'list_meetings',
+        'read_meeting',
+        'read_transcript',
+        'suggest_meeting_link',
+        'suggest_meeting_task',
+        'file_intake',
+        'read_conversation',
+        'add_to_conversation',
+      ],
+      depends_on: ['core', 'strategy'],
+      data_classification: 'restricted',
+      offline_eligibility: 'never',
+      status: 'optional',
     });
   });
 });

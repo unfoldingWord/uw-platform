@@ -17,6 +17,7 @@ import { ensureBuiltIns } from '../collections/builtins/seed.ts';
 import { personWith, rowIn } from '../testing/collections.ts';
 import { personByEmail } from '../people/directory.ts';
 import { queueExport } from '../pdf/exports.ts';
+import { commsWorld } from '../testing/comms-screens.ts';
 import { screens, type ScreenEntry } from './registry.ts';
 
 const HOUR = 3_600_000;
@@ -132,6 +133,7 @@ async function seededWorld(db: Database): Promise<Seeded> {
   await seedPersona(db, harnessId, at);
   const credentialId = await credentialFor(db, world.kimEmail, clock);
   const exportIds = await seededExports(db, [world.kimEmail, world.viewerEmail]);
+  await commsWorld(db);
   return { ...world, runId, credentialId, exportIds, programRow: await programRowIn(db) };
 }
 

@@ -44,9 +44,11 @@ describe('PA-6 the pairing contracts', () => {
   });
 });
 
+const ingestSources = ['github', 'zulip', 'zulip-assistant', 'zoom', 'google_calendar'];
+
 describe('PA-6 the Zulip assistant delivery contract', () => {
   it('adds the assistant source beside the stream bot', () => {
-    expect([...ingestSourceSchema.options]).toEqual(['github', 'zulip', 'zulip-assistant']);
+    expect([...ingestSourceSchema.options]).toEqual(ingestSources);
   });
 
   it('reads the sender id, the bot email and a typed direct recipient list', () => {

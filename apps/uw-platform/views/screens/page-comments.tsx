@@ -3,10 +3,14 @@ import { raw } from 'hono/html';
 import {
   commentPageCommandSchema,
   resolveCommentCommandSchema,
+  type ConversationVia,
   type PageComment,
 } from '@uw/contracts';
 import { can } from '@uw/core/acl';
+import type { Principal } from '@uw/core/principal';
+import type { Executor } from '@uw/db/client';
 import { formatInstant } from '@uw/core/dates';
+import { Badge } from '@uw/ui/components/badge.tsx';
 import { Button } from '@uw/ui/components/button.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
 import { TextAreaField } from '@uw/ui/components/field.tsx';
@@ -17,7 +21,7 @@ import { FormActions } from '@uw/ui/shapes/form.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
 import type { AppEnv } from '../../deps.ts';
 import { renderMarkdown } from '../../markdown/render.ts';
-import { addComment, commentsOf, resolveComment } from '../../pages/comments.ts';
+import { addComment, commentsOf, resolveComment, turnsOf } from '../../pages/comments.ts';
 import type { PersonName } from '../../people/directory.ts';
 import { renderScreen, screenKernel, screenRefusal, type ScreenKernel } from '../parts/frame.tsx';
 import { pageNames } from '../parts/names.ts';
@@ -33,7 +37,48 @@ type Shown = PageComment & {
   readonly html: string;
   readonly mayResolve: boolean;
   readonly who: Someone;
+  readonly via: ConversationVia | null;
 };
+
+const viaWords: ReadonlyMap<ConversationVia, string> = new Map([
+  ['web', 'Web'],
+  ['zulip', 'Chat'],
+  ['mcp', 'MCP'],
+]);
+
+const TURN_PAGES = 5;
+const TURNS_PER_PAGE = 100;
+
+function Via(props: { readonly comment: Shown }) {
+  const { via, author } = props.comment;
+  const agent = author.startsWith('agent:');
+  if (via === null && !agent) return null;
+  const words = [agent ? 'Agent' : null, via === null ? null : (viaWords.get(via) ?? null)].filter(
+    Boolean,
+  );
+  return (
+    <span data-via="">
+      <Badge tone="neutral">{words.join(' · ')}</Badge>
+    </span>
+  );
+}
+
+async function viasOf(
+  db: Executor,
+  actor: Principal,
+  pageId: string,
+  at: Date,
+): Promise<ReadonlyMap<string, ConversationVia>> {
+  const vias = new Map<string, ConversationVia>();
+  let after: string | null = null;
+  for (let page = 0; page < TURN_PAGES; page += 1) {
+    const read = await turnsOf(db, actor, { pageId, after, limit: TURNS_PER_PAGE }, at);
+    for (const turn of read?.turns ?? []) vias.set(turn.id, turn.via);
+    after = read?.next ?? null;
+    if (after === null) break;
+  }
+  return vias;
+}
 
 function Comment(props: {
   readonly pageId: string;
@@ -49,6 +94,7 @@ function Comment(props: {
     >
       <p class="m-0 flex flex-wrap items-center gap-2 text-sm text-text-3">
         <Who reading={props.reading} who={comment.who} />
+        <Via comment={comment} />
         <span>{`${when}${comment.resolvedAt === null ? '' : ', resolved'}`}</span>
       </p>
       {comment.quote === null ? null : (
@@ -132,9 +178,14 @@ async function shownComments(c: Context<AppEnv>, found: Found): Promise<readonly
           database.db,
           comments.map((comment) => comment.author),
         );
+  const vias =
+    database === null
+      ? new Map<string, ConversationVia>()
+      : await viasOf(database.db, actor, page.id, found.screen.at);
   return Promise.all(
     comments.map(async (comment) => ({
       ...comment,
+      via: vias.get(comment.id) ?? null,
       html: (await renderMarkdown(comment.bodyMd)).html,
       mayResolve: editor || comment.author === actor.identity,
       who: shownIdentity(comment.author, names, (author) => author),

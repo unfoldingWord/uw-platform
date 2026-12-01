@@ -61,6 +61,8 @@ import * as closedSets from './closed-sets.ts';
 import { collectionSchemaRegistry } from './collection-registry.ts';
 import { measureSchemaRegistry } from './measure-registry.ts';
 import { storySchemaRegistry } from './story-registry.ts';
+import { learningSchemaRegistry } from './learning-registry.ts';
+import { commsSchemaRegistry } from './comms-registry.ts';
 import {
   commandNameSchema,
   commandSchema,
@@ -72,9 +74,10 @@ import {
   handOffReasonSchema,
   learningAttachedKindSchema,
   personaActivationRefusalSchema,
+  premiseReportSchema,
+  premiseSchema,
 } from './event-evidence.ts';
 import { eventNameSchema, eventSchema, newEventSchema } from './events.ts';
-import { evidenceLedgerFrontmatterSchema } from './evidence-ledger.ts';
 import { gateViewSchema } from './gate-view.ts';
 import { issueReferenceSchema, pullRequestDeclarationSchema } from './github.ts';
 import {
@@ -126,8 +129,6 @@ import {
 } from './outcomes.ts';
 import {
   confirmPageCommandSchema,
-  reconfirmLearningCommandSchema,
-  retireLearningCommandSchema,
   createPageCommandSchema,
   frontmatterSchema,
   commentPageCommandSchema,
@@ -242,6 +243,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   ...assistantAccountSchemaRegistry,
   ...measureSchemaRegistry,
   ...storySchemaRegistry,
+  ...learningSchemaRegistry,
+  ...commsSchemaRegistry,
   ...chartSchemaRegistry,
   command: commandSchema,
   'command-name': commandNameSchema,
@@ -264,8 +267,6 @@ export const schemaRegistry: Record<string, ZodType> = {
   'risk-domain': closedSets.riskDomainSchema,
   'risk-domains': closedSets.riskDomainsSchema,
   'evidence-label': closedSets.evidenceLabelSchema,
-  'ledger-label': closedSets.ledgerLabelSchema,
-  'ledger-hold': closedSets.ledgerHoldSchema,
   role: closedSets.roleSchema,
   scope: closedSets.scopeSchema,
   classification: closedSets.classificationSchema,
@@ -313,8 +314,6 @@ export const schemaRegistry: Record<string, ZodType> = {
   'create-page-command': createPageCommandSchema,
   'update-page-command': updatePageCommandSchema,
   'confirm-page-command': confirmPageCommandSchema,
-  'reconfirm-learning-command': reconfirmLearningCommandSchema,
-  'retire-learning-command': retireLearningCommandSchema,
   'page-entry': pageEntrySchema,
   'page-list-query': pageListQuerySchema,
   'page-list-reply': pageListReplySchema,
@@ -366,7 +365,6 @@ export const schemaRegistry: Record<string, ZodType> = {
   'run-step': runStepSchema,
   'skill-frontmatter': skillFrontmatterSchema,
   'learning-frontmatter': learningFrontmatterSchema,
-  'evidence-ledger-frontmatter': evidenceLedgerFrontmatterSchema,
   'persona-frontmatter': personaFrontmatterSchema,
   'product-frontmatter': productFrontmatterSchema,
   'system-goal-frontmatter': systemGoalFrontmatterSchema,
@@ -465,6 +463,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   'persona-activation-refusal': personaActivationRefusalSchema,
   'learning-attached-kind': learningAttachedKindSchema,
   'hand-off-reason': handOffReasonSchema,
+  premise: premiseSchema,
+  'premise-report': premiseReportSchema,
   'service-client-id': serviceClientIdSchema,
   'bind-service-token-command': bindServiceTokenCommandSchema,
   'revoke-service-token-command': revokeServiceTokenCommandSchema,

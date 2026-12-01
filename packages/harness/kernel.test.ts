@@ -34,7 +34,10 @@ function notWiredPorts(): Ports {
       spend: () => notWiredCall('modelEngine', 'spend'),
     },
     hub: { wake: () => notWiredCall('hub', 'wake'), present: () => notWiredCall('hub', 'present') },
-    notifier: { notify: () => notWiredCall('notifier', 'notify') },
+    notifier: {
+      notify: () => notWiredCall('notifier', 'notify'),
+      announce: () => notWiredCall('notifier', 'announce'),
+    },
     runs: {
       start: () => notWiredCall('runs', 'start'),
       hibernate: () => notWiredCall('runs', 'hibernate'),
@@ -45,11 +48,15 @@ function notWiredPorts(): Ports {
     directMessages: { send: () => notWiredCall('directMessages', 'send') },
     workspace: notWiredWorkspace(),
     pageAppends: { append: () => notWiredCall('pageAppends', 'append') },
-    research: {
-      search: () => notWiredCall('research', 'search'),
-      read: () => notWiredCall('research', 'read'),
-      flights: () => notWiredCall('research', 'flights'),
-    },
+    research: notWiredResearch(),
+  };
+}
+
+function notWiredResearch(): Ports['research'] {
+  return {
+    search: () => notWiredCall('research', 'search'),
+    read: () => notWiredCall('research', 'read'),
+    flights: () => notWiredCall('research', 'flights'),
   };
 }
 
@@ -83,7 +90,7 @@ function throwingPorts(): Ports {
     connectors: { run: refuse, outcomeOf: refuse, review: refuse },
     modelEngine: { turn: refuse, spend: refuse },
     hub: { wake: refuse, present: refuse },
-    notifier: { notify: refuse },
+    notifier: { notify: refuse, announce: refuse },
     runs: { start: refuse, hibernate: refuse, resume: refuse, stop: refuse, status: refuse },
     directMessages: { send: refuse },
     workspace: {

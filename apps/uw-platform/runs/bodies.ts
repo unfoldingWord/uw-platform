@@ -3,11 +3,15 @@ import { errorFields } from '@uw/core/log';
 import {
   parseScoutVerdict,
   PortNotWiredError,
+  premiseReport,
   ProviderMismatchError,
   SCOUT_ENGINE,
+  type LoopStep,
+  type TurnMessage,
 } from '@uw/harness';
 import { engineAdapter } from '../engines/registry.ts';
 import type { EngineWork, EngineWorkResult } from '../engines/seam.ts';
+import { stepToolOf } from '../engines/tool-schemas.ts';
 import { builderAccess, pulledChange } from './builder-github.ts';
 import type { RunDeps } from './deps.ts';
 import { contextText, fixPrompt, reviewPrompt, scoutPrompt, workPrompt } from './prompts.ts';
@@ -41,6 +45,8 @@ export type ModelDone = {
   readonly resolvedModel: string;
 };
 
+type Ran = ModelDone & { readonly reported: { readonly input: unknown } | null };
+
 export type Mismatch = { readonly kind: 'mismatch'; readonly detail: string };
 
 export type ScoutDone = {
@@ -48,6 +54,8 @@ export type ScoutDone = {
   readonly holds: boolean;
   readonly reason: string;
 };
+
+export type Unreadable = { readonly kind: 'unreadable' };
 
 export type Submitted = {
   readonly kind: 'submitted';
@@ -60,6 +68,14 @@ type ModelPlan = {
   readonly model: string;
   readonly provider: string;
   readonly prompt: string;
+  readonly stepTool?: LoopStep;
+  readonly again?: (first: EngineWorkResult) => Retry | null;
+};
+
+type Retry = {
+  readonly prompt: string;
+  readonly history: readonly TurnMessage[];
+  readonly turnLimit: number;
 };
 
 const readOnly: ReadonlySet<VerbName> = new Set<VerbName>([
@@ -70,7 +86,9 @@ const readOnly: ReadonlySet<VerbName> = new Set<VerbName>([
   'get_health',
 ]);
 const RENEW_MS = 5 * 60 * 1000;
-const NO_VERDICT = 'no scout verdict';
+const RETRY_TURNS = 2;
+const NUDGE = `You did not report your verdict. Call the \`${premiseReport.name}\` tool now.`;
+const premiseStep = stepToolOf(premiseReport);
 
 async function within<T>(
   deps: RunDeps,
@@ -148,17 +166,33 @@ function merged(first: readonly VerbName[], second: readonly VerbName[]): VerbNa
   return [...new Set([...first, ...second])];
 }
 
-function unrunFix(plan: ModelPlan): ModelDone {
+function unrunFix(plan: ModelPlan): Ran {
   return {
     kind: 'model',
     text: null,
     outcome: 'checks_not_run_locally',
     resolvedProvider: null,
     resolvedModel: plan.model,
+    reported: null,
   };
 }
 
-async function modelRun(deps: RunDeps, open: OpenStep, plan: ModelPlan): Promise<ModelDone> {
+function plus(a: number | null, b: number | null): number | null {
+  return a === null || b === null ? null : a + b;
+}
+
+function bothTries(first: EngineWorkResult, second: EngineWorkResult): EngineWorkResult {
+  return {
+    ...second,
+    inputTokens: first.inputTokens + second.inputTokens,
+    outputTokens: first.outputTokens + second.outputTokens,
+    costMicros: plus(first.costMicros, second.costMicros),
+    computeMinor: plus(first.computeMinor, second.computeMinor),
+    toolsCalled: merged(first.toolsCalled, second.toolsCalled),
+  };
+}
+
+async function modelRun(deps: RunDeps, open: OpenStep, plan: ModelPlan): Promise<Ran> {
   const { run, item, persona } = open.scene;
   const tools = countedTools(open.client);
   const toolset = persona.toolset.filter(
@@ -171,7 +205,7 @@ async function modelRun(deps: RunDeps, open: OpenStep, plan: ModelPlan): Promise
   if (plan.step === 'work' && open.scene.capability === 'fix' && access.checkout === null) {
     return unrunFix(plan);
   }
-  const result = await engineWork(deps, plan.engine, {
+  const work: EngineWork = {
     runId: run.id,
     itemId: item.itemId,
     traceId: run.traceId,
@@ -185,7 +219,14 @@ async function modelRun(deps: RunDeps, open: OpenStep, plan: ModelPlan): Promise
     tools,
     onTurn: onTurnOf(deps, open),
     egress: { mcp: http.handle, github: access.github, refused },
-  });
+    ...(plan.stepTool === undefined ? {} : { step: plan.stepTool }),
+  };
+  const first = await engineWork(deps, plan.engine, work);
+  const retry = plan.again?.(first) ?? null;
+  const result =
+    retry === null
+      ? first
+      : bothTries(first, await engineWork(deps, plan.engine, { ...work, ...retry }));
   await recordStep(open, {
     step: plan.step,
     tokensIn: result.inputTokens,
@@ -198,20 +239,35 @@ async function modelRun(deps: RunDeps, open: OpenStep, plan: ModelPlan): Promise
     writes: tools.writes() + http.writes(),
   });
   const { text, outcome, resolvedProvider, resolvedModel } = result;
-  return { kind: 'model', text, outcome, resolvedProvider, resolvedModel };
+  const reported = result.reported ?? null;
+  return { kind: 'model', text, outcome, resolvedProvider, resolvedModel, reported };
 }
 
 async function guardedModelRun(
   deps: RunDeps,
   open: OpenStep,
   plan: ModelPlan,
-): Promise<ModelDone | Mismatch> {
+): Promise<Ran | Mismatch> {
   try {
     return await modelRun(deps, open, plan);
   } catch (error) {
     if (!(error instanceof ProviderMismatchError)) throw error;
     return { kind: 'mismatch', detail: `${plan.provider}/${error.resolved ?? 'none'}` };
   }
+}
+
+function scoutRead(text: string | null, reported: Ran['reported']): ScoutDone | null {
+  const tool = premiseReport.input.safeParse(reported?.input);
+  const verdict = tool.success ? tool.data : null;
+  const block = verdict === null ? parseScoutVerdict(text) : null;
+  const read = verdict ?? (block?.ok === true ? block.verdict : null);
+  if (read === null) return null;
+  return { kind: 'scout', holds: read.premise === 'holds', reason: read.reason };
+}
+
+function scoutAgain(first: EngineWorkResult): Retry | null {
+  if (scoutRead(first.text, first.reported ?? null) !== null) return null;
+  return { prompt: NUDGE, history: first.history ?? [], turnLimit: RETRY_TURNS };
 }
 
 function scoutPlan(deps: RunDeps, open: OpenStep, prompt: string): ModelPlan {
@@ -223,6 +279,8 @@ function scoutPlan(deps: RunDeps, open: OpenStep, prompt: string): ModelPlan {
     model: own ? persona.model : deps.scout.model,
     provider: own ? persona.provider : deps.scout.provider,
     prompt,
+    stepTool: premiseStep,
+    again: scoutAgain,
   };
 }
 
@@ -230,7 +288,7 @@ export function scoutBody(
   deps: RunDeps,
   runId: string,
   read: ReadText,
-): Promise<ScoutDone | Mismatch | Halted> {
+): Promise<ScoutDone | Unreadable | Mismatch | Halted> {
   return within(deps, runId, readOnly, async (open) => {
     const done = await guardedModelRun(
       deps,
@@ -238,10 +296,7 @@ export function scoutBody(
       scoutPlan(deps, open, scoutPrompt(promptSourceOf(read, open.scene.item.itemId))),
     );
     if (done.kind === 'mismatch') return done;
-    const verdict = parseScoutVerdict(done.text);
-    if (!verdict.ok) return { kind: 'scout', holds: false, reason: NO_VERDICT };
-    const { premise, reason } = verdict.verdict;
-    return { kind: 'scout', holds: premise === 'holds', reason };
+    return scoutRead(done.text, done.reported) ?? { kind: 'unreadable' };
   });
 }
 
@@ -256,16 +311,19 @@ export function workBody(
   runId: string,
   read: ReadDone & { readonly diff: string | null },
 ): Promise<ModelDone | Mismatch | Halted> {
-  return within(deps, runId, null, (open) => {
+  return within(deps, runId, null, async (open) => {
     const { persona, item } = open.scene;
     const prompt = promptOf(read, item.itemId);
-    return guardedModelRun(deps, open, {
+    const done = await guardedModelRun(deps, open, {
       step: 'work',
       engine: persona.engine,
       model: persona.model,
       provider: persona.provider,
       prompt,
     });
+    if (done.kind === 'mismatch') return done;
+    const { kind, text, outcome, resolvedProvider, resolvedModel } = done;
+    return { kind, text, outcome, resolvedProvider, resolvedModel };
   });
 }
 

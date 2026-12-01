@@ -103,7 +103,7 @@ describe('UC-2 the scout prompt fences the same outside text', () => {
     const scan = scanFences(scoutPrompt(promptSourceOf(fromIssue, itemId)));
     expect(scan.spans.map((span) => span.source)).toEqual(['issue_body', 'page_from_agent']);
     expect(scan.outside).not.toContain(injection);
-    expect(scan.outside).toContain('```harness-scout');
+    expect(scan.outside).toContain('report_premise');
   });
 });
 

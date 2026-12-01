@@ -6,6 +6,7 @@ import {
   ZeroRetentionUnavailableError,
   ToolOutsideToolsetError,
   type ModelEngine,
+  type StepCall,
   type StopReason,
   type ToolCall,
   type TurnMessage,
@@ -48,16 +49,20 @@ function clientOf(config: EngineConfig): Anthropic | null {
 function assistantOf(message: Extract<TurnMessage, { role: 'assistant' }>): Anthropic.MessageParam {
   const text: Anthropic.ContentBlockParam[] =
     message.text === null ? [] : [{ type: 'text', text: message.text }];
-  const calls: Anthropic.ContentBlockParam[] = message.toolCalls.map((call) => ({
+  const named = [
+    ...message.toolCalls.map((call) => ({ ...call, name: call.verb })),
+    ...(message.stepCalls ?? []),
+  ];
+  const calls: Anthropic.ContentBlockParam[] = named.map((call) => ({
     type: 'tool_use',
     id: call.callId,
-    name: call.verb,
+    name: call.name,
     input: call.input,
   }));
   return { role: 'assistant', content: [...text, ...calls] };
 }
 
-function resultOf(message: Extract<TurnMessage, { role: 'tool' }>): ToolResultBlock {
+function resultOf(message: Extract<TurnMessage, { role: 'tool' | 'step' }>): ToolResultBlock {
   return {
     type: 'tool_result',
     tool_use_id: message.callId,
@@ -75,7 +80,7 @@ function historyOf(messages: readonly TurnMessage[]): Anthropic.MessageParam[] {
     results = [];
   };
   for (const message of messages) {
-    if (message.role === 'tool') {
+    if (message.role === 'tool' || message.role === 'step') {
       if (!called.has(message.callId)) {
         throw new Error(`tool result ${message.callId} answers no earlier tool call`);
       }
@@ -86,6 +91,7 @@ function historyOf(messages: readonly TurnMessage[]): Anthropic.MessageParam[] {
     if (message.role === 'user') history.push({ role: 'user', content: message.text });
     else {
       message.toolCalls.forEach((call) => called.add(call.callId));
+      message.stepCalls?.forEach((call) => called.add(call.callId));
       history.push(assistantOf(message));
     }
   }
@@ -93,15 +99,20 @@ function historyOf(messages: readonly TurnMessage[]): Anthropic.MessageParam[] {
   return history;
 }
 
-function callsOf(content: readonly Anthropic.ContentBlock[], offered: readonly VerbName[]) {
-  const calls: ToolCall[] = [];
+type Calls = { readonly toolCalls: ToolCall[]; readonly stepCalls: StepCall[] };
+
+function callsOf(content: readonly Anthropic.ContentBlock[], request: TurnRequest): Calls {
+  const found: Calls = { toolCalls: [], stepCalls: [] };
+  const offered: readonly VerbName[] = request.tools;
   for (const block of content) {
     if (block.type !== 'tool_use') continue;
-    const verb = offered.find((name) => name === block.name);
-    if (verb === undefined) throw new ToolOutsideToolsetError(block.name);
-    calls.push({ callId: block.id, verb, input: block.input });
+    const { id: callId, name, input } = block;
+    const verb = offered.find((offeredName) => offeredName === name);
+    if (verb !== undefined) found.toolCalls.push({ callId, verb, input });
+    else if (name === request.stepTool?.name) found.stepCalls.push({ callId, name, input });
+    else throw new ToolOutsideToolsetError(name);
   }
-  return calls;
+  return found;
 }
 
 function textOf(content: readonly Anthropic.ContentBlock[]): string | null {
@@ -112,7 +123,7 @@ function textOf(content: readonly Anthropic.ContentBlock[]): string | null {
 function resultFrom(reply: Anthropic.Message, request: TurnRequest): TurnResult {
   const { input_tokens: inputTokens, output_tokens: outputTokens } = reply.usage;
   return {
-    toolCalls: callsOf(reply.content, request.tools),
+    ...callsOf(reply.content, request),
     text: textOf(reply.content),
     stopReason: stopReasons.get(reply.stop_reason ?? '') ?? 'refused',
     usage: {
@@ -134,7 +145,8 @@ export function claudeMessagesTurn(config: EngineConfig): ModelEngine['turn'] {
     const pinned = request.pinnedProvider;
     if (pinned !== null && pinned !== PROVIDER) throw new ProviderMismatchError(pinned, PROVIDER);
     const messages = historyOf(request.messages);
-    const tools = request.tools.map(toolSchema).map((tool) => ({
+    const step = request.stepTool === undefined ? [] : [request.stepTool];
+    const tools = [...request.tools.map(toolSchema), ...step].map((tool) => ({
       name: tool.name,
       description: tool.description,
       input_schema: tool.inputSchema,
