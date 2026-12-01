@@ -26,6 +26,12 @@ export type Upload = {
   readonly bytes: Uint8Array;
 };
 
+export type ServedFile = {
+  readonly name: string;
+  readonly contentType: string;
+  readonly sha256: string;
+};
+
 export type Served = { readonly file: StoredFileRecord; readonly bytes: Uint8Array };
 
 type FileRow = typeof pageFiles.$inferSelect;
@@ -62,12 +68,14 @@ export function bufferOf(bytes: Uint8Array): ArrayBuffer {
   return buffer;
 }
 
-async function sha256Of(bytes: Uint8Array): Promise<string> {
+export async function sha256Of(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bufferOf(bytes));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function shapeRefusal(upload: Upload): ErrorReason | null {
+export type Shaped = Pick<Upload, 'name' | 'contentType' | 'bytes'>;
+
+export function shapeRefusal(upload: Shaped): ErrorReason | null {
   if (!allowed.has(upload.contentType)) return 'file_type_not_allowed';
   if (upload.bytes.byteLength > MAX_FILE_BYTES) return 'file_too_large';
   const name = upload.name.trim();

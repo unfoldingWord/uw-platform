@@ -9,7 +9,7 @@ describe('PA-14 a name Google cannot check is refused, not let through', () => {
   });
 
   it('is published at 15.21.0 with the refusal locked', () => {
-    expect(CONTRACT_VERSION).toBe('15.21.0');
+    expect(lock.versions.map((version) => version.version)).toContain(CONTRACT_VERSION);
     const entry = lock.versions.find((version) => version.version === '15.21.0');
     const sets: Record<string, readonly string[]> = entry?.sets ?? {};
     expect(sets['error-reason']).toContain('assistant_name_check_unavailable');

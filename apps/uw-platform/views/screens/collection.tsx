@@ -1,7 +1,6 @@
 import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
-import type { SavedView } from '@uw/contracts';
-import { can } from '@uw/core/acl';
+import { conditionsOf, type SavedView } from '@uw/contracts';
 import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
 import { PlatformCommandForm } from '@uw/ui/components/command-form.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
@@ -12,13 +11,15 @@ import { BoardShape } from '@uw/ui/shapes/board.tsx';
 import type { Head } from '@uw/ui/shapes/head.tsx';
 import { ListShape } from '@uw/ui/shapes/list.tsx';
 import type { AppEnv } from '../../deps.ts';
+import { readRow } from '../../collections/reader.ts';
 import { collectionReply } from '../../collections/replies.ts';
+import { writableAreas } from '../parts/area-choices.ts';
 import { drawLayout } from '../parts/collection-draw.tsx';
 import { COLLECTIONS_ENDPOINT } from '../parts/collection-edit.tsx';
 import { collectionPrinted } from '../parts/collection-printed.ts';
 import { collectionScene, type CollectionScene } from '../parts/collection-scene.ts';
 import { renderScreen, screenKernel, screenRefusal, type ScreenKernel } from '../parts/frame.tsx';
-import { areaLabel, everyArea, moduleCodes, pageNames } from '../parts/names.ts';
+import { areaLabel, moduleCodes, pageNames } from '../parts/names.ts';
 import {
   collectionExportPath,
   collectionPath,
@@ -26,7 +27,10 @@ import {
   collectionsPath,
   collectionViewPath,
 } from '../parts/paths.ts';
+import { idParam } from '../parts/params.ts';
+import { TaskQuickAdd } from '../parts/task-quick-add.tsx';
 import { notFound } from './not-found.tsx';
+import { TaskPanel } from '../parts/task-page.tsx';
 
 type Template = { readonly id: string; readonly name: string };
 
@@ -38,12 +42,6 @@ function tabsOf(scene: CollectionScene) {
     href: collectionViewPath(stored.definition.key, each.id),
     current: each.id === view?.id,
   }));
-}
-
-function writableAreas(screen: ScreenKernel): readonly string[] {
-  return everyArea().filter((area) =>
-    can(screen.caller.actor, 'write', { kind: 'area', area }, screen.at),
-  );
 }
 
 function templateChoices(templates: readonly Template[]) {
@@ -201,8 +199,14 @@ function specOf(scene: CollectionScene) {
   };
 }
 
-function Shaped(props: { readonly scene: CollectionScene; readonly head: Head }) {
-  const { scene, head } = props;
+type Around = { readonly peek: Child | undefined; readonly quickAdd: Child | undefined };
+
+function Shaped(props: {
+  readonly scene: CollectionScene;
+  readonly head: Head;
+  readonly around: Around;
+}) {
+  const { scene, head, around } = props;
   const body = (
     <>
       <Body scene={scene} />
@@ -212,7 +216,52 @@ function Shaped(props: { readonly scene: CollectionScene; readonly head: Head })
   if (scene.view?.settings.layout === 'board' && scene.layout !== null) {
     return <BoardShape head={head}>{body}</BoardShape>;
   }
-  return <ListShape head={head}>{body}</ListShape>;
+  return (
+    <ListShape head={head} filters={around.quickAdd} peek={around.peek}>
+      {body}
+    </ListShape>
+  );
+}
+
+function filteredArea(view: SavedView | null): string | null {
+  const found = conditionsOf(view?.settings.filter ?? null).find(
+    (condition) => condition.property === 'area' && condition.operator === 'is',
+  );
+  return typeof found?.value === 'string' ? found.value : null;
+}
+
+function listsTasks(scene: CollectionScene): boolean {
+  return scene.stored.definition.rowSource === 'tasks' && scene.view?.settings.layout !== 'board';
+}
+
+async function peekOf(c: Context<AppEnv>, screen: ScreenKernel, scene: CollectionScene) {
+  const database = c.get('database');
+  const peek = idParam(c.req.query('peek'));
+  if (database === null || peek === null || scene.view === null || !listsTasks(scene))
+    return undefined;
+  const row = await readRow(database.db, scene.stored, screen.caller.actor, screen.at, peek);
+  if (row === null) return undefined;
+  const closeHref = collectionViewPath(scene.stored.definition.key, scene.view.id);
+  return TaskPanel({ db: database.db, screen, stored: scene.stored, row, closeHref });
+}
+
+async function aroundOf(
+  c: Context<AppEnv>,
+  screen: ScreenKernel,
+  scene: CollectionScene,
+  areas: readonly string[],
+): Promise<Around> {
+  if (!listsTasks(scene)) return { peek: undefined, quickAdd: undefined };
+  return {
+    peek: await peekOf(c, screen, scene),
+    quickAdd: (
+      <TaskQuickAdd
+        scope={scene.view?.id ?? 'tasks'}
+        areas={areas}
+        area={filteredArea(scene.view)}
+      />
+    ),
+  };
 }
 
 async function renderCollection(c: Context<AppEnv>, viewId: string | null): Promise<Response> {
@@ -223,7 +272,8 @@ async function renderCollection(c: Context<AppEnv>, viewId: string | null): Prom
   if (scene === null) return notFound(c);
   const { definition } = scene.stored;
   const reply = await collectionReply(database.db, scene.stored, screen.caller.actor, screen.at);
-  const areas = definition.rowSource === 'people' ? [] : writableAreas(screen);
+  const areas =
+    definition.rowSource === 'people' ? [] : writableAreas(screen.caller.actor, screen.at);
   const head = {
     eyebrow: areaLabel(definition.jdArea),
     title: definition.name,
@@ -239,7 +289,7 @@ async function renderCollection(c: Context<AppEnv>, viewId: string | null): Prom
   return renderScreen(
     c,
     { ...specOf(scene), ...(await collectionPrinted(c, scene)) },
-    <Shaped scene={scene} head={head} />,
+    <Shaped scene={scene} head={head} around={await aroundOf(c, screen, scene, areas)} />,
   );
 }
 

@@ -61,7 +61,11 @@ function Day(props: {
       <span class="text-xs text-text-3">{props.day.slice(8)}</span>
       {props.rows.map((row) => (
         <span class="truncate text-xs">
-          <RowTitle collection={props.layout.definition.key} row={row} />
+          <RowTitle
+            collection={props.layout.definition.key}
+            row={row}
+            href={props.layout.rowHref(row)}
+          />
         </span>
       ))}
     </li>
