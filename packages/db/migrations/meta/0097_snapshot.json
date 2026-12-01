@@ -1,5 +1,5 @@
 {
-  "id": "4487e14e-33ba-4918-87f2-b47875ccd1a2",
+  "id": "3e0333ec-8446-47d9-b29c-ed6d5ef75fe0",
   "prevId": "87f3d671-6931-4314-b823-5caba13e17a2",
   "version": "7",
   "dialect": "postgresql",
@@ -5924,7 +5924,7 @@
         },
         "collection_properties_type_known": {
           "name": "collection_properties_type_known",
-          "value": "\"collection_properties\".\"type\" IN ('title', 'text', 'number', 'select', 'multi_select', 'status', 'person', 'date', 'date_range', 'url', 'email', 'phone', 'checkbox', 'files', 'area', 'relation', 'rollup', 'computed', 'read_through', 'created_time', 'created_by', 'edited_time', 'edited_by', 'completed_time')"
+          "value": "\"collection_properties\".\"type\" IN ('title', 'text', 'number', 'select', 'multi_select', 'status', 'person', 'date', 'date_range', 'url', 'email', 'phone', 'checkbox', 'files', 'relation', 'rollup', 'computed', 'read_through', 'created_time', 'created_by', 'edited_time', 'edited_by', 'completed_time')"
         },
         "collection_properties_classification_known": {
           "name": "collection_properties_classification_known",
@@ -5986,7 +5986,7 @@
         },
         "collection_requests_command_known": {
           "name": "collection_requests_command_known",
-          "value": "\"collection_requests\".\"command\" IN ('create_collection', 'update_collection', 'add_property', 'update_property', 'change_property_type', 'remove_property', 'create_row', 'set_property', 'move_card', 'save_view', 'delete_view', 'save_template', 'comment_task', 'check_task_item')"
+          "value": "\"collection_requests\".\"command\" IN ('create_collection', 'update_collection', 'add_property', 'update_property', 'change_property_type', 'remove_property', 'create_row', 'set_property', 'move_card', 'save_view', 'delete_view', 'save_template')"
         },
         "collection_requests_outcome_bounded": {
           "name": "collection_requests_outcome_bounded",
@@ -6811,200 +6811,6 @@
         "collections_created_by_is_identity": {
           "name": "collections_created_by_is_identity",
           "value": "\"collections\".\"created_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.task_comments": {
-      "name": "task_comments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author": {
-          "name": "author",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body_md": {
-          "name": "body_md",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "task_comments_task": {
-          "name": "task_comments_task",
-          "columns": [
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "task_comments_task_id_tasks_id_fk": {
-          "name": "task_comments_task_id_tasks_id_fk",
-          "tableFrom": "task_comments",
-          "tableTo": "tasks",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "task_comments_author_is_identity": {
-          "name": "task_comments_author_is_identity",
-          "value": "\"task_comments\".\"author\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
-        },
-        "task_comments_body_bounded": {
-          "name": "task_comments_body_bounded",
-          "value": "length(btrim(\"task_comments\".\"body_md\")) BETWEEN 1 AND 10000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.task_files": {
-      "name": "task_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "uploaded_by": {
-          "name": "uploaded_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "task_files_task": {
-          "name": "task_files_task",
-          "columns": [
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "task_files_task_id_tasks_id_fk": {
-          "name": "task_files_task_id_tasks_id_fk",
-          "tableFrom": "task_files",
-          "tableTo": "tasks",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "task_files_size_bounded": {
-          "name": "task_files_size_bounded",
-          "value": "\"task_files\".\"size\" BETWEEN 1 AND 20971520"
-        },
-        "task_files_name_bounded": {
-          "name": "task_files_name_bounded",
-          "value": "length(btrim(\"task_files\".\"name\")) BETWEEN 1 AND 200"
-        },
-        "task_files_sha256_form": {
-          "name": "task_files_sha256_form",
-          "value": "\"task_files\".\"sha256\" ~ '^[0-9a-f]{64}$'"
-        },
-        "task_files_uploaded_by_is_identity": {
-          "name": "task_files_uploaded_by_is_identity",
-          "value": "\"task_files\".\"uploaded_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
         }
       },
       "isRLSEnabled": false
@@ -9068,6 +8874,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "resume_after": {
+          "name": "resume_after",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "processed_label_id": {
           "name": "processed_label_id",
           "type": "text",
@@ -9152,6 +8964,10 @@
         "assistant_mailboxes_history_id_shape": {
           "name": "assistant_mailboxes_history_id_shape",
           "value": "\"assistant_mailboxes\".\"history_id\" ~ '^[0-9]{1,20}$'"
+        },
+        "assistant_mailboxes_resume_after_shape": {
+          "name": "assistant_mailboxes_resume_after_shape",
+          "value": "\"assistant_mailboxes\".\"resume_after\" ~ '^[A-Za-z0-9]{1,64}$'"
         },
         "assistant_mailboxes_label_id_shape": {
           "name": "assistant_mailboxes_label_id_shape",

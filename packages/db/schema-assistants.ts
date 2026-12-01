@@ -420,6 +420,7 @@ export const assistantMailboxes = declareTable(
     createdAt: instant('created_at').notNull(),
     updatedAt: instant('updated_at').notNull(),
     historyId: text('history_id'),
+    resumeAfter: text('resume_after'),
     processedLabelId: text('processed_label_id'),
     sweptAt: instant('swept_at'),
   },
@@ -427,6 +428,7 @@ export const assistantMailboxes = declareTable(
   (t) => [
     personalHarnessOf('assistant_mailboxes_personal_harness_fk', t.harnessId, t.personId),
     check('assistant_mailboxes_history_id_shape', sql`${t.historyId} ~ '^[0-9]{1,20}$'`),
+    check('assistant_mailboxes_resume_after_shape', sql`${t.resumeAfter} ~ '^[A-Za-z0-9]{1,64}$'`),
     check(
       'assistant_mailboxes_label_id_shape',
       sql`${t.processedLabelId} ~ '^[A-Za-z0-9_]{1,64}$'`,
