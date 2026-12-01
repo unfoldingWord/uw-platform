@@ -148,7 +148,7 @@ async function listsInOrder(db: Database): Promise<void> {
   const page = await homeOf(db, ROWAN);
   expect(page.status).toBe(200);
   expect(linksOf(page.text)).toEqual([
-    [gatePath(item.harnessId, item.itemId), 'Decide Show the board at Merge, tag, deploy'],
+    [gatePath(item.harnessId, item.itemId), 'Decide Show the board at Merge'],
     [
       flowPath(item.harnessId),
       'Your delegation to agent:scout on software lapsed 2026-10-02 08:00 UTC',
@@ -270,7 +270,7 @@ async function fragmentOnly(db: Database): Promise<void> {
   expect(page.text.startsWith(marker)).toBe(true);
   expect(page.text.slice(marker.length)).toMatch(/^[1-9]\d*" data-refresh-every="60000"><\/div>/);
   expect(page.text).toContain('data-refresh-every="60000"');
-  expect(page.text).toContain('Decide Show the board at Merge, tag, deploy');
+  expect(page.text).toContain('Decide Show the board at Merge');
 }
 
 async function noProblems(db: Database): Promise<void> {

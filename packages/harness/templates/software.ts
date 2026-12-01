@@ -10,7 +10,7 @@ export const software: Template = eightStages(
     'Plan approved',
     'Commits to PR',
     'CI and review verdict',
-    'Merge, tag, deploy',
+    'Merge',
     'Deploy watched',
     'Issue closed and learning',
   ],

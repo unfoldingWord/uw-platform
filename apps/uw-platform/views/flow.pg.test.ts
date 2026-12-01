@@ -62,7 +62,7 @@ async function drawnInOrder(world: BoardWorld): Promise<void> {
     'Plan approved',
     'Commits to PR',
     'CI and review verdict',
-    'Merge, tag, deploy',
+    'Merge',
     'Deploy watched',
     'Issue closed and learning',
   ]);
@@ -123,12 +123,11 @@ async function kindleOnlyOnShip(world: BoardWorld): Promise<void> {
     const node = element.closest('[data-stage]');
     const mark = element.closest('td');
     const onShip =
-      node?.getAttribute('data-stage') === 'ship' ||
-      (mark?.textContent ?? '').startsWith('Merge, tag, deploy');
+      node?.getAttribute('data-stage') === 'ship' || (mark?.textContent ?? '').startsWith('Merge');
     expect(onShip).toBe(true);
   }
   expect(document.querySelector('main [data-stage="ship"] [class*="human"]')).not.toBeNull();
-  expect(stageRow(document, 'Merge, tag, deploy')[0]).toBe('Merge, tag, deployPerson decides');
+  expect(stageRow(document, 'Merge')[0]).toBe('MergePerson decides');
 }
 
 async function pausedShows(world: BoardWorld): Promise<void> {

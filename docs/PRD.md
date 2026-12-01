@@ -469,7 +469,7 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 | Plan | plan approved | product tuning | Builder (plan step) | checks: a plan is attached |
 | Build | commits to a pull request | asset package | Builder (build step) | checks: a declared pull request |
 | Check | CI and review verdict | brand and policy checks | CI and Reviewer | checks: CI green and the head approved |
-| Ship | merge, tag, deploy | deploy to channels | a person | human approval |
+| Ship | merge | deploy to channels | a person | human approval |
 | Validate | deploy watched | collect feedback | the platform, Iterate | checks |
 | Close | issue closed, learning | analyze, compare | Iterate, a person | checks, with a learning |
 

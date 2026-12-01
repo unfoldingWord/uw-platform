@@ -37,9 +37,7 @@ describe.skipIf(!testServer)('OB-4 the Board and Home say what their counts leav
     withAppDatabase(async (db) => {
       const harnessId = await parkedByBot(db);
       const page = await getHtml(db, ROWAN, queuePath(harnessId), {}, clock);
-      expect(itemsFact(page.text, 'Merge, tag, deploy')).toBe(
-        '0, not counting 1 by dependabot[bot]',
-      );
+      expect(itemsFact(page.text, 'Merge')).toBe('0, not counting 1 by dependabot[bot]');
       expect(await screenProblems(page.text)).toEqual([]);
     }));
 
