@@ -1,4 +1,12 @@
-import { promptText, renderUntrusted, type PromptText, type UntrustedContent } from '@uw/harness';
+import {
+  declarationInstructions,
+  promptText,
+  renderUntrusted,
+  scoutInstructions,
+  verdictInstructions,
+  type PromptText,
+  type UntrustedContent,
+} from '@uw/harness';
 
 export type PromptSource = {
   readonly title: PromptText;
@@ -45,19 +53,19 @@ export function scoutPrompt(source: PromptSource): string {
     ...framed(source),
     '',
     'Before any work starts, decide whether the premise of this item still holds.',
-    'Open your answer with this block and nothing before it:',
-    '```harness-scout',
-    'premise: holds',
-    'reason: <one line>',
-    '```',
-    'Write `premise: held` when the item should not be worked as written.',
+    ...scoutInstructions(),
   ].join('\n');
 }
 
 export function workPrompt(source: PromptSource): string {
-  return [...framed(source), '', 'Do the work this item asks for with the tools you hold.'].join(
-    '\n',
-  );
+  return [
+    ...framed(source),
+    '',
+    'Do the work this item asks for with the tools you hold.',
+    '',
+    'When you open the pull request:',
+    ...declarationInstructions(),
+  ].join('\n');
 }
 
 export function fixPrompt(source: PromptSource): string {
@@ -78,14 +86,6 @@ export function reviewPrompt(source: ReviewSource): string {
     'The change to review, as a diff of the head against its base:',
     renderUntrusted(source.diff),
     '',
-    'Open your answer with this block and nothing before it, then one finding per line, each starting with its weight:',
-    '```harness-verdict',
-    'verdict: approve',
-    '```',
-    '- real: <a defect you are sure of>',
-    '- plausible: <a defect that may be real>',
-    '- theoretical: <a defect that only could be real>',
-    'Write no finding lines when you found nothing.',
-    'Write `verdict: request_changes` when the change must not ship as it is.',
+    ...verdictInstructions(),
   ].join('\n');
 }

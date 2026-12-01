@@ -35,7 +35,7 @@ If the claim adopted an existing branch, check out `harness/<item>` in the workt
 
 ## Context
 
-Call `resolve_context` with the `itemId`. It answers the item's instructions page, its package pages and the learnings that apply. Read them before you change anything.
+Call `resolve_context` with the `itemId`. It answers the item's instructions page, its package pages, the learnings that apply and the `formats` the platform reads. Read them before you change anything.
 
 ## Work and record
 
@@ -47,17 +47,7 @@ When a reply carries `leaseWarning: true`, your lease is about to expire. Commit
 
 ## Pull request
 
-Open a pull request from `harness/<item>` into the default branch. Its body opens with the fenced `harness` declaration, before anything else:
-
-```harness
-closes: #<issue>
-risks: <what could break, in one line>
-touches: <the areas you changed, comma-separated>
-risk_tier: <low, standard or high>
-risk_domains: <the risk domains, comma-separated, or none>
-```
-
-Write `closes: #<issue>` for the item's own issue, or `closes: none` when the item wraps no issue. A pull request that closes any other issue, in its body or in a commit message, is refused at Ship.
+Open a pull request from `harness/<item>` into the default branch. Its body opens with the declaration, before anything else, written exactly as the `formats.declaration` field of the `resolve_context` reply describes. The platform reads that declaration; this page does not repeat its form, so the two can never disagree.
 
 ## Submit
 

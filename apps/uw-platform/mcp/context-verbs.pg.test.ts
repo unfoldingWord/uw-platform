@@ -1,3 +1,4 @@
+import { declarationInstructions } from '@uw/harness';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testServer } from '@uw/db/test-database';
 import { seedPage } from '@uw/db/test-seed';
@@ -55,6 +56,7 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
+        formats: { declaration: declarationInstructions().join('\n') },
       });
     });
 
@@ -115,6 +117,7 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
+        formats: { declaration: declarationInstructions().join('\n') },
       });
     });
 
@@ -128,6 +131,7 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
+        formats: { declaration: declarationInstructions().join('\n') },
       });
     });
 

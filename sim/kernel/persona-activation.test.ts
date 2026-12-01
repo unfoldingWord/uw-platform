@@ -11,6 +11,7 @@ import {
   harnessItems,
   harnessLog,
   pageStatus,
+  personaBody,
   personaFrontmatter,
   personaScene,
   seedPersonaPage,
@@ -314,6 +315,23 @@ describe('persona activation acts on the page version the person read', () => {
       reason: 'stale_version',
       detail: { pageId, version: 1 },
     });
+    expect([seen.failures, seen.items, seen.status]).toEqual([[], 0, 'suggested']);
+  });
+});
+
+describe('PE-14 persona activation refuses a page that restates a format the platform reads', () => {
+  it('refuses page_restates_answer_format, says why, and records nothing', async () => {
+    const restating = (scene: PersonaScene) => ({
+      ...requiring([])(scene),
+      bodyMd: `${personaBody()}\nSet \`risk_tier\` in the declaration.`,
+    });
+    const seen = await inScene(restating, byRowan);
+    expect(seen.outcome).toMatchObject({
+      status: 'error',
+      reason: 'page_restates_answer_format',
+      detail: { pageId, found: ['risk_tier'] },
+    });
+    expect(JSON.stringify(seen.outcome)).toContain('Remove it');
     expect([seen.failures, seen.items, seen.status]).toEqual([[], 0, 'suggested']);
   });
 });

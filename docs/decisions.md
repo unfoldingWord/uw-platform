@@ -1294,6 +1294,23 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Changes / changed by.** Changes 0050 (two more staging probes and one manual walk), 0052 (its caps are confirmed), 0053 (item 3: a directory that cannot answer now refuses the name; and its rejected "Reading Google's own suspension of a person every minute" is answered by an hourly listing instead) and 0054 (its rejected syncing of Google Workspace suspension is reversed, hourly and one way; its rejected following of links is now final).
 
+## 0056 A page says what to judge; the code says how to report it
+
+*2026-12-01. #272.*
+
+**Decision.** Every format the platform reads from an agent is defined once, in `packages/harness/github/formats.ts`: the scout block, the review block and its weighted findings, and the pull request's `harness` declaration with its risk tiers and domains. The allowed words come from the contract enums. The parsers read their labels, keys and words from that file, and the agent is told the format only by code built from it: the scout, review and work step prompts for a hosted run, and the `formats` field of the `resolve_context` reply for a session on a person's own machine. Persona and skill pages keep the role, the judgement, the strictness and the domain knowledge, and restate no format. A test checks every stock persona and every `SKILL.md`, the persona page shows the check "It leaves answer formats to the platform", and activation refuses a page that restates one with `page_restates_answer_format`, naming what it found.
+
+**Why.**
+- **Copies in pages drift.** A page changes by a different path from the code that reads it. #241 found two drifts at once: the stock persona text described the scout and review blocks wrongly, and the harness skill named a risk tier `medium` where the code says `standard`. Nothing compared either with the parser.
+- **One definition cannot disagree with itself.** A prompt built from the same data as the parser cannot ask for a block the parser refuses.
+- **A person writing a persona should not need to know the syntax.** What they own is how the agent judges, not the shape of the answer.
+
+**Rejected.**
+- Keeping a checked copy of the declaration in the skill. It would still be a second statement of the format, only one a test caught later.
+- A test over stored pages alone. It would find drift after the fact and say nothing about the prompt.
+
+**Consequences.** Persona pages already stored on staging and production keep their format sentences until #271 decides how the platform corrects stored pages; their wording has matched the parser since 0070. Activating one of them again is refused until the sentences are removed. When verdicts move to tool calls (#269, #270), the tool schema becomes the definition and this file builds it. The contract takes 15.23.0 for the new refusal and the `formats` field.
+
 # Part 2. Workflow design decisions
 
 The shorter decisions of the workflow module (the "harness" in code), under their original ids. An id that a Part 1 entry now states in full points there. Entries that only narrated the order of the first builds were dropped.

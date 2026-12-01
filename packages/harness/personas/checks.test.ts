@@ -64,15 +64,25 @@ function verdicts(checks: Awaited<ReturnType<typeof activationChecks>>) {
   return Object.fromEntries(checks.map((check) => [check.key, check.passed]));
 }
 
-describe('activationChecks reports all five activation checks at once, without writing', () => {
+describe('activationChecks reports all six activation checks at once, without writing', () => {
   it('passes every check for a sound persona and an admin activator', async () => {
     expect(verdicts(await activationChecks(input()))).toEqual({
       actions_exist: true,
       nothing_forbidden: true,
       owner_permitted: true,
       engine_available: true,
+      no_answer_format: true,
       practice_run: true,
     });
+  });
+
+  it('PE-14 fails no_answer_format when the page restates a format, and says why', async () => {
+    const restating = `${body}\nOpen your answer with a fenced \`harness-verdict\` block.`;
+    const checks = await activationChecks(input({}, restating));
+    const check = checks.find((found) => found.key === 'no_answer_format');
+    expect(check?.passed).toBe(false);
+    expect(check?.message).toContain('harness-verdict');
+    expect(check?.message).toContain('Remove it');
   });
 
   it('fails only the check that a forbidden action breaks, and names it', async () => {
