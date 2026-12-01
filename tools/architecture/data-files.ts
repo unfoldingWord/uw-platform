@@ -7,7 +7,7 @@ const ownerDeclaration = /export const owns\b/;
 const scanned = /^(?:apps|sim|packages\/(?!db\/)[^/]+)\/.+\.tsx?$/;
 const testFile = /\.test\.tsx?$/;
 const testSupport = /\/testing\//;
-const surfacePath = /(?:\.tsx$|(?:^|[/-])(?:routes|handlers?)\.ts$|\/views\/|\/islands\/)/;
+const surfacePath = /(?:\.tsx$|(?:^|[/-])(?:routes|handlers?)\.ts$|\/(?:views|islands|handlers)\/)/;
 const webFramework = /['"]hono['"/]/;
 const connections: readonly string[] = ['apps/uw-platform/database.ts'];
 
