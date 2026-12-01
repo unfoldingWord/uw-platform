@@ -414,6 +414,8 @@ The Agents module is how AI takes part in the platform's work: the MCP surface a
 
 Issue: #123 (assistants); the rest under #244.
 
+Not under #244: PE-9 to PE-15, the software workflow's hosted runs (#269 to #277); each starter workflow of section 4.2 under its module's issue (Grant responses #249, Expense review #247, Product content and its publish request #252, Work-order approval #246, Correlation review #254); `list_gifts` under CRM & Giving #248 and `create_draft_journal_entry` under Ledger #245, which the registry lists and does not serve yet; Field Data's agent lookups under #250.
+
 ### Workflow
 
 Issue: #99 (agent queues), #98 and #144 (agents running hosted), #148 (GitHub data scope).
