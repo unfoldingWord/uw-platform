@@ -1,0 +1,13 @@
+{
+  "subject": { "item": null, "page": "00000000-0000-4000-8000-00000000a002" },
+  "entries": [
+    {
+      "id": "owner",
+      "statement": "The program team owns the page",
+      "label": "inferred",
+      "source": "item:00000000-0000-4000-8000-00000000a001",
+      "confirmed_by": null,
+      "as_of": "2026-12-01"
+    }
+  ]
+}

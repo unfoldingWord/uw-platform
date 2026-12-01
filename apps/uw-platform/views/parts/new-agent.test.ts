@@ -44,4 +44,9 @@ describe('#110 an agent added from a template', () => {
     expect(new Set(slugs).size).toBe(slugs.length);
     expect(slugs).toEqual(expect.arrayContaining(['builder', 'reviewer', 'iterate']));
   });
+
+  it('PE-19 offers the Intake persona, which belongs to no template', () => {
+    const slugs = templateChoices().map((fixture) => fixture.slug);
+    expect(slugs.at(-1)).toBe('intake');
+  });
 });

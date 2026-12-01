@@ -380,6 +380,22 @@ _Avoid_: expired learning, outdated, old
 A page of type `skill`: a procedure in the agentskills.io format that any compliant runner can load. Per-stage instructions pages are skills. A skill page downloads as its **SKILL.md** file, and a SKILL.md whose frontmatter holds only `name` and `description` can be added as a suggested skill page. The **synced harness skill** is checked into the repo so a local session knows the flow.
 _Avoid_: prompt, playbook, instructions (as a noun; an instructions page is a skill)
 
+**Evidence ledger**:
+A page of type `evidence_ledger` that an intake persona keeps while it interviews a requester: a `subject` (an item, a page or both) and a list of entries, each a statement with a **ledger label**, a source (`page:<id>`, `item:<id>` or `requester`), a confirmer when confirmed, and an as-of date. One live ledger for each item. Every save is checked: an `observed` entry cites a record the writer can read, a `confirmed` entry names the person who confirmed it, and only that person adds or changes a confirmed entry, so an agent never confirms.
+_Avoid_: notes, findings, discovery doc, requirements (the ledger records what is known and how, not what to build)
+
+**Ledger label**:
+How an evidence ledger entry is known: `observed`, `confirmed`, `inferred`, `assumed` or `unknown`. The first four are the evidence labels a learning also uses; `unknown` is the ledger's alone and marks a question still open. A learning's confidence never takes `unknown`.
+_Avoid_: confidence (that is a learning's), status, certainty
+
+**Settled ledger**:
+An evidence ledger with no `unknown` entry whose cited records all exist, are live and can be read by the one submitting. The `evidence_settled` validator holds an item at its stage's exit until its ledger is settled, naming the closed reason (`ledger_missing`, `unknown_entry`, `cited_page_missing`, `cited_page_retired`, `cited_page_unreadable`, `cited_item_missing`). This is the planning pass of guided discovery.
+_Avoid_: complete, approved, signed off
+
+**Intake persona**:
+The persona of guided discovery: it interviews the requester in plain questions and keeps the item's evidence ledger. A fixture offered on the New Agent screen, in no template, with capability `none`, so it works only when someone starts a run.
+_Avoid_: triage bot, interviewer, scout (that is a step of Builder's run)
+
 **Measurement**:
 A row of `measurements` read at Validate: web analytics, list aggregates, manual entries. In v1 nothing that carries donor identity.
 _Avoid_: metric, KPI, analytics (that is a source of measurements)

@@ -4,6 +4,7 @@ import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import { pages } from '@uw/db/schema';
+import { ledgerRefusal } from './ledger-checks.ts';
 import { appliesToNode, missingSections } from './validate.ts';
 
 const targetTypes = ['portfolio', 'program', 'project', 'product'] as const;
@@ -15,6 +16,7 @@ export type ContentRefusal = {
 };
 
 export type CheckedContent = {
+  readonly pageId?: string;
   readonly type: string;
   readonly frontmatter: Readonly<Record<string, unknown>>;
   readonly bodyMd: string;
@@ -126,7 +128,8 @@ export async function contentRefusal(
   if (missing.length > 0) {
     return { ok: false, reason: 'sections_missing', detail: { missing } };
   }
-  const linked = await linkRefusal(db, actor, content, at);
+  const linked =
+    (await linkRefusal(db, actor, content, at)) ?? (await ledgerRefusal(db, actor, content, at));
   if (linked !== null) return linked;
   const target = appliesToOf(content);
   if (target === null || (await targetReadable(db, actor, target, at))) return null;

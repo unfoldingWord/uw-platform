@@ -74,6 +74,7 @@ import {
   personaActivationRefusalSchema,
 } from './event-evidence.ts';
 import { eventNameSchema, eventSchema, newEventSchema } from './events.ts';
+import { evidenceLedgerFrontmatterSchema } from './evidence-ledger.ts';
 import { gateViewSchema } from './gate-view.ts';
 import { issueReferenceSchema, pullRequestDeclarationSchema } from './github.ts';
 import {
@@ -263,6 +264,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   'risk-domain': closedSets.riskDomainSchema,
   'risk-domains': closedSets.riskDomainsSchema,
   'evidence-label': closedSets.evidenceLabelSchema,
+  'ledger-label': closedSets.ledgerLabelSchema,
+  'ledger-hold': closedSets.ledgerHoldSchema,
   role: closedSets.roleSchema,
   scope: closedSets.scopeSchema,
   classification: closedSets.classificationSchema,
@@ -363,6 +366,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'run-step': runStepSchema,
   'skill-frontmatter': skillFrontmatterSchema,
   'learning-frontmatter': learningFrontmatterSchema,
+  'evidence-ledger-frontmatter': evidenceLedgerFrontmatterSchema,
   'persona-frontmatter': personaFrontmatterSchema,
   'product-frontmatter': productFrontmatterSchema,
   'system-goal-frontmatter': systemGoalFrontmatterSchema,

@@ -41,6 +41,7 @@ export * from './notify.ts';
 export * from './outcomes.ts';
 export * from './page-reads.ts';
 export * from './page-types.ts';
+export * from './evidence-ledger.ts';
 export * from './pages.ts';
 export * from './task-commands.ts';
 export * from './pdf-exports.ts';

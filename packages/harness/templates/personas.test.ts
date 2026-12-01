@@ -5,8 +5,14 @@ import {
   type Identity,
 } from '@uw/contracts';
 import { describe, expect, it } from 'vitest';
+import { restatedFormats } from '../github/formats.ts';
 import { dryRun } from '../personas/dry-run.ts';
-import { personaPageDraft, templatePersonas, type PersonaFixture } from './personas.ts';
+import {
+  personaPageDraft,
+  standalonePersonas,
+  templatePersonas,
+  type PersonaFixture,
+} from './personas.ts';
 
 const harness = { id: '00000000-0000-4000-8000-000000009301', jdArea: '80-89' } as const;
 const owner = 'human:00000000-0000-4000-8000-000000000001' as Identity;
@@ -76,6 +82,32 @@ async function everyPersonaDryRuns(): Promise<void> {
   }
 }
 
+async function intakeIsAPage(): Promise<void> {
+  const [intake, ...others] = standalonePersonas;
+  expect(others).toEqual([]);
+  if (intake === undefined) throw new Error('no intake persona');
+  const inTemplates = Object.values(templatePersonas).flat();
+  expect(inTemplates.map((persona) => persona.slug)).not.toContain('intake');
+  expect(intake).toMatchObject({
+    slug: 'intake',
+    title: 'Intake',
+    run_shape: 'external-run',
+    engine: 'external',
+    capability: 'none',
+  });
+  expect(intake.toolset.every((verb) => served.includes(verb))).toBe(true);
+  expect(intake.toolset.filter(isForbiddenVerbName)).toEqual([]);
+  expect(intake.toolset).toEqual(expect.arrayContaining(['write_page', 'resolve_context']));
+  expect(intake.toolset).not.toContain('query_entities');
+  expect(restatedFormats(intake.bodyMd)).toEqual([]);
+  expect(intake.bodyMd).not.toContain('confirmed_by');
+  const draft = personaPageDraft(intake, harness, owner);
+  const frontmatter = personaFrontmatterSchema.parse(draft.frontmatter);
+  expect(
+    await dryRun({ identity: frontmatter.identity, frontmatter, body: draft.bodyMd }),
+  ).toBeNull();
+}
+
 describe('template personas', () => {
   it(
     'PE-5 Builder is a persona page in the software fixture: its toolset is the eleven served verbs, external-run by default and workflow-run on claude-code-sandbox',
@@ -92,5 +124,9 @@ describe('template personas', () => {
   it(
     'PE-5 every fixture persona passes the frontmatter schema and the dry run',
     everyPersonaDryRuns,
+  );
+  it(
+    'PE-19 Intake is a persona page offered on its own: it interviews and keeps the ledger with served verbs, restates no format and works only when someone starts a run',
+    intakeIsAPage,
   );
 });

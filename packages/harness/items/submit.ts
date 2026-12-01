@@ -13,6 +13,7 @@ import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.
 import { factsFailure } from '../gates/facts-failure.ts';
 import { fullSha, sameRepository } from '../github/identifiers.ts';
 import type { Ports, PullRequestFacts, PullRequestRef, StoreTransaction } from '../ports.ts';
+import { readLedger, type LedgerReader } from '../ledger/read.ts';
 import { endRunDrafts } from '../runs/ends.ts';
 import { noteGateMet } from '../runs/gates-met.ts';
 import { runValidators } from '../validators/registry.ts';
@@ -81,6 +82,7 @@ type Submission = {
   readonly tweak: boolean;
   readonly input: SubmitInput;
   readonly attaching: readonly Attachment[];
+  readonly reader: LedgerReader;
 };
 
 type Command = {
@@ -130,7 +132,8 @@ async function runChecks(tx: StoreTransaction, submission: Submission): Promise<
   const events = await readAllEvents(tx, item.harnessId, item.itemId);
   const facts = await tx.pages.read.facts(attachedPageIds(events, attaching));
   const pages = new Map(facts.map((page) => [page.id, page]));
-  const failures = runValidators(stage.validators, { item, events, pages, attaching });
+  const ledger = await readLedger(tx, item.itemId, submission.reader);
+  const failures = runValidators(stage.validators, { item, events, pages, attaching, ledger });
   if (failures.length > 0) {
     return {
       result: 'checks_failed',
@@ -330,7 +333,9 @@ async function submitIn(
   const chosen = await handlerOf(tx, command, { item, stage, context });
   if ('status' in chosen) return chosen;
   const tweak = isOccasionalTweak(exit);
-  const decision = await chosen.handler(tx, { item, stage, exit, tweak, input, attaching });
+  const reader = { actor: caller.actor, at };
+  const submission = { item, stage, exit, tweak, input, attaching, reader };
+  const decision = await chosen.handler(tx, submission);
   const recording = { command, scene, context, decision, attaching };
   const recorded = await recordSubmission(tx, recording);
   return accepted(await delegatedAfter(ports, tx, { ...recording, recorded }));

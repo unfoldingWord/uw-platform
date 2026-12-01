@@ -175,6 +175,22 @@ async function personasOf(executor: AnyExecutor, harnessId: string): Promise<rea
   return rows.map(toFacts);
 }
 
+async function ledgerFor(executor: AnyExecutor, itemId: string): Promise<PageFacts | null> {
+  const [row] = await executor
+    .select(factColumns)
+    .from(pages)
+    .where(
+      and(
+        eq(pages.type, 'evidence_ledger'),
+        ne(pages.status, 'retired'),
+        sql`${pages.frontmatter} -> 'subject' ->> 'item' = ${itemId}`,
+      ),
+    )
+    .orderBy(asc(pages.id))
+    .limit(1);
+  return row === undefined ? null : toFacts(row);
+}
+
 export function bindPages(executor: AnyExecutor): PagesGateway {
   return {
     read: {
@@ -187,6 +203,7 @@ export function bindPages(executor: AnyExecutor): PagesGateway {
       platformFor: (jdArea) => platformFor(executor, jdArea),
       skillsFor: (jdArea) => skillsFor(executor, jdArea),
       personasOf: (harnessId) => personasOf(executor, harnessId),
+      ledgerFor: (itemId) => ledgerFor(executor, itemId),
     },
     write: { activatePersona: (activation) => activatePersona(executor, activation) },
   };

@@ -7,6 +7,7 @@ import {
   evidenceLabelSchema,
   learningKindSchema,
   learningTierSchema,
+  ledgerLabelSchema,
 } from './closed-sets.ts';
 import { healthReportSchema } from './health.ts';
 import { entityMeasureSchema, measureVerbIo } from './measure-verb-io.ts';
@@ -62,6 +63,22 @@ const contextLearningSchema = z.object({
   kind: learningKindSchema,
   modifies: z.array(z.uuid()),
   tier: learningTierSchema,
+});
+
+const contextLedgerSchema = z.object({
+  page: pageSummary,
+  entries: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        statement: z.string().min(1).max(2000),
+        label: ledgerLabelSchema,
+        source: z.string().min(1).max(60),
+        confirmedBy: z.string().min(1).nullable(),
+        asOf: z.iso.date(),
+      }),
+    )
+    .max(200),
 });
 
 export const recordRunStepReplySchema = lease.extend({
@@ -139,7 +156,8 @@ export const verbIo = {
       instructions: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
       package: z.array(pageSummary),
       measures: z.array(entityMeasureSchema).max(20),
-      formats: z.object({ declaration: z.string().min(1) }),
+      ledger: contextLedgerSchema.nullable(),
+      formats: z.object({ declaration: z.string().min(1), ledger: z.string().min(1) }),
     }),
   },
   query_entities: {

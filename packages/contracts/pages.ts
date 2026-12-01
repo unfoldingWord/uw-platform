@@ -25,6 +25,7 @@ export const pageTypes = [
   'measure',
   'dashboard',
   'impact_story',
+  'evidence_ledger',
 ] as const;
 
 export const collectionPageTypes = [

@@ -1,5 +1,6 @@
 import type { EventEvidence, HarnessEvent, ItemState, PullRequestDeclaration } from '@uw/contracts';
 import type { DiffStat } from '../github/diff-stat.ts';
+import type { LedgerRecords } from '../ledger/reconcile.ts';
 import type { PageFacts } from '../ports.ts';
 
 export type FixContext = {
@@ -17,6 +18,8 @@ export type ValidationContext = {
   readonly pages: ReadonlyMap<string, PageFacts>;
   readonly attaching: readonly Attachment[];
   readonly fix?: FixContext | null;
+  readonly ledger?: LedgerContext;
 };
+export type LedgerContext = LedgerRecords & { readonly page: PageFacts | null };
 export type Attachment = EventEvidence['learning_attached'];
 export type Validator = (context: ValidationContext) => readonly string[];

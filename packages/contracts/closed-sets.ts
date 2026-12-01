@@ -10,6 +10,21 @@ export const riskDomainsSchema = z
   .array(riskDomainSchema)
   .refine((domains) => new Set(domains).size === domains.length, 'risk domains are a set');
 export const evidenceLabelSchema = z.enum(['observed', 'confirmed', 'inferred', 'assumed']);
+export const ledgerLabelSchema = z.enum([
+  'observed',
+  'confirmed',
+  'inferred',
+  'assumed',
+  'unknown',
+]);
+export const ledgerHoldSchema = z.enum([
+  'ledger_missing',
+  'unknown_entry',
+  'cited_page_missing',
+  'cited_page_retired',
+  'cited_page_unreadable',
+  'cited_item_missing',
+]);
 export const roleSchema = z.enum(['admin', 'editor', 'viewer']);
 export const scopeSchema = z.enum(['org', 'jd_area']);
 export const classificationSchema = z.enum(['public', 'internal', 'restricted', 'sensitive']);
@@ -88,6 +103,8 @@ export type DelegableTier = z.infer<typeof delegableTierSchema>;
 export type RiskDomain = z.infer<typeof riskDomainSchema>;
 export type RiskDomains = z.infer<typeof riskDomainsSchema>;
 export type EvidenceLabel = z.infer<typeof evidenceLabelSchema>;
+export type LedgerLabel = z.infer<typeof ledgerLabelSchema>;
+export type LedgerHold = z.infer<typeof ledgerHoldSchema>;
 export type Role = z.infer<typeof roleSchema>;
 export type Scope = z.infer<typeof scopeSchema>;
 export type Classification = z.infer<typeof classificationSchema>;

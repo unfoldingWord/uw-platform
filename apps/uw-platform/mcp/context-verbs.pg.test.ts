@@ -1,4 +1,4 @@
-import { declarationInstructions } from '@uw/harness';
+import { declarationInstructions, ledgerInstructions } from '@uw/harness';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testServer } from '@uw/db/test-database';
 import { seedPage } from '@uw/db/test-seed';
@@ -29,6 +29,23 @@ import {
 } from '../testing/context-rig.ts';
 
 const uuid = (): string => crypto.randomUUID();
+const formats = {
+  declaration: declarationInstructions().join('\n'),
+  ledger: ledgerInstructions().join('\n'),
+};
+const ledgerPage = '00000000-0000-4000-8000-0000000019e1';
+const confirmer = `human:${EDITOR.id}`;
+
+function ledgerEntry(id: string, label: string, confirmedBy: string | null = null) {
+  return {
+    id,
+    statement: `Statement ${id}`,
+    label,
+    source: 'requester',
+    confirmed_by: confirmedBy,
+    as_of: '2026-12-01',
+  };
+}
 
 function freshRig(): () => Rig {
   let current: Rig | null = null;
@@ -60,7 +77,8 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
-        formats: { declaration: declarationInstructions().join('\n') },
+        ledger: null,
+        formats,
       });
     });
 
@@ -121,7 +139,8 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
-        formats: { declaration: declarationInstructions().join('\n') },
+        ledger: null,
+        formats,
       });
     });
 
@@ -135,7 +154,8 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
-        formats: { declaration: declarationInstructions().join('\n') },
+        ledger: null,
+        formats,
       });
     });
 
@@ -161,6 +181,37 @@ describe.skipIf(!testServer)(
     });
   },
 );
+
+describe.skipIf(!testServer)('PE-19 resolve_context answers the item ledger', () => {
+  const rig = freshRig();
+
+  it('PE-19 answers the labelled entries of the live ledger whose subject is the item', async () => {
+    const r = rig();
+    const itemId = r.packageItems.bare;
+    const reader = await viewer(r, VIEWER_80);
+    expect((await reader('resolve_context', { itemId }))['ledger']).toBeNull();
+    const entries = [
+      ledgerEntry('audience', 'confirmed', confirmer),
+      ledgerEntry('when', 'unknown'),
+    ];
+    const frontmatter = { subject: { item: itemId, page: null }, entries };
+    await seedPage(
+      r.db,
+      page(ledgerPage, { type: 'evidence_ledger', status: 'draft', frontmatter }),
+    );
+    expect((await reader('resolve_context', { itemId }))['ledger']).toEqual({
+      page: { ...summary(ledgerPage, 'evidence_ledger'), status: 'draft' },
+      entries: entries.map((entry) => ({
+        id: entry.id,
+        statement: entry.statement,
+        label: entry.label,
+        source: 'requester',
+        confirmedBy: entry.confirmed_by,
+        asOf: '2026-12-01',
+      })),
+    });
+  });
+});
 
 describe.skipIf(!testServer)('AB-5 resolve_context fills 20 learnings past invalid ones', () => {
   const rig = freshRig();

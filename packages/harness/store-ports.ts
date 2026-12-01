@@ -170,6 +170,7 @@ export type PagesGateway = {
     platformFor(jdArea: string): Promise<PageFacts | null>;
     skillsFor(jdArea: string): Promise<readonly PageTitle[]>;
     personasOf(harnessId: string): Promise<readonly PageFacts[]>;
+    ledgerFor(itemId: string): Promise<PageFacts | null>;
   };
   readonly write: { activatePersona(activation: PersonaActivation): Promise<PageFacts | null> };
 };

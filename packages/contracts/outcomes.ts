@@ -175,6 +175,10 @@ export const errorReasonSchema = z.enum([
   'skill_field_unsupported',
   'persona_budget_spent',
   'workflow_budget_spent',
+  'ledger_source_not_found',
+  'ledger_confirmer_missing',
+  'ledger_confirmation_not_permitted',
+  'ledger_subject_taken',
 ]);
 
 export const refusalSchema = z.object({

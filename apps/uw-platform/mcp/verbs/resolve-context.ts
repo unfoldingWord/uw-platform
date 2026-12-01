@@ -1,7 +1,8 @@
-import { declarationInstructions } from '@uw/harness';
+import { declarationInstructions, ledgerInstructions } from '@uw/harness';
 import { entityMeasures } from '../../measures/entity-measures.ts';
 import { contextPages, decisionLearnings } from '../../pages/context.ts';
 import { contextDecisions } from '../../pages/decisions.ts';
+import { itemLedger } from '../../pages/ledgers.ts';
 import { contextPolicies, policyChainFor } from '../../pages/policies.ts';
 import { callerOf, type VerbContext } from '../context.ts';
 import { gatedHandler, refusal, type Found, type VerbInput, type VerbRefusal } from '../handler.ts';
@@ -48,6 +49,7 @@ export const resolveContext = gatedHandler({
     const decisions = await contextDecisions(db, principal, chain, at, invalid('decision'));
     const measures = await entityMeasures({ db, actor: principal, at }, scope.itemPageId);
     const modified = await decisionLearnings(db, principal, decisions, asked, at);
+    const ledger = await itemLedger(db, principal, asked, at);
     return {
       status: 'accepted',
       output: {
@@ -57,7 +59,11 @@ export const resolveContext = gatedHandler({
         instructions: pages.instructions,
         package: [...pages.package],
         measures: [...measures],
-        formats: { declaration: declarationInstructions().join('\n') },
+        ledger,
+        formats: {
+          declaration: declarationInstructions().join('\n'),
+          ledger: ledgerInstructions().join('\n'),
+        },
       },
     };
   },

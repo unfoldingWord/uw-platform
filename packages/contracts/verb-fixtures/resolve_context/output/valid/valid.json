@@ -92,7 +92,36 @@
       ]
     }
   ],
+  "ledger": {
+    "page": {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "evidence_ledger",
+      "jdArea": "80-89",
+      "slug": "ledger-new-product-page",
+      "title": "Ledger: new product page",
+      "status": "draft"
+    },
+    "entries": [
+      {
+        "id": "audience",
+        "statement": "The page is for translation teams",
+        "label": "confirmed",
+        "source": "requester",
+        "confirmedBy": "human:00000000-0000-4000-8000-000000000001",
+        "asOf": "2026-12-01"
+      },
+      {
+        "id": "deadline",
+        "statement": "When the page must be live",
+        "label": "unknown",
+        "source": "requester",
+        "confirmedBy": null,
+        "asOf": "2026-12-01"
+      }
+    ]
+  },
   "formats": {
-    "declaration": "Open the pull request body with this block, before anything else:\n```harness\ncloses: #<issue>\n```"
+    "declaration": "Open the pull request body with this block, before anything else:\n```harness\ncloses: #<issue>\n```",
+    "ledger": "Keep the evidence ledger as a page of type evidence_ledger."
   }
 }

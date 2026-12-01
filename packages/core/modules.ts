@@ -142,6 +142,7 @@ export const modules = [
       'issue',
       'platform',
       'decision',
+      'evidence_ledger',
     ],
     mcp_tools: [
       'search_pages',

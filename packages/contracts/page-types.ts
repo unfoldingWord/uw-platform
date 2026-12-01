@@ -13,6 +13,7 @@ import {
 import { jdCategorySchema, jdIdSchema } from './areas.ts';
 import { pullRequestRefSchema, repositorySchema } from './harness.ts';
 import { dashboardFrontmatterSchema } from './dashboards.ts';
+import { evidenceLedgerFrontmatterSchema } from './evidence-ledger.ts';
 import { identitySchema, isPersonaIdentity } from './identity.ts';
 import { measureFrontmatterSchema } from './measures.ts';
 import { providerIdSchema } from './runs.ts';
@@ -198,6 +199,7 @@ export const pageTypeRegistry = {
     offlineEligibility: 'never',
     agentSuggests: true,
   },
+  evidence_ledger: { frontmatter: evidenceLedgerFrontmatterSchema, ...internalSync },
 } as const satisfies Record<PageType, PageTypeDefinition>;
 
 const byType = new Map<string, PageTypeDefinition>(Object.entries(pageTypeRegistry));
