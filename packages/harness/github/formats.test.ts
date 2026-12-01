@@ -3,6 +3,7 @@ import { parseDeclaration } from './declaration.ts';
 import {
   declarationFormat,
   declarationInstructions,
+  premiseReport,
   restatedFormatMessage,
   restatedFormats,
   scoutFormat,
@@ -28,10 +29,23 @@ function filled(block: string): string {
 }
 
 describe('PE-14 the formats the platform reads are defined once', () => {
-  it('PE-14 the scout instructions show a block its parser reads', () => {
-    expect(parseScoutVerdict(filled(exampleOf(scoutInstructions())))).toMatchObject({ ok: true });
+  it('PE-14 the scout instructions name the verdict tool and every premise word', () => {
     const text = scoutInstructions().join('\n');
+    expect(text).toContain(premiseReport.name);
     for (const word of scoutFormat.premises) expect(text).toContain(word);
+  });
+
+  it('PE-5 the verdict tool takes holds or held and a one-line reason, nothing else', () => {
+    const { input } = premiseReport;
+    expect(input.safeParse({ premise: 'held', reason: 'already fixed' }).success).toBe(true);
+    expect(input.safeParse({ premise: 'does_not_hold', reason: 'x' }).success).toBe(false);
+    expect(input.safeParse({ premise: 'holds', reason: 'two\nlines' }).success).toBe(false);
+    expect(input.safeParse({ premise: 'holds' }).success).toBe(false);
+  });
+
+  it('PE-5 the old scout block still parses until stored pages are corrected', () => {
+    const block = ['```harness-scout', 'premise: held', 'reason: stale', '```'].join('\n');
+    expect(parseScoutVerdict(block)).toMatchObject({ ok: true, verdict: { premise: 'held' } });
   });
 
   it('PE-14 the review instructions show a block its parser reads and name every word', () => {
@@ -56,6 +70,8 @@ describe('PE-14 a page that restates a format is found', () => {
   it.each([
     ['the scout block label', 'End your answer with a fenced `harness-scout` block.'],
     ['the review block label', 'Open with a `harness-verdict` block.'],
+    ['the verdict tool as an instruction', 'Call report_premise with your verdict.'],
+    ['the verdict tool after calling the', 'End by calling the `report_premise` tool.'],
     ['the review label in a bare instruction', 'End your answer with harness-verdict.'],
     ['the review label after open with', 'Open with harness-verdict'],
     ['the scout label in a bare instruction', 'Start your answer with harness-scout.'],
@@ -85,6 +101,10 @@ describe('PE-14 a page that restates a format is found', () => {
     ['a block named in judgement', 'The parser for harness-verdict lives in the github module.'],
     ['a parser named in judgement', 'Check that changes to the harness-verdict parser have tests.'],
     ['the scout parser named in judgement', 'A change to harness-scout parsing needs a test.'],
+    [
+      'the verdict tool named in judgement',
+      'Check that changes to the report_premise tool are tested.',
+    ],
   ])('%s is not found', (_name, text) => {
     expect(restatedFormats(text)).toEqual([]);
     expect(restatedFormatMessage([])).toBeNull();

@@ -9,8 +9,6 @@ import {
   type PullRequestFacts,
   type RunStart,
 } from '@uw/harness';
-import type { EngineWork, EngineWorkResult } from '../engines/seam.ts';
-import { platformStore } from '../ports/store.ts';
 import { accepted, allEvents, callerOf } from '../testing/commands.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import {
@@ -23,75 +21,24 @@ import {
   startedRun,
   startRun,
   type HostRig,
-  type RigOptions,
-  type Script,
 } from '../testing/run-host.ts';
+import {
+  done,
+  head,
+  held,
+  holds,
+  itemRow,
+  runNames,
+  runRow,
+  runningAs,
+  scout,
+  worker,
+  type Calls,
+} from '../testing/run-core-rig.ts';
 import { runWorkflow } from './run-core.ts';
 
 const host: Caller = { actor: systemPrincipal(), traceId: randomUUID(), requestId: null };
-const head = `c0ffee${'0'.repeat(34)}`;
-const holds = '```harness-scout\npremise: holds\nreason: the plan still stands\n```';
-const held = '```harness-scout\npremise: held\nreason: the issue was closed upstream\n```';
-
-type Calls = { scout: number; work: number; works: EngineWork[]; scouts: EngineWork[] };
-
-function scout(calls: Calls, text = holds): Script {
-  return async (work) => {
-    calls.scout += 1;
-    calls.scouts.push(work);
-    return ended(text, { resolvedProvider: 'z-ai', resolvedModel: 'z-ai/glm-5.3-flash' });
-  };
-}
-
-function worker(calls: Calls, body: (work: EngineWork, n: number) => Promise<EngineWorkResult>) {
-  return async (work: EngineWork) => {
-    calls.work += 1;
-    calls.works.push(work);
-    return body(work, calls.work);
-  };
-}
-
-const done = () => Promise.resolve(ended('done'));
-
-async function running(
-  db: Database,
-  options: RigOptions,
-  work: (work: EngineWork, n: number) => Promise<EngineWorkResult> = done,
-  scoutText = holds,
-) {
-  const rig = await hostRig(db, host, options);
-  const calls: Calls = { scout: 0, work: 0, works: [], scouts: [] };
-  const engines = scriptedEngines({
-    'openrouter-messages': scout(calls, scoutText),
-    'claude-messages': worker(calls, work),
-  });
-  const runId = await startedRun(rig);
-  const start: RunStart = {
-    runId,
-    harnessId: rig.harnessId,
-    itemId: rig.itemId,
-    persona: 'agent:builder',
-    runShape: 'workflow-run',
-    engine: options.engine ?? 'claude-messages',
-    traceId: randomUUID(),
-  };
-  const steps = fakeSteps();
-  const deps = runDepsFor(rig, host, engines);
-  return { rig, steps, calls, runId, run: () => runWorkflow(start, steps, deps) };
-}
-
-function runRow(rig: HostRig, runId: string) {
-  return platformStore(rig.db).transaction((tx) => tx.harnessRuns.read.byId(runId));
-}
-
-function itemRow(rig: HostRig) {
-  return platformStore(rig.db).transaction((tx) => tx.harnessItems.read.byId(rig.itemId));
-}
-
-async function runNames(rig: HostRig): Promise<string[]> {
-  const events = await allEvents(rig.db, rig.harnessId);
-  return events.filter((event) => event.itemId === rig.itemId).map((event) => event.name);
-}
+const running = runningAs(host);
 
 async function namedSteps(db: Database): Promise<void> {
   const r = await running(db, {});

@@ -87,6 +87,10 @@ const oneLine = z
   .max(200)
   .refine((value) => value.trim().length > 0 && !/[\r\n]/.test(value), 'one line of reason');
 
+export const premiseSchema = z.enum(['holds', 'held']);
+export const premiseReportSchema = z.strictObject({ premise: premiseSchema, reason: oneLine });
+export type PremiseReport = z.infer<typeof premiseReportSchema>;
+
 const breakerEvidence = z.strictObject({
   spentMinor: z.number().int().min(0),
   capMinor: z.number().int().min(1),

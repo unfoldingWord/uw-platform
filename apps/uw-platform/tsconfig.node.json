@@ -24,6 +24,7 @@
     "testing/measure-app.ts",
     "testing/measure-scene.ts",
     "testing/context-rig.ts",
+    "testing/run-core-rig.ts",
     "testing/turn-rig.ts",
     "testing/turn-script.ts",
     "testing/chart-app.ts",

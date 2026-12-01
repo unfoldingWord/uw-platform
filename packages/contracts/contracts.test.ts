@@ -492,7 +492,12 @@ describe('FL-3 FL-4 the fix claim refusals and results', () => {
   });
 
   it('FL-4 a run that ran no declared checks fails checks_not_run_locally', () => {
-    expect(closedSets.runFailureSchema.options.at(-1)).toBe('checks_not_run_locally');
+    expect(closedSets.runFailureSchema.options).toContain('checks_not_run_locally');
+  });
+
+  it('PE-5 a scout answer that could not be read fails scout_unreadable, apart from a held premise', () => {
+    expect(closedSets.runFailureSchema.options.at(-1)).toBe('scout_unreadable');
+    expect(closedSets.runResultSchema.options).not.toContain('scout_unreadable');
   });
 });
 

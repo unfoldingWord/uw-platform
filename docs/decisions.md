@@ -1311,6 +1311,23 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Consequences.** Persona pages already stored on staging and production keep their format sentences until #271 decides how the platform corrects stored pages; their wording has matched the parser since 0070. Activating one of them again is refused until the sentences are removed. When verdicts move to tool calls (#269, #270), the tool schema becomes the definition and this file builds it. The contract takes 15.23.0 for the new refusal and the `formats` field.
 
+## 0057 The scout reports its verdict through a tool, and an answer that cannot be read is not a held premise
+
+*2026-12-01. #269.*
+
+**Decision.** The hosted scout reports its verdict by calling a step tool, `report_premise`, with `premise` (`holds` or `held`) and a one-line `reason`. The tool's input is the contract's `premiseReportSchema`, and `formats.ts` builds the tool and the scout's instructions from it. A step tool is not an MCP verb: the run offers it next to the persona's read-only verbs and answers it itself, it never reaches the platform, and a call that does not fit the schema is answered with its problems so the model can correct it in the same conversation. Until #271 corrects stored persona pages, a `harness-scout` block in the answer is still read when no tool call came. If neither is readable, the run asks once more in the same conversation, with at most two turns. If the answer still cannot be read, the run fails `scout_unreadable` at the scout step and releases the item for a person. It records no `premise_held`, so held-premise counts and backoff see only real verdicts. Both tries count as one scout step, with their tokens and cost summed.
+
+**Why.**
+- **A schema the platform checks beats prose it parses.** The shape is checked when the tool is called, and the model is told what was wrong while it can still fix it.
+- **A formatting slip is not evidence that an item is stale.** PE-5 counts held premises to judge whether the scout earns its keep, and #241 showed that a wrong persona page could fill that count with unread answers.
+- **One retry is cheap.** It continues the same conversation, so the model does not read the item again.
+
+**Rejected.**
+- A public `report_premise` verb. It would need permission rules and contract fixtures, and only the hosted run has a scout step.
+- Stopping on the first unreadable answer, as before. One slip would still stop the item.
+
+**Consequences.** `TurnRequest` can carry one `stepTool` and `TurnResult` its `stepCalls`; the two message engines offer and read it, and #270 uses the same path for the review verdict. The contract takes 15.24.0 for `scout_unreadable`, `premiseSchema` and `premiseReportSchema`, and migration 0099 widens the run failure check.
+
 # Part 2. Workflow design decisions
 
 The shorter decisions of the workflow module (the "harness" in code), under their original ids. An id that a Part 1 entry now states in full points there. Entries that only narrated the order of the first builds were dropped.

@@ -1,16 +1,29 @@
 import type { VerbName } from '@uw/contracts';
 import { ProviderMismatchError } from '../port-errors.ts';
-import type { ModelEngine, ToolCall, TurnMessage, TurnRequest, TurnResult } from '../ports.ts';
+import type {
+  ModelEngine,
+  StepCall,
+  StepTool,
+  ToolCall,
+  TurnMessage,
+  TurnRequest,
+  TurnResult,
+} from '../ports.ts';
 
 export const TURN_LIMIT = 40;
 
 export type ToolReply = { readonly output: unknown; readonly isError: boolean };
 export type ToolCaller = { call(verb: VerbName, input: unknown): Promise<ToolReply> };
 
-type LoopRequest = Omit<TurnRequest, 'messages'> & {
+export type LoopStep = {
+  readonly tool: StepTool;
+  problems(input: unknown): readonly string[];
+};
+type LoopRequest = Omit<TurnRequest, 'messages' | 'stepTool'> & {
   readonly prompt: string;
   readonly history?: readonly TurnMessage[];
   readonly turnLimit?: number;
+  readonly step?: LoopStep;
 };
 type LoopUsage = {
   readonly inputTokens: number;
@@ -25,6 +38,10 @@ export type LoopResult = {
   readonly resolvedModel: string;
   readonly toolsCalled: readonly VerbName[];
   readonly turns: number;
+};
+export type SteppedLoop = LoopResult & {
+  readonly reported: { readonly input: unknown } | null;
+  readonly messages: readonly TurnMessage[];
 };
 
 type Tally = {
@@ -44,6 +61,26 @@ async function answer(tools: ToolCaller, call: ToolCall): Promise<TurnMessage> {
     const name = error instanceof Error ? error.name : 'Error';
     return { ...base, output: { error: name }, isError: true };
   }
+}
+
+function stepAnswer(step: LoopStep | undefined, call: StepCall): TurnMessage {
+  const base = { role: 'step' as const, callId: call.callId, isError: true };
+  if (step === undefined || call.name !== step.tool.name) {
+    return { ...base, output: { error: 'unknown tool' } };
+  }
+  return { ...base, output: { problems: step.problems(call.input) } };
+}
+
+function reportOf(step: LoopStep | undefined, calls: readonly StepCall[]): StepCall | undefined {
+  if (step === undefined) return undefined;
+  return calls.find(
+    (call) => call.name === step.tool.name && step.problems(call.input).length === 0,
+  );
+}
+
+function said(result: TurnResult, calls: readonly StepCall[]): TurnMessage {
+  const base = { role: 'assistant' as const, text: result.text, toolCalls: result.toolCalls };
+  return calls.length === 0 ? base : { ...base, stepCalls: calls };
 }
 
 function summed(a: number | null, b: number | null): number | null {
@@ -71,7 +108,17 @@ function calling(tally: Tally, calls: readonly ToolCall[]): void {
   }
 }
 
-function finished(tally: Tally, outcome: LoopResult['outcome'], text: string | null): LoopResult {
+type Ending = {
+  readonly messages: readonly TurnMessage[];
+  readonly reported?: StepCall | undefined;
+};
+
+function finished(
+  tally: Tally,
+  outcome: LoopResult['outcome'],
+  text: string | null,
+  ending: Ending,
+): SteppedLoop {
   return {
     outcome,
     text,
@@ -80,6 +127,8 @@ function finished(tally: Tally, outcome: LoopResult['outcome'], text: string | n
     resolvedModel: tally.model,
     toolsCalled: [...tally.tools],
     turns: tally.turns,
+    reported: ending.reported === undefined ? null : { input: ending.reported.input },
+    messages: [...ending.messages],
   };
 }
 
@@ -88,26 +137,49 @@ function limitOf(turnLimit: number | undefined): number {
   return valid ? Math.min(turnLimit, TURN_LIMIT) : TURN_LIMIT;
 }
 
+type Turned = {
+  readonly tally: Tally;
+  readonly result: TurnResult;
+  readonly messages: TurnMessage[];
+  readonly step: LoopStep | undefined;
+  readonly limit: number;
+};
+
+function endingOf(turned: Turned): SteppedLoop | null {
+  const { tally, result, messages, step, limit } = turned;
+  const stepCalls = result.stepCalls ?? [];
+  if (result.stopReason === 'refused') return finished(tally, 'refused', result.text, { messages });
+  const reported = reportOf(step, stepCalls);
+  if (reported !== undefined || (result.toolCalls.length === 0 && stepCalls.length === 0)) {
+    messages.push(said(result, stepCalls));
+    return finished(tally, 'ended', result.text, { messages, reported });
+  }
+  if (tally.turns >= limit) return finished(tally, 'turn_limit', null, { messages });
+  return null;
+}
+
 export async function runToolLoop(
   turn: ModelEngine['turn'],
   tools: ToolCaller,
   request: LoopRequest,
   onTurn: () => Promise<void>,
-): Promise<LoopResult> {
-  const { prompt, history, turnLimit, ...rest } = request;
+): Promise<SteppedLoop> {
+  const { prompt, history, turnLimit, step, ...rest } = request;
   const limit = limitOf(turnLimit);
   const messages: TurnMessage[] = [...(history ?? []), { role: 'user', text: prompt }];
   const usage = { inputTokens: 0, outputTokens: 0, costMicros: 0 };
   const tally: Tally = { usage, provider: null, model: request.model, tools: [], turns: 0 };
+  const offered = step === undefined ? {} : { stepTool: step.tool };
   for (;;) {
-    const result = await turn({ ...rest, messages: [...messages] });
+    const result = await turn({ ...rest, ...offered, messages: [...messages] });
     counted(tally, result);
     await onTurn();
-    if (result.stopReason === 'refused') return finished(tally, 'refused', result.text);
-    if (result.toolCalls.length === 0) return finished(tally, 'ended', result.text);
-    if (tally.turns >= limit) return finished(tally, 'turn_limit', null);
+    const ending = endingOf({ tally, result, messages, step, limit });
+    if (ending !== null) return ending;
+    const stepCalls = result.stepCalls ?? [];
     calling(tally, result.toolCalls);
-    messages.push({ role: 'assistant', text: result.text, toolCalls: result.toolCalls });
+    messages.push(said(result, stepCalls));
     for (const call of result.toolCalls) messages.push(await answer(tools, call));
+    for (const call of stepCalls) messages.push(stepAnswer(step, call));
   }
 }

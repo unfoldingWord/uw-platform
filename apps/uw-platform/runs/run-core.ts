@@ -231,6 +231,7 @@ async function afterRead(flow: Flow, plain: ReadDone): Promise<string> {
   if (typeof ready === 'string') return ready;
   const { read, diff } = ready;
   const scout = await stepped(flow, 'scout', STEP, () => scoutBody(deps, runId, read));
+  if (scout.kind === 'unreadable') return failRun(flow, 'scout', 'scout_unreadable', null);
   if (scout.kind !== 'scout') return settled(flow, 'scout', scout);
   if (!scout.holds) {
     const halted = await hostStep(flow, 'scout', 'hold premise', (d) =>

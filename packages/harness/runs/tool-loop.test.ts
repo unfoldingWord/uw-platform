@@ -1,7 +1,7 @@
 import type { VerbName } from '@uw/contracts';
 import { describe, expect, it } from 'vitest';
 import { ProviderMismatchError, ToolOutsideToolsetError } from '../port-errors.ts';
-import type { ToolCall, TurnRequest, TurnResult } from '../ports.ts';
+import type { StepCall, ToolCall, TurnRequest, TurnResult } from '../ports.ts';
 import { runToolLoop, TURN_LIMIT, type ToolCaller, type ToolReply } from './tool-loop.ts';
 
 type Scripted = {
@@ -288,4 +288,79 @@ describe('the tool loop', () => {
   it('a turn without a reported cost makes the summed cost unknown', unknownCostIsNull);
 
   it('a toolset refusal from the turn and a throw from onTurn end the loop', refusalsEndTheLoop);
+});
+
+const premiseTool = {
+  name: 'report_premise',
+  description: 'Report the premise.',
+  inputSchema: { type: 'object' as const },
+};
+const step = {
+  tool: premiseTool,
+  problems: (input: unknown): readonly string[] =>
+    typeof input === 'object' && input !== null && 'premise' in input ? [] : ['premise: missing'],
+};
+
+function stepCall(callId: string, input: unknown): StepCall {
+  return { callId, name: 'report_premise', input };
+}
+
+async function stepCallEnds(): Promise<void> {
+  const reported = { premise: 'held', reason: 'stale' };
+  const { turn, requests } = scripted([
+    result({ toolCalls: [call('a', 'read_page')], text: null }),
+    result({ stepCalls: [stepCall('s', reported)], text: null }),
+    result({ text: 'never asked' }),
+  ]);
+  const tools = fine();
+  const loop = await runToolLoop(turn, tools, { ...request, step }, noop);
+  expect(loop).toMatchObject({ outcome: 'ended', turns: 2, reported: { input: reported } });
+  expect(requests).toHaveLength(2);
+  expect(requests[0]?.stepTool).toEqual(premiseTool);
+  expect(tools.calls).toEqual(['read_page']);
+}
+
+async function badStepCallAnswered(): Promise<void> {
+  const { turn, requests } = scripted([
+    result({ stepCalls: [stepCall('s1', { reason: 'no premise' })], text: null }),
+    result({ stepCalls: [stepCall('s2', { premise: 'holds', reason: 'fine' })], text: null }),
+  ]);
+  const loop = await runToolLoop(turn, fine(), { ...request, step }, noop);
+  expect(loop.reported).toEqual({ input: { premise: 'holds', reason: 'fine' } });
+  expect(requests[1]?.messages.slice(-2)).toEqual([
+    {
+      role: 'assistant',
+      text: null,
+      toolCalls: [],
+      stepCalls: [stepCall('s1', { reason: 'no premise' })],
+    },
+    { role: 'step', callId: 's1', output: { problems: ['premise: missing'] }, isError: true },
+  ]);
+}
+
+async function noStepCallReportsNothing(): Promise<void> {
+  const { turn, requests } = scripted([result({ text: 'premise holds, I think' })]);
+  const loop = await runToolLoop(turn, fine(), { ...request, step }, noop);
+  expect(loop).toMatchObject({ outcome: 'ended', reported: null });
+  expect(loop.messages).toEqual([
+    { role: 'user', text: 'Work the item.' },
+    { role: 'assistant', text: 'premise holds, I think', toolCalls: [] },
+  ]);
+  const plain = await runToolLoop(scripted([result()]).turn, fine(), request, noop);
+  expect(plain.reported).toBeNull();
+  expect(requests[0]).toHaveProperty('stepTool');
+}
+
+describe('PE-5 a step tool the run answers itself', () => {
+  it('PE-5 a valid step call ends the loop and reports its input', stepCallEnds);
+
+  it(
+    'PE-5 an invalid step call is answered with its problems and can be corrected',
+    badStepCallAnswered,
+  );
+
+  it(
+    'PE-5 an answer with no step call reports nothing and keeps the conversation',
+    noStepCallReportsNothing,
+  );
 });

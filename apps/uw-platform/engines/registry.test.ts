@@ -105,6 +105,11 @@ async function messageWorkLoops(): Promise<void> {
     resolvedProvider: 'anthropic',
     resolvedModel: 'model-1',
     toolsCalled: [],
+    reported: null,
+    history: [
+      { role: 'user', text: work.prompt },
+      { role: 'assistant', text: 'done', toolCalls: [] },
+    ],
   });
 }
 
@@ -162,6 +167,9 @@ describe('the engine registry', () => {
       | 'tools'
       | 'onTurn'
       | 'egress'
+      | 'step'
+      | 'history'
+      | 'turnLimit'
     >();
     expectTypeOf<EngineWork['tools']>().toEqualTypeOf<ToolCaller>();
     expectTypeOf<keyof EngineWork['egress']>().toEqualTypeOf<'mcp' | 'github' | 'refused'>();

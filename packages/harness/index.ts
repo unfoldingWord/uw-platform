@@ -173,6 +173,7 @@ export { fullSha, sameRepository } from './github/identifiers.ts';
 export { parseReviewVerdict, parseScoutVerdict } from './github/verdicts.ts';
 export {
   declarationInstructions,
+  premiseReport,
   restatedFormats,
   scoutInstructions,
   verdictInstructions,
@@ -184,7 +185,7 @@ export type { NotReadyInput, NotReadySubject } from './items/not-ready.ts';
 export type { EnqueueEpicInput, EpicEnqueued } from './items/epic.ts';
 export { openBlockers, passedShip } from './items/blockers.ts';
 export { runToolLoop, TURN_LIMIT } from './runs/tool-loop.ts';
-export type { LoopResult, ToolCaller, ToolReply } from './runs/tool-loop.ts';
+export type { LoopResult, LoopStep, SteppedLoop, ToolCaller, ToolReply } from './runs/tool-loop.ts';
 export { promptText, renderUntrusted, scanFences, untrusted } from './untrusted.ts';
 export type { PromptText, UntrustedContent } from './untrusted.ts';
 export { EXTERNAL_PROVIDER, requestsPlatformReviewer } from './github/reviewers.ts';
