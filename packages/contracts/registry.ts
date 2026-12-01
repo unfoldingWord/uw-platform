@@ -73,6 +73,8 @@ import {
   handOffReasonSchema,
   learningAttachedKindSchema,
   personaActivationRefusalSchema,
+  premiseReportSchema,
+  premiseSchema,
 } from './event-evidence.ts';
 import { eventNameSchema, eventSchema, newEventSchema } from './events.ts';
 import { gateViewSchema } from './gate-view.ts';
@@ -453,6 +455,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   'persona-activation-refusal': personaActivationRefusalSchema,
   'learning-attached-kind': learningAttachedKindSchema,
   'hand-off-reason': handOffReasonSchema,
+  premise: premiseSchema,
+  'premise-report': premiseReportSchema,
   'service-client-id': serviceClientIdSchema,
   'bind-service-token-command': bindServiceTokenCommandSchema,
   'revoke-service-token-command': revokeServiceTokenCommandSchema,

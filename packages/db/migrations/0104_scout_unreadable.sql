@@ -1,0 +1,2 @@
+ALTER TABLE "harness_runs" DROP CONSTRAINT "harness_runs_failure_known";--> statement-breakpoint
+ALTER TABLE "harness_runs" ADD CONSTRAINT "harness_runs_failure_known" CHECK ("harness_runs"."failure" IN ('retries_exhausted', 'provider_mismatch', 'start_failed', 'turn_limit', 'engine_refused', 'finding_weight_missing', 'checks_not_run_locally', 'scout_unreadable'));

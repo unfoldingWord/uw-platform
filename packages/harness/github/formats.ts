@@ -1,5 +1,7 @@
 import {
   findingWeightSchema,
+  premiseReportSchema,
+  premiseSchema,
   reviewVerdictSchema,
   riskDomainSchema,
   riskTierSchema,
@@ -9,7 +11,14 @@ import {
 export const scoutFormat = {
   label: 'harness-scout',
   keys: ['premise', 'reason'],
-  premises: ['holds', 'held'],
+  premises: premiseSchema.options,
+} as const;
+
+export const premiseReport = {
+  name: 'report_premise',
+  description:
+    "Report whether the item's premise holds: holds when it should be worked as written, held when it should not. Call it once, as your last action.",
+  input: premiseReportSchema,
 } as const;
 
 export const verdictFormat = {
@@ -48,12 +57,8 @@ export function scoutInstructions(): readonly string[] {
   const [holds, held] = scoutFormat.premises;
   const [premise, reason] = scoutFormat.keys;
   return [
-    'Open your answer with this block and nothing before it:',
-    `${fence}${scoutFormat.label}`,
-    `${premise}: ${holds}`,
-    `${reason}: <one line>`,
-    fence,
-    `Write \`${premise}: ${held}\` when the item should not be worked as written.`,
+    `Report your verdict by calling the \`${premiseReport.name}\` tool once, as your last action, with \`${premise}\` and a one-line \`${reason}\`.`,
+    `Use \`${premise}: ${holds}\` when the item should be worked as written, and \`${premise}: ${held}\` when it should not.`,
   ];
 }
 
@@ -89,6 +94,7 @@ export function declarationInstructions(): readonly string[] {
 const wordCharacter = /[a-z0-9_-]/u;
 const fenceOpeners = ['```', '~~~'];
 const labels = [scoutFormat.label, verdictFormat.label, declarationFormat.label];
+const toolNames = [premiseReport.name];
 const lineLead = /^[-*>\s]*`?/u;
 const values: ReadonlyMap<string, readonly string[] | 'any'> = new Map<
   string,
@@ -131,7 +137,7 @@ function fenceMarkers(lines: readonly string[]): readonly string[] {
 }
 
 const directiveLead =
-  /(?:\bwith|\bfenced|\b(?:write|use|add|include|emit|output|put)(?: (?:a|an|the|your))?)$/u;
+  /(?:\bwith|\bfenced|\b(?:write|use|add|include|emit|output|put|call|calling)(?: (?:a|an|the|your))?)$/u;
 const describedBy = /^ (?:parser|module|file|code|test|tests|function|reader|check)\b/u;
 const namedAsFormat = /^ block\b/u;
 
@@ -197,7 +203,7 @@ export function restatedFormats(text: string): readonly string[] {
   const lines = linesOf(read);
   const found = [
     ...fenceMarkers(lines),
-    ...labels.filter((label) => labelUsed(read, label)),
+    ...[...labels, ...toolNames].filter((label) => labelUsed(read, label)),
     ...keyMarkers(read, lines),
     ...weightMarkers(read, lines),
   ];

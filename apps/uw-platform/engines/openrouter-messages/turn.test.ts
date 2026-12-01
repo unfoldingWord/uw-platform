@@ -157,7 +157,74 @@ async function zeroRetention(): Promise<void> {
   expect(unpinned.sent().provider).toEqual({ zdr: true, data_collection: 'deny' });
 }
 
+const premiseTool = {
+  name: 'report_premise',
+  description: 'Report the premise.',
+  inputSchema: { type: 'object' as const },
+};
+
+function reportingReply(): unknown {
+  const [choice] = toolCalls.choices;
+  const [call] = choice?.message.tool_calls ?? [];
+  const reported = {
+    ...call,
+    id: 'call_9',
+    function: { name: 'report_premise', arguments: '{"premise":"held","reason":"stale"}' },
+  };
+  return {
+    ...toolCalls,
+    choices: [{ ...choice, message: { ...choice?.message, tool_calls: [reported] } }],
+  };
+}
+
+async function stepToolOffered(): Promise<void> {
+  const { turn, sent } = gatewayWith(reportingReply());
+  const history: TurnRequest['messages'] = [
+    ...request.messages,
+    {
+      role: 'assistant',
+      text: null,
+      toolCalls: [],
+      stepCalls: [{ callId: 'call_2', name: 'report_premise', input: { premise: 'maybe' } }],
+    },
+    { role: 'step', callId: 'call_2', output: { problems: ['premise'] }, isError: true },
+  ];
+  const result = await turn({ ...request, messages: history, stepTool: premiseTool });
+  expect(sent().tools.map((tool) => tool.function.name)).toEqual([
+    'read_page',
+    'get_health',
+    'report_premise',
+  ]);
+  expect(sent().messages.slice(-2)).toEqual([
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [
+        {
+          id: 'call_2',
+          type: 'function',
+          function: { name: 'report_premise', arguments: '{"premise":"maybe"}' },
+        },
+      ],
+    },
+    { role: 'tool', tool_call_id: 'call_2', content: '{"error":{"problems":["premise"]}}' },
+  ]);
+  expect(result.toolCalls).toEqual([]);
+  expect(result.stepCalls).toEqual([
+    { callId: 'call_9', name: 'report_premise', input: { premise: 'held', reason: 'stale' } },
+  ]);
+}
+
+async function stepToolNotOffered(): Promise<void> {
+  const { turn } = gatewayWith(reportingReply());
+  await expect(turn(request)).rejects.toMatchObject({ name: 'ToolOutsideToolsetError' });
+}
+
 describe('openrouter-messages', () => {
+  it('PE-5 a step tool is offered with the verbs and its call comes back apart', stepToolOffered);
+
+  it('PE-5 a call to a step tool that was not offered is refused', stepToolNotOffered);
+
   it('PA-17 a zero-retention request routes only to zero-data-retention endpoints', zeroRetention);
 
   it("HE-4 every request pins the persona's provider and refuses fallbacks", pinsProvider);
