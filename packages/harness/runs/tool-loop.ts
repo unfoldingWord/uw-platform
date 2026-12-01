@@ -63,16 +63,20 @@ async function answer(tools: ToolCaller, call: ToolCall): Promise<TurnMessage> {
   }
 }
 
+const REPORT_LAST = 'report again after reading the results of your other tool calls';
+
 function stepAnswer(step: LoopStep | undefined, call: StepCall): TurnMessage {
   const base = { role: 'step' as const, callId: call.callId, isError: true };
   if (step === undefined || call.name !== step.tool.name) {
     return { ...base, output: { error: 'unknown tool' } };
   }
-  return { ...base, output: { problems: step.problems(call.input) } };
+  const problems = step.problems(call.input);
+  return { ...base, output: { problems: problems.length === 0 ? [REPORT_LAST] : problems } };
 }
 
-function reportOf(step: LoopStep | undefined, calls: readonly StepCall[]): StepCall | undefined {
-  if (step === undefined) return undefined;
+function reportOf(step: LoopStep | undefined, result: TurnResult): StepCall | undefined {
+  const calls = result.stepCalls ?? [];
+  if (step === undefined || result.toolCalls.length > 0) return undefined;
   return calls.find(
     (call) => call.name === step.tool.name && step.problems(call.input).length === 0,
   );
@@ -149,7 +153,7 @@ function endingOf(turned: Turned): SteppedLoop | null {
   const { tally, result, messages, step, limit } = turned;
   const stepCalls = result.stepCalls ?? [];
   if (result.stopReason === 'refused') return finished(tally, 'refused', result.text, { messages });
-  const reported = reportOf(step, stepCalls);
+  const reported = reportOf(step, result);
   if (reported !== undefined || (result.toolCalls.length === 0 && stepCalls.length === 0)) {
     messages.push(said(result, stepCalls));
     return finished(tally, 'ended', result.text, { messages, reported });

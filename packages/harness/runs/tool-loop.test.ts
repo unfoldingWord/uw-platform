@@ -351,7 +351,34 @@ async function noStepCallReportsNothing(): Promise<void> {
   expect(requests[0]).toHaveProperty('stepTool');
 }
 
+async function reportWithReadsDeferred(): Promise<void> {
+  const early = stepCall('s1', { premise: 'held', reason: 'guessing' });
+  const later = { premise: 'holds', reason: 'the page shows it is still needed' };
+  const { turn, requests } = scripted([
+    result({ toolCalls: [call('a', 'read_page')], stepCalls: [early], text: null }),
+    result({ stepCalls: [stepCall('s2', later)], text: null }),
+  ]);
+  const tools = fine();
+  const loop = await runToolLoop(turn, tools, { ...request, step }, noop);
+  expect(tools.calls).toEqual(['read_page']);
+  expect(loop).toMatchObject({ outcome: 'ended', turns: 2, reported: { input: later } });
+  expect(requests[1]?.messages.slice(-2)).toEqual([
+    { role: 'tool', callId: 'a', verb: 'read_page', output: { fine: true }, isError: false },
+    {
+      role: 'step',
+      callId: 's1',
+      output: { problems: ['report again after reading the results of your other tool calls'] },
+      isError: true,
+    },
+  ]);
+}
+
 describe('PE-5 a step tool the run answers itself', () => {
+  it(
+    'PE-5 a report sent with other tool calls waits until their results are read',
+    reportWithReadsDeferred,
+  );
+
   it('PE-5 a valid step call ends the loop and reports its input', stepCallEnds);
 
   it(
