@@ -80,6 +80,48 @@ describe('WB-11 the human action', () => {
   });
 });
 
+describe('the quiet human action', () => {
+  const quiet = { ...approve, label: 'Confirm', value: 'confirm_task', quiet: true };
+
+  it('a quiet human action is a soft Kindle row button with an accessible name and visible focus', async () => {
+    const document = await dom(jsx(HumanActionButton, quiet));
+    const button = found(document.querySelector('button'));
+    expect(button.getAttribute('type')).toBe('submit');
+    expect(button.textContent).toBe('Confirm');
+    expect(classesOf(button)).toEqual(
+      expect.arrayContaining([
+        'h-size-4',
+        'bg-human-soft',
+        'text-human-text',
+        'border-human-line',
+        'focus-visible:outline-2',
+        'outline-accent-text',
+      ]),
+    );
+    expect(classesOf(button)).not.toContain('bg-human');
+    expect(classesOf(button)).not.toContain('h-size-5');
+  });
+
+  it('a refused quiet human action cannot submit and shows its closed reason beside it', async () => {
+    const document = await dom(
+      jsx(HumanActionButton, { ...quiet, disabledReason: 'not_task_confirmer' }),
+    );
+    const button = found(document.querySelector('button'));
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    const reason = found(document.getElementById(found(button.getAttribute('aria-describedby'))));
+    expect(reason.textContent).toBe('Not task confirmer');
+    expect(`${button.outerHTML}${reason.outerHTML}`).not.toMatch(redClass);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'the quiet human action text meets 4.5:1 on the soft Kindle fill in %s',
+    (theme) => {
+      expect(contrast(theme, 'human-text', 'human-soft')).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
 describe('the human action, refused or escaped', () => {
   it('a human action without a refusal has no description', async () => {
     const document = await dom(jsx(HumanActionButton, { ...approve, disabledReason: null }));

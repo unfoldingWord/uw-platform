@@ -220,6 +220,9 @@ describe('closed sets added for v0.2.0', () => {
       'web_page',
       'search_result',
       'flight_offer',
+      'transcript',
+      'chat_message',
+      'calendar_text',
     ]);
   });
 

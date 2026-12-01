@@ -21,6 +21,7 @@ function withPlanted(planted: Readonly<Record<string, string>>): SourceFiles {
 }
 
 const builderFile = 'apps/uw-platform/runs/prompts.ts';
+const assistPrompts = 'apps/uw-platform/comms/assist/prompt.ts';
 const bodies = 'apps/uw-platform/runs/bodies.ts';
 const promptSource = 'apps/uw-platform/runs/prompt-source.ts';
 const sneakCall = 'apps/uw-platform/runs/sneak-review.ts';
@@ -29,7 +30,7 @@ const sneakCache = 'apps/uw-platform/runs/verdict-cache.ts';
 
 describe('UC-4 the tree passes the untrusted content check', () => {
   it('UC-4 finds the prompt builders where they are, and every one takes outside text wrapped', () => {
-    expect(promptBuilderFiles(real)).toEqual([builderFile]);
+    expect(promptBuilderFiles(real)).toEqual([assistPrompts, builderFile]);
     expect(buildersTakingOutsideText(real)).toEqual([]);
     expect(unwrappedBuilderCalls(real)).toEqual([]);
     expect(forgedWrappers(real)).toEqual([]);
@@ -58,6 +59,10 @@ const unwrapped = [
   "export const p = scoutPrompt({ ...source, context: await callCore(core, 'list_stories', { query }) });",
   'export const p = workPrompt({ ...source, prompts: review.findings });',
   'export const p = workPrompt({ ...source, prompts: await sql`select title from gh_issues` });',
+  'export const p = linkPrompt({ ...source, transcript: transcript.bodyMd });',
+  "export const p = linkPrompt({ ...source, transcript: await callCore(core, 'read_transcript', { pageId }) });",
+  "export const p = actionsPrompt({ ...source, transcript: await callCore(core, 'read_conversation', { pageId }) });",
+  "export const p = linkPrompt({ ...source, calendar: await callCore(core, 'read_meeting', { pageId }) });",
 ];
 
 const wrapped = [
@@ -65,6 +70,7 @@ const wrapped = [
   "export const p = workPrompt({ ...source, title: untrusted({ source: 'issue_body', itemId, text: issue.title }) });",
   'export const p = workPrompt(promptSourceOf(read, item.itemId));',
   'const facts = await ports.githubFacts.pullRequest(ref);\nexport const p = workPrompt(source);',
+  "export const p = linkPrompt({ ...source, transcript: untrusted({ source: 'transcript', itemId: null, text: page.bodyMd }) });",
 ];
 
 describe('UC-4 the check fails on a planted call with an unwrapped outside read', () => {

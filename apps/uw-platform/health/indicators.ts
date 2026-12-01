@@ -9,6 +9,7 @@ import { INGEST_QUEUE_KEY } from '../queue/consumer.ts';
 import { readWatermark, type Watermark } from '../queue/watermarks.ts';
 import type { Timers } from '../timers.ts';
 import type { HubHealth } from './hub.ts';
+import { commsIndicators } from './comms-indicators.ts';
 
 const DATABASE_AMBER_MS = 500;
 export const DATABASE_TIMEOUT_MS = 2000;
@@ -128,11 +129,22 @@ export async function healthReport(
 ): Promise<HealthReport> {
   const commit = commitOf(env);
   const kernel = handle ? platformKernel(handle) : null;
-  const [database, queue, liveHub] = await Promise.all([
+  const [database, queue, liveHub, comms] = await Promise.all([
     databaseIndicator(handle, probe),
     queueIndicator(env, handle, probe),
     probe.hubHealth(env, kernel, probe.timers),
+    commsIndicators(env, handle, {
+      at: new Date(probe.clock()),
+      within: (work) => withTimeout(work, probe.timers),
+    }),
   ]);
-  const indicators = [commitIndicator(commit), database, queue, liveHub, ...secretsIndicators(env)];
+  const indicators = [
+    commitIndicator(commit),
+    database,
+    queue,
+    liveHub,
+    ...secretsIndicators(env),
+    ...comms,
+  ];
   return { status: overallStatus(indicators), commit, indicators };
 }

@@ -1,10 +1,11 @@
 import type { Executor } from '@uw/db/client';
 import { createLogger, type LogSink } from '@uw/core/log';
-import type { Notifier, Wake } from '@uw/harness';
+import type { ChannelNotice, Notifier, Wake } from '@uw/harness';
 import type { NotifyConfig } from './config.ts';
 import { pushTo } from './push/send.ts';
 import { pushStore } from './push/store.ts';
 import type { PushTransport } from './push/transport.ts';
+import { announceTo } from './zulip/announce.ts';
 import type { ZulipPoster } from './zulip/post.ts';
 import { postTo } from './zulip/send.ts';
 
@@ -17,9 +18,9 @@ export type NotifierDeps = {
   readonly commit: string;
 };
 
-function loggerFor(deps: NotifierDeps, wake: Wake) {
+function loggerFor(deps: NotifierDeps, sent: Wake | ChannelNotice) {
   return createLogger(
-    { traceId: wake.traceId, commit: deps.commit, route: 'notifier', principal: null },
+    { traceId: sent.traceId, commit: deps.commit, route: 'notifier', principal: null },
     deps.sink,
   );
 }
@@ -41,6 +42,12 @@ export function platformNotifier(deps: NotifierDeps): Notifier {
       );
       const [push, posted] = await Promise.all([pushes, zulip]);
       return { push, zulip: posted };
+    },
+    announce: async (notice) => {
+      const logger = loggerFor(deps, notice);
+      return announceTo({ config: deps.config, poster: deps.zulip, logger }, notice).catch(
+        () => 'dropped' as const,
+      );
     },
   };
 }

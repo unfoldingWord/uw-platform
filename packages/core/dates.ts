@@ -17,7 +17,9 @@ export function formatDate(instant: Date): IsoDate {
 export function parseDate(text: string): Date {
   const parsed = isoDateSchema.safeParse(text);
   if (!parsed.success) {
-    throw new RangeError(`parseDate accepts only YYYY-MM-DD, got ${JSON.stringify(text)}`);
+    throw new RangeError(
+      `parseDate accepts only an ISO calendar date such as 2026-01-31, got ${JSON.stringify(text)}`,
+    );
   }
   return new Date(`${parsed.data}T00:00:00.000Z`);
 }
@@ -152,4 +154,14 @@ export function daysAfterDate(day: string, days: number): IsoDate {
 
 export function weekdayOfDate(day: string): number {
   return parseDate(day).getUTCDay();
+}
+
+const WALL_CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function zonedClockInstant(date: string, time: string, timeZone: string): Date | null {
+  const day = isoDateSchema.safeParse(date);
+  const clock = WALL_CLOCK.exec(time);
+  if (!day.success || clock === null || !knownTimeZone(timeZone)) return null;
+  const minuteOfDay = Number(clock[1]) * HOUR_MINUTES + Number(clock[2]);
+  return zonedInstant(day.data, minuteOfDay, timeZone);
 }

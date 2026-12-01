@@ -22,6 +22,7 @@ import { pushRoutes } from './notify/routes.ts';
 import { teamRoutes } from './people/routes.ts';
 import { observe, serverTiming } from './observe.ts';
 import { mountCollections } from './collections/routes.ts';
+import { commsRoutes, commsScreenRoutes } from './comms/routes.ts';
 import { mountKnowledgeBase } from './pages/routes.ts';
 import { mountExports } from './pdf/routes.ts';
 import { storyRoutes, storyScreenRoutes } from './stories/routes.ts';
@@ -29,7 +30,7 @@ import { requestLogger } from './request-logger.ts';
 import { viewRoutes } from './views/routes.tsx';
 import { notFound } from './views/screens/not-found.tsx';
 
-function mountContent(app: Hono<AppEnv>): void {
+function mountContent(app: Hono<AppEnv>, deps: AppDeps): void {
   mountKnowledgeBase(app);
   mountCollections(app);
   mountCrosswalk(app);
@@ -42,6 +43,8 @@ function mountContent(app: Hono<AppEnv>): void {
   app.route('/team-charts', teamChartScreenRoutes());
   app.route('/api/stories', storyRoutes());
   app.route('/stories', storyScreenRoutes());
+  app.route('/api/comms', commsRoutes(deps));
+  app.route('/meetings', commsScreenRoutes());
 }
 
 function mountPersonCommands(app: Hono<AppEnv>, deps: AppDeps): void {
@@ -79,7 +82,7 @@ export function createApp(
   mountPersonCommands(app, deps);
   app.route('/api/agents', agentRoutes(deps));
   app.route('/api/credentials', credentialRoutes(deps));
-  mountContent(app);
+  mountContent(app, deps);
   app.route('/api/push', pushRoutes());
   app.route('/api/harness', harnessRoutes(deps, person));
   app.route('/mcp', mcpRoutes(deps));

@@ -22,6 +22,7 @@ import { parentRefusal } from './parents.ts';
 import { embedsItself, rebuildLinks, resolveBody } from './links.ts';
 import { provenanceOf, type ExternalWriter } from './provenance.ts';
 import { REPLAY_INDEX, replayOf } from './replay.ts';
+import { isTranscript, refusedTranscriptChange, transcriptFixed } from './transcript-fixed.ts';
 import { checkFrontmatter } from './validate.ts';
 
 export { readPage, readPageIn, toPage } from './page-row.ts';
@@ -135,6 +136,7 @@ export async function snapshotBy(
 }
 
 function conflictReason(error: unknown): ErrorReason | null {
+  if (refusedTranscriptChange(error)) return 'transcript_fixed';
   if (pgErrorCode(error) !== UNIQUE_VIOLATION) return null;
   const constraint = pgConstraint(error);
   if (constraint === PAGE_PRIMARY_KEY) return 'page_exists';
@@ -193,6 +195,7 @@ export function createPage(
 
 function reservedType(type: string): PageRefusal | null {
   if (type === ISSUE_MIRROR) return issueMirror;
+  if (isTranscript(type)) return transcriptFixed;
   return writtenByItsRow(type) ? collectionRow : null;
 }
 
@@ -464,6 +467,7 @@ export function ordinaryEditStatus(
   return (stored) => {
     const wanted = requested(stored);
     if (stored.type === ISSUE_MIRROR) return issueMirror;
+    if (isTranscript(stored.type)) return transcriptFixed;
     if (actor.kind !== 'person' && isGatedType(stored.type)) return gatedForAgents;
     if (returnsToSuggested(stored.type, stored.status, wanted)) return 'suggested';
     return activates(stored.type, stored.status, wanted) ? activationRequired : wanted;

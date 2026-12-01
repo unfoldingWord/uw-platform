@@ -195,6 +195,33 @@ export const screens: readonly ScreenEntry[] = [
     file: 'apps/uw-platform/views/screens/team-charts.tsx',
     path: '/team-charts',
   },
+  { name: 'meetings', file: 'apps/uw-platform/views/screens/meetings.tsx', path: '/meetings' },
+  {
+    name: 'meeting-new',
+    file: 'apps/uw-platform/views/screens/meeting-new.tsx',
+    path: '/meetings/new',
+  },
+  {
+    name: 'meeting-links',
+    file: 'apps/uw-platform/views/screens/meeting-links.tsx',
+    path: '/meetings/links',
+  },
+  {
+    name: 'suggested-tasks',
+    file: 'apps/uw-platform/views/screens/suggested-tasks.tsx',
+    path: '/meetings/suggested',
+  },
+  { name: 'intake', file: 'apps/uw-platform/views/screens/intake.tsx', path: '/meetings/intake' },
+  {
+    name: 'comms-channels',
+    file: 'apps/uw-platform/views/screens/comms-channels.tsx',
+    path: '/meetings/channels',
+  },
+  {
+    name: 'comms-settings',
+    file: 'apps/uw-platform/views/screens/comms-settings.tsx',
+    path: '/meetings/settings',
+  },
   {
     name: 'assistant',
     file: 'apps/uw-platform/views/screens/assistant.tsx',

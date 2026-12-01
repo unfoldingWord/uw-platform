@@ -52,6 +52,9 @@ export const untrustedSourceSchema = z.enum([
   'web_page',
   'search_result',
   'flight_offer',
+  'transcript',
+  'chat_message',
+  'calendar_text',
 ]);
 export const gateDecisionSchema = z.enum(['approve', 'reject', 'take_over', 'override']);
 export const personStatusSchema = z.enum(['active', 'pending', 'disabled']);

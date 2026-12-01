@@ -24,6 +24,8 @@ import {
   policyFrontmatterSchema,
 } from './policies.ts';
 import { impactStoryFrontmatterSchema } from './stories.ts';
+import { intakeFrontmatterSchema } from './comms.ts';
+import { meetingFrontmatterSchema, transcriptFrontmatterSchema } from './meetings.ts';
 
 const text = z.string().min(1).max(2000);
 const distinct = <T>(values: readonly T[]) => new Set(values).size === values.length;
@@ -195,6 +197,13 @@ export const pageTypeRegistry = {
     offlineEligibility: 'never',
     agentSuggests: true,
   },
+  meeting: { frontmatter: meetingFrontmatterSchema, ...internalSync },
+  transcript: {
+    frontmatter: transcriptFrontmatterSchema,
+    classification: 'internal',
+    offlineEligibility: 'never',
+  },
+  intake: { frontmatter: intakeFrontmatterSchema, ...internalSync },
 } as const satisfies Record<PageType, PageTypeDefinition>;
 
 const byType = new Map<string, PageTypeDefinition>(Object.entries(pageTypeRegistry));

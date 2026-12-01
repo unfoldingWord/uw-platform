@@ -28,7 +28,8 @@
     "testing/turn-script.ts",
     "testing/chart-app.ts",
     "testing/story-app.ts",
-    "testing/story-exports.ts"
+    "testing/story-exports.ts",
+    "testing/comms-pages.ts"
   ],
   "exclude": ["node_modules"]
 }

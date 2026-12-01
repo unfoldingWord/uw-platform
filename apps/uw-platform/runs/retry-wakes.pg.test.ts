@@ -26,6 +26,7 @@ function recordingNotifier(wakes: Wake[]): Notifier {
       wakes.push(wake);
       return { push: [], zulip: 'not_posted' };
     },
+    announce: async () => 'not_posted',
   };
 }
 
