@@ -91,6 +91,7 @@ export const rowReadRules = {
   assistant_zulip_bots: ownerOnly,
   story_consents: areaRecord,
   story_consent_history: areaRecord,
+  channel_checks: managedRecord,
 } as const satisfies Readonly<Record<string, RowReadRule>>;
 
 export type RestrictedTable = keyof typeof rowReadRules;

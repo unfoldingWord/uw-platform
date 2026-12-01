@@ -60,8 +60,9 @@ async function insertStage(connectionString: string, stage: string): Promise<str
 
 async function asRoleWithoutCreateRole(server: string, target: string): Promise<string> {
   const role = `uw_migrator_${randomBytes(4).toString('hex')}`;
+  const secret = randomBytes(16).toString('hex');
   const database = new URL(target).pathname.slice(1);
-  await query(server, `CREATE ROLE ${role} LOGIN NOCREATEROLE NOSUPERUSER`);
+  await query(server, `CREATE ROLE ${role} LOGIN NOCREATEROLE NOSUPERUSER PASSWORD '${secret}'`);
   await query(
     server,
     `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'uw_app') THEN CREATE ROLE uw_app NOLOGIN; END IF; END $$`,
@@ -70,7 +71,7 @@ async function asRoleWithoutCreateRole(server: string, target: string): Promise<
   await query(target, `GRANT CREATE, USAGE ON SCHEMA public TO ${role}`);
   const asRole = new URL(target);
   asRole.username = role;
-  asRole.password = '';
+  asRole.password = secret;
   return asRole.toString();
 }
 

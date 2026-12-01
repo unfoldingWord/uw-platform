@@ -21,6 +21,7 @@ const CONFIRMABLE: ReadonlySet<string> = new Set([
   'policy',
   'charter',
   'decision',
+  'intake',
 ]);
 
 const ACTIVATED_BY_COMMAND: ReadonlyMap<string, string> = new Map([

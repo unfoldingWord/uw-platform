@@ -9,6 +9,9 @@ const properNouns: ReadonlySet<string> = new Set([
   'unfoldingWord',
   'Access',
   'Cloudflare',
+  'Zoom',
+  'Google',
+  'Calendar',
 ]);
 const emoji = /\p{Extended_Pictographic}/u;
 const scannedFiles = [

@@ -1,0 +1,7 @@
+{
+  "command": "set_meeting_entity",
+  "requestId": "00000000-0000-4000-8000-000000254900",
+  "meetingPageId": "00000000-0000-4000-8000-000000254001",
+  "entityPageId": "00000000-0000-4000-8000-000000254002",
+  "applyToSeries": true
+}

@@ -7,11 +7,16 @@ export type ZulipConfig = {
   readonly site: string;
   readonly botEmail: string;
   readonly apiKey: string;
+  readonly botUserId?: number | null;
   readonly channels: ReadonlyMap<JdArea, string>;
 };
 
 const channelsSchema = z.record(jdAreaSchema, z.string().min(1).max(60));
 const emailSchema = z.email();
+const userIdSchema = z
+  .string()
+  .regex(/^[1-9]\d{0,14}$/)
+  .transform(Number);
 
 function channelsOf(text: string | undefined): ReadonlyMap<JdArea, string> | null {
   if (text === undefined) return null;
@@ -36,5 +41,6 @@ export function zulipConfigOf(env: Bindings): ZulipConfig | null {
   const channels = channelsOf(env.ZULIP_CHANNELS);
   if (site === null || !botEmail.success || channels === null) return null;
   if (apiKey.length < 1 || apiKey.length > 200) return null;
-  return { site, botEmail: botEmail.data, apiKey, channels };
+  const botUserId = userIdSchema.safeParse(env.ZULIP_BOT_USER_ID).data ?? null;
+  return { site, botEmail: botEmail.data, apiKey, botUserId, channels };
 }

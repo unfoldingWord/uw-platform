@@ -764,6 +764,88 @@ _Avoid_: image privacy, photo tier
 One line of the append-only `story_uses` log: which story, at which version, went into which channel, by which kind of rendering (a markdown export, a PDF of a page or a binder, an agent read), where, by whom and when. Every story expression with a day told counts as a use too. A page's Print as PDF is a use at `platform`. Withdrawing consent drops the story to `internal` and answers with every recorded use and every expression, the **withdrawal report**; a stored PDF that drew the story into a wider channel can no longer be downloaded.
 _Avoid_: view (that is a page view), impression, citation
 
+## Comms
+
+**Meeting**:
+A page of type `meeting`: its body is the agenda and the notes, and its calendar facts (times, organizer, attendees, the entity it serves and its Zoom and calendar ids) live beside it in the `meetings` table, never in its frontmatter, so no page save can edit them into authority. The meeting page shows those facts, its recording, transcript, decisions and tasks, assembled when it is read (ADR 0059).
+_Avoid_: call, event (that is a calendar event), session
+
+**Transcript**:
+A page of type `transcript`: one speaker turn per line, `**<label>** [hh:mm:ss] text`, written once from Zoom's transcript of a meeting and never changed; line N is the stable reference to what was said. Only the speaker mapping in its frontmatter and its status can change, and the database refuses any change to its body or type (ADR 0061).
+_Avoid_: minutes (those are the meeting page's notes), captions, log
+
+**Recording**:
+One file Zoom recorded for a meeting, audio or video, copied into the platform's file store under a 4 GiB cap: a row of `meeting_recordings` with its state (`pending`, `copying`, `stored`, `too_large`, `failed`, `not_wired`). A stored recording never changes; one too large stays in Zoom. It is never a page file.
+_Avoid_: video (alone, audio is a recording too), attachment, media
+
+**Calendar event**:
+One event of a watched calendar, mirrored by its event id into the `calendar_events` read model with its attendees. A private event is never stored. Calendar times win over the meeting's own.
+_Avoid_: meeting (that is the page), appointment, invite
+
+**Withheld event**:
+A calendar event row whose details the platform no longer holds, because the event turned private, came without a valid time, or a complete full scan no longer listed it: its summary, links, organizer, attendees and Zoom id are blank, and nothing new is derived from it. What its meeting already captured stays (ADR 0062).
+_Avoid_: deleted event, hidden event, redacted event
+
+**Calendar walk**:
+One sync of a watched calendar from its first page to the page that carries a new sync token, possibly over several runs: claimed by one run at a time under a lease, with its page cursor saved after every page. A second run on a claimed calendar is busy and moves nothing (ADR 0062).
+_Avoid_: pass (alone), job, crawl
+
+**Full scan**:
+A calendar walk that lists the whole calendar with no sync token, started by a 410 or by the nightly job. Only a complete full scan withdraws the rows it did not list; a partial one withdraws nothing (ADR 0062).
+_Avoid_: full sync, resync (alone), reindex
+
+**Watched calendar**:
+A Google calendar an area admin has asked the platform to follow: a row of `calendar_sources` with its area, an optional default entity and the person watching it, whose re-read grants the sync acts under. A watcher who loses write pauses it.
+_Avoid_: calendar subscription, calendar feed, integration
+
+**Zulip channel**:
+The Zulip stream mapped to a JD area, where the bot posts and reads. Not a render channel (that is where a story rendering is seen).
+_Avoid_: stream (Zulip's older word), channel (alone, outside Comms code)
+
+**Topic link**:
+The link between one page and one Zulip topic in its area's Zulip channel: a row of `page_topic_links`. A page topic never contains `/`, so it can never take a harness item's Zulip topic.
+_Avoid_: thread link, binding, subscription
+
+**Channel notice**:
+What the platform posts to a Zulip topic: one fixed sentence from a closed registry and a link, never a title, a body or a credential (ADR 0058). Sent through the notifier's `announce`.
+_Avoid_: message, post (alone), notification (that is a wake)
+
+**Chat filing**:
+One bot-addressed Zulip message with a word (`task`, `intake`, `idea`, `decision`, `action`, `help`) and what came of it: a row of the append-only `chat_filings` table with the message id and outcome, never the message text. The bot files suggestions only; nothing is decided from chat (ADR 0057).
+_Avoid_: bot command (alone), chat message, slash command
+
+**Capture**:
+A `decision` or `action` line from chat, or a transcript line, written to its linked page under `## Decisions` or `## Action items`: an edit of an open page, or a review set on a gated one.
+_Avoid_: quote, clip, import
+
+**Certain join**:
+A link between a meeting and a calendar event, a Zoom meeting, a series or an entity that follows from ids alone (an event's page id, a Zoom meeting id within two hours, an agenda link, a series, a calendar's default entity, a topic link), made with no model and run unattended.
+_Avoid_: match, auto-link, heuristic
+
+**Link suggestion**:
+A proposed link from a meeting to the entity it serves, made by the correlator or an agent: a row of `meeting_link_suggestions` with its confidence in basis points and why. At 8500 or more the correlator's link applies with an Undo; from 5000 it waits for a person; an agent's always waits. Accepted, rejected and undone are final.
+_Avoid_: recommendation, guess, correlation (alone)
+
+**Correlator**:
+The persona the meeting assist run speaks as when it proposes links and action items, run only on a person's request, with no tools.
+_Avoid_: matcher, linker bot, assistant
+
+**Intake item**:
+A page of type `intake` with `kind: 'request'`: something asked of an area, filed from chat, the web or an agent, always `suggested` until a person confirms or retires it.
+_Avoid_: ticket, request page, issue
+
+**Idea**:
+An intake item with `kind: 'idea'`: a parking-lot thought, filed and confirmed the same way.
+_Avoid_: suggestion (that is a status or a review set), proposal
+
+**Conversation**:
+The comments on one page, in order, wherever they were written: the web, the MCP surface or a bot-addressed message in the page's linked Zulip topic. Each turn says where it came from (`via`). Zulip stays the record of the chat; only addressed messages become turns.
+_Avoid_: thread (alone), discussion, chat
+
+**Channel drift**:
+A difference between the people who may read an area and the members of its Zulip channel, found nightly or on request and kept in the restricted `channel_checks` table, whose names only area admins read. The platform reports it and never changes membership.
+_Avoid_: sync error, mismatch, membership sync
+
 ## What GitHub says
 
 **GitHub facts**:

@@ -35,14 +35,17 @@ type BucketMetadata = { readonly contentType?: string };
 type BucketObject = {
   arrayBuffer(): Promise<ArrayBuffer>;
   readonly httpMetadata?: BucketMetadata;
+  readonly body?: ReadableStream<Uint8Array>;
+  readonly size?: number;
 };
+type BucketRange = { readonly offset: number; readonly length?: number };
 export type FilesBucket = {
   put(
     key: string,
-    value: Uint8Array,
+    value: Uint8Array | ReadableStream<Uint8Array>,
     options?: { readonly httpMetadata?: BucketMetadata },
   ): Promise<unknown>;
-  get(key: string): Promise<BucketObject | null>;
+  get(key: string, options?: { readonly range?: BucketRange }): Promise<BucketObject | null>;
   delete(key: string): Promise<unknown>;
 };
 
@@ -98,6 +101,21 @@ export type PdfExportBinding = {
   create(options: { readonly id: string; readonly params: PdfExportStart }): Promise<unknown>;
 };
 type MeasureRunStart = { readonly runId: string; readonly traceId: string };
+type MeetingArtifactsStart = {
+  readonly zoomMeetingUuid: string;
+  readonly meetingPageId: string | null;
+  readonly traceId: string;
+};
+type MeetingAssistStart = {
+  readonly meetingPageId: string;
+  readonly requesterId: string;
+  readonly want: 'links' | 'tasks' | 'both';
+  readonly requestId: string;
+  readonly traceId: string;
+};
+type StartBinding<Params> = {
+  create(options: { readonly id: string; readonly params: Params }): Promise<unknown>;
+};
 type MeasureRunBinding = {
   create(options: { readonly id: string; readonly params: MeasureRunStart }): Promise<unknown>;
 };
@@ -183,6 +201,9 @@ export type Bindings = {
   GITHUB_APP_INSTALLATION_ID?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
   GOOGLE_ASSISTANT_OU?: string;
+  GOOGLE_CALENDAR_PUSH_URL?: string;
+  GOOGLE_CALENDAR_WATCH_TOKEN?: string;
+  GOOGLE_SERVICE_ACCOUNT_KEY?: string;
   GOOGLE_WORKSPACE_ADMIN_SUBJECT?: string;
   GOOGLE_WORKSPACE_DOMAIN?: string;
   GOOGLE_WORKSPACE_KEY?: string;
@@ -192,6 +213,8 @@ export type Bindings = {
   INGEST_DLQ?: QueueProducer<unknown>;
   MEASURE_RUN?: MeasureRunBinding;
   MEASURE_SANDBOX?: MeasureContainerNamespace;
+  MEETING_ARTIFACTS?: StartBinding<MeetingArtifactsStart>;
+  MEETING_ASSIST?: StartBinding<MeetingAssistStart>;
   OPENAI_API_KEY?: string;
   PAGE_DRAFT?: DraftNamespace;
   PDF_EXPORT?: PdfExportBinding;
@@ -211,8 +234,12 @@ export type Bindings = {
   ZULIP_ADMIN_EMAIL?: string;
   ZULIP_BOT_API_KEY?: string;
   ZULIP_BOT_EMAIL?: string;
+  ZULIP_BOT_USER_ID?: string;
   ZULIP_CHANNELS?: string;
   ZULIP_SITE?: string;
+  ZOOM_ACCOUNT_ID?: string;
+  ZOOM_CLIENT_ID?: string;
+  ZOOM_CLIENT_SECRET?: string;
 };
 
 const UNKNOWN_COMMIT = 'unknown';

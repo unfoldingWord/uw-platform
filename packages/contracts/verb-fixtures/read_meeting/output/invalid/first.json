@@ -1,0 +1,23 @@
+{
+  "meeting": {
+    "pageId": "00000000-0000-4000-8000-000000254001",
+    "title": "Weekly sync",
+    "jdArea": "30-39",
+    "startsAt": "2026-11-20T15:00:00Z",
+    "endsAt": "2026-11-20T15:30:00Z",
+    "timeZone": null,
+    "organizerPersonId": null,
+    "attendees": [
+      {
+        "email": "a@example.org"
+      }
+    ],
+    "entityPageId": null,
+    "calendarSummary": null,
+    "recording": null,
+    "transcriptPageId": null,
+    "decisions": [],
+    "tasks": [],
+    "links": []
+  }
+}

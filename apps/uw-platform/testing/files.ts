@@ -1,5 +1,12 @@
 import type { FilesBucket } from '../env.ts';
 
+async function bytesOf(value: Uint8Array | ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  if (value instanceof Uint8Array) return Uint8Array.from(value);
+  const chunks: number[] = [];
+  for await (const chunk of value) chunks.push(...chunk);
+  return Uint8Array.from(chunks);
+}
+
 type Held = { readonly bytes: Uint8Array; readonly contentType: string | undefined };
 
 export function memoryBucket(): FilesBucket {
@@ -7,7 +14,7 @@ export function memoryBucket(): FilesBucket {
   return {
     put: async (key, value, options) => {
       held.set(key, {
-        bytes: Uint8Array.from(value),
+        bytes: await bytesOf(value),
         contentType: options?.httpMetadata?.contentType,
       });
     },

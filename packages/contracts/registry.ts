@@ -61,6 +61,7 @@ import * as closedSets from './closed-sets.ts';
 import { collectionSchemaRegistry } from './collection-registry.ts';
 import { measureSchemaRegistry } from './measure-registry.ts';
 import { storySchemaRegistry } from './story-registry.ts';
+import { commsSchemaRegistry } from './comms-registry.ts';
 import {
   commandNameSchema,
   commandSchema,
@@ -240,6 +241,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   ...assistantAccountSchemaRegistry,
   ...measureSchemaRegistry,
   ...storySchemaRegistry,
+  ...commsSchemaRegistry,
   ...chartSchemaRegistry,
   command: commandSchema,
   'command-name': commandNameSchema,

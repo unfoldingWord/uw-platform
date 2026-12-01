@@ -11,7 +11,14 @@ import { systemTimers, type Timers } from '../timers.ts';
 import { DATABASE_TIMEOUT_MS, overallStatus } from './indicators.ts';
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
-const indicatorNames = ['commit', 'database', 'queue', 'live_hub'];
+const indicatorNames = [
+  'commit',
+  'database',
+  'queue',
+  'live_hub',
+  'zulip_channels',
+  'calendar_sync',
+];
 
 function handleWithPing(ping: () => Promise<void>): DatabaseHandle {
   return {

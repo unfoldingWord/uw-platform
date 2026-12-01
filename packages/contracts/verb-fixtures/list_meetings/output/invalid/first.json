@@ -1,0 +1,14 @@
+{
+  "meetings": [
+    {
+      "pageId": "00000000-0000-4000-8000-000000254001",
+      "title": "Weekly sync",
+      "startsAt": "2026-11-20T15:00:00Z",
+      "endsAt": "2026-11-20T15:30:00Z",
+      "jdArea": "30-39",
+      "entityPageId": null,
+      "recordingState": "lost",
+      "transcriptPageId": null
+    }
+  ]
+}

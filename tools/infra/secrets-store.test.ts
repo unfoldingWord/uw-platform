@@ -198,6 +198,8 @@ describe('#160 each Worker binds only the secrets it reads, declared in infra', 
     expect(ingest.map((entry) => entry.binding)).toEqual([
       'STORE_GITHUB_WEBHOOK_SECRET',
       'STORE_ZULIP_WEBHOOK_TOKEN',
+      'STORE_ZOOM_WEBHOOK_SECRET',
+      'STORE_GOOGLE_CALENDAR_CHANNEL_TOKEN',
     ]);
   });
 
