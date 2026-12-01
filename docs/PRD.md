@@ -465,17 +465,22 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 | Stage | Software delivery | Build, Measure, Learn | Worked by | Leaves on |
 |---|---|---|---|---|
 | Package | backlog issue | goal, strategy, data | a person | nothing |
-| Scope | premise verified | niche identification | Builder (scout step) | checks |
-| Plan | plan approved | product tuning | Builder | checks |
-| Build | commits to a pull request | asset package | Builder | checks |
-| Check | CI and review verdict | brand and policy checks | CI and Reviewer | checks |
+| Scope | premise verified | niche identification | Builder (scout step) | checks: the premise holds |
+| Plan | plan approved | product tuning | Builder (plan step) | checks: a plan is attached |
+| Build | commits to a pull request | asset package | Builder (build step) | checks: a declared pull request |
+| Check | CI and review verdict | brand and policy checks | CI and Reviewer | checks: CI green and the head approved |
 | Ship | merge, tag, deploy | deploy to channels | a person | human approval |
 | Validate | deploy watched | collect feedback | the platform, Iterate | checks |
 | Close | issue closed, learning | analyze, compare | Iterate, a person | checks, with a learning |
 
 - **Three templates.** Software delivery and the Build, Measure, Learn product flywheel share the eight stages with different names, workers and connectors. A third, check-only, has Check and Ship alone, for a repository that wants review and a gated merge without the rest.
 - **A stage is a row, not code.** Each stage declares who may pick up there (nobody, agents allowed, agents automatic), its work-in-progress limit, its instructions page, its exit gate (`none`, `checks`, `human_approval`), the validators its checks run, the **connector** that fires when an item leaves it, and the stages it feeds besides the next one.
-- **Loop edges are data.** Close feeds Scope (the regular tweak). Validate feeds Package (the occasional tweak), which always needs a person.
+- **One stage, one step.** Between Package and Ship each stage has one step and one exit check, and an item is in one stage at a time, worked by that stage's run; runs on one item never overlap (#274). In the software template:
+  - **Scope:** the Builder scouts and submits, writing no code. It leaves when a readable `holds` verdict is recorded.
+  - **Plan:** the Builder writes a plan page linked to the item (#276). It leaves when the plan is attached; a workflow may switch this stage to a person's approval in its stage rules.
+  - **Build:** the Builder works on the item's branch and opens or updates the pull request. It leaves when the pull request is named, its head pushed and its declaration parses.
+  - **Check:** the Reviewer reviews. It leaves when the workflow's required checks are green on the head and a Reviewer identity approved that head. The exit checks read the same facts as the ship rule, so the two cannot disagree (#275).
+- **Loop edges are data.** Close feeds Scope (the regular tweak). Validate feeds Package (the occasional tweak), which always needs a person. Check feeds Build: an item whose checks are red or whose review round found real or plausible defects goes back to Build to be worked again, and after the third round it goes to a person instead (#277).
 - **Phases.** The four Build, Measure, Learn brackets (Product Package, Build Package, Deploy Package, Iterate) group the stages on the Flow view.
 - **Editing a workflow.** An area admin creates a workflow from a template, giving it a name, one of their areas and an optional GitHub repository. Stages change only through a private draft that is checked as a whole and published as one change; others see who is editing. Stage rules (pickup, exit, limit, instructions, checks) can also be changed in place when no draft is open. A workflow has a title a person reads and a key that never changes.
 - **Changing template.** A check-only workflow can take the software template; items in Check and Ship keep their stage. No other template change is allowed.
@@ -524,13 +529,16 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 
 - **A persona is a page.** Its frontmatter names its identity, owner, workflow, toolset, run shape, engine, model, pinned provider, budget and capability; its body is its instructions. A persona drafted by an agent lands suggested.
 - **Activation is a person's.** Only an area admin activates a persona. Activation checks that every verb in the toolset exists and is within the creator's grants, runs a dry run, then makes the page active. A missing verb opens one item on the software workflow to build it; a forbidden verb is refused outright.
-- **Builder** works Scope to Build. Its run is read, scout, work, submit. The scout step verifies the item's premise against current code and data; a premise that does not hold stops the item with a reason, and held premises are counted. Work lands on the item's own branch in a pull request that declares what it closes, risks and touches, and its risk tier and domains.
+- **A run uses the activated version.** Activation records the page version it activated, and runs use that version's instructions. A newer version, however it was written, changes nothing until a person activates it; the persona's page shows that it is waiting (#271).
+- **A page says what to judge; the code says how to report it.** Persona and skill pages hold the role, judgement, strictness and domain knowledge. Any format the code reads from an agent (the scout and review verdicts, the pull request's `harness` declaration, risk-tier names) is defined once in code and given to the agent by the step prompt; no page restates it, and activation refuses one that does (#272).
+- **Builder** works Scope to Build, one stage per run: scout at Scope, plan at Plan, work at Build. The scout step verifies the item's premise against current code and data; a premise that does not hold stops the item with a reason, and held premises are counted. Work lands on the item's own branch in a pull request that declares what it closes, risks and touches, and its risk tier and domains.
 - **Reviewer** works Check under its own identity, distinct from Builder's on the platform and on GitHub. Its default engine is the always-on routed tier. Its findings reach the pull request as a GitHub review on the head, each finding weighted real, plausible or theoretical. A verdict of only theoretical findings is recorded and is not a review round. After three rounds the item goes to a person. A second Reviewer on a different provider supplies the second approval high items need. A persona line sets how strict approval is.
 - **Iterate** works Validate and Close on the product flywheel. It reads measurements, proposes a revision in which every claim carries an evidence label, and routes it along a loop edge. It runs unattended only under a delegation.
-- **Scout** is a step inside Builder's run, not a persona.
+- **Scout** is a step of Builder's run at Scope, not a persona. No other run scouts.
+- **An answer the platform cannot read is not a verdict.** When a scout or review answer carries no verdict the code can read, the run asks once more. If it still cannot be read, the item goes to a person with that reason, recorded apart from a held premise and never counted as one; an unreadable review never counts as a review of the head (#269, #270).
 - **Learnings and skills** are page types. A learning carries a confidence, an as-of date, what it supersedes and a review date; a newer learning that supersedes a live one flags the contradiction. Stale inferred and assumed learnings are listed on Health.
 - **A person can refute a finding.** Refutations feed a refute rate for each Reviewer, shown on its page and on Health.
-- **The agent's page** shows its job card (its actions in plain words, where it runs, engine, model, budget, instructions) and its dashboard: runs, spend, escalations, refusals, writes, last play-by-plays and the delegations it runs under.
+- **The agent's page** shows its job card (its actions in plain words, where it runs, engine, model, budget, instructions) and its dashboard: runs, spend, escalations, refusals, writes, last play-by-plays and the delegations it runs under. Beside the instructions it shows, read-only, the step prompts the platform gives its runs, read from the same source the runs use (#273).
 
 #### GitHub facts and intake
 
@@ -701,6 +709,13 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | PE-6 | Reviewer has its own identity; three review rounds hand the item to a person. | Must |
 | PE-7 | Iterate reads measurements and routes a labelled revision along a loop edge. | Must |
 | PE-8 | Learning and skill pages land suggested from an agent, track supersession, and feed the stale-learning indicator. | Must |
+| PE-9 | A hosted run does only its stage's step; only the Scope run scouts; runs on one item never overlap. | Must |
+| PE-10 | Each stage between Package and Ship has an exit check for its own result, and a failed Check sends the item back to Build within the three-round limit. | Must |
+| PE-11 | The Builder writes a plan page at Plan, which the Build run reads. | Must |
+| PE-12 | An unreadable scout or review answer is asked for once more, then goes to a person, recorded apart from a held premise. | Must |
+| PE-13 | A run uses the persona version a person activated. | Must |
+| PE-14 | Formats the code reads from an agent are defined once in code and never restated in a page. | Must |
+| PE-15 | The persona's page shows its runs' step prompts read-only. | Should |
 
 **Proof (DX)**
 
