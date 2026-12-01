@@ -56,6 +56,10 @@ describe('PE-14 a page that restates a format is found', () => {
   it.each([
     ['the scout block label', 'End your answer with a fenced `harness-scout` block.'],
     ['the review block label', 'Open with a `harness-verdict` block.'],
+    ['the review label in a bare instruction', 'End your answer with harness-verdict.'],
+    ['the review label after open with', 'Open with harness-verdict'],
+    ['the scout label in a bare instruction', 'Start your answer with harness-scout.'],
+    ['the declaration after open with', 'Open the body with the `harness` declaration.'],
     ['a declaration fence', '```harness\ncloses: #1\n```'],
     ['a risk tier line', 'Write this:\nrisk_tier: <low, medium or high>'],
     ['a fenced declaration', 'Its body opens with a fenced `harness` declaration.'],
@@ -76,7 +80,6 @@ describe('PE-14 a page that restates a format is found', () => {
     ['a key named in judgement', 'Check that changes to `risk_tier` have tests.'],
     ['a verdict word named in judgement', 'Prefer request_changes over a silent approve.'],
     ['the declaration named in judgement', 'Read the `harness` declaration before you judge risk.'],
-    ['a block named in judgement', 'The parser for harness-verdict lives in the github module.'],
   ])('%s is not found', (_name, text) => {
     expect(restatedFormats(text)).toEqual([]);
     expect(restatedFormatMessage([])).toBeNull();

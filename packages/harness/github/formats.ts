@@ -130,21 +130,27 @@ function fenceMarkers(lines: readonly string[]): readonly string[] {
   );
 }
 
-function namedAsBlock(text: string, label: string): boolean {
+const formatOnlyLabels = [scoutFormat.label, verdictFormat.label];
+const directiveLead = /\bwith(?: (?:a|an|the))?(?: fenced)?$/u;
+
+function directiveAt(text: string, at: number, end: number): boolean {
+  const before = text
+    .slice(Math.max(0, at - 24), at)
+    .replace(/`/gu, '')
+    .trimEnd();
+  const after = text.slice(end).replace(/^`/u, '');
+  return before.endsWith('fenced') || directiveLead.test(before) || /^ block\b/u.test(after);
+}
+
+function labelUsed(text: string, label: string): boolean {
   let from = 0;
   for (;;) {
     const at = text.indexOf(label, from);
     if (at < 0) return false;
     const end = at + label.length;
     const whole = !wordCharacter.test(text.charAt(at - 1)) && !wordCharacter.test(text.charAt(end));
-    const before = text
-      .slice(Math.max(0, at - 9), at)
-      .replace(/`/gu, '')
-      .trimEnd();
-    const after = text.slice(end).replace(/^`/u, '');
-    if (whole && (before.endsWith('fenced') || /^ block\b/u.test(after))) {
-      return true;
-    }
+    const anywhere = formatOnlyLabels.some((only) => only === label);
+    if (whole && (anywhere || directiveAt(text, at, end))) return true;
     from = end;
   }
 }
@@ -188,7 +194,7 @@ export function restatedFormats(text: string): readonly string[] {
   const lines = linesOf(read);
   const found = [
     ...fenceMarkers(lines),
-    ...labels.filter((label) => namedAsBlock(read, label)),
+    ...labels.filter((label) => labelUsed(read, label)),
     ...keyMarkers(read, lines),
     ...weightMarkers(read, lines),
   ];
