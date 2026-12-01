@@ -171,6 +171,8 @@ export const errorReasonSchema = z.enum([
   'expression_decided',
   'program_not_found',
   'comment_exists',
+  'skill_file_unreadable',
+  'skill_field_unsupported',
 ]);
 
 export const refusalSchema = z.object({

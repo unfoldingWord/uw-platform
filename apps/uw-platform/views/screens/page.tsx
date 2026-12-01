@@ -25,7 +25,8 @@ import {
   type PolicyReading,
   type PolicyTarget,
 } from '../../pages/policy-reading.ts';
-import { ConfirmControl, confirmable } from '../parts/confirm-control.tsx';
+import { confirmable } from '../parts/confirm-control.tsx';
+import { PageControls, type PageControlsShown } from '../parts/page-controls.tsx';
 import { PolicyFormsSection } from '../parts/policy-forms.tsx';
 import { pendingSuggestions, type PendingSuggestion } from '../../pages/suggestions.ts';
 import { pendingReviewSets, type PendingReviewSet } from '../../pages/review-sets.ts';
@@ -279,6 +280,17 @@ function dashboardBody(shown: ShownPage, extras: Extras) {
   );
 }
 
+function controlsOf(shown: ShownPage, extras: Extras): PageControlsShown {
+  const isPerson = extras.reader.kind === 'person';
+  return {
+    page: shown.page,
+    canEdit: shown.canEdit,
+    isPerson,
+    at: extras.at,
+    refused: extras.refused,
+  };
+}
+
 const bodies: ReadonlyMap<string, (shown: ShownPage, extras: Extras) => Child> = new Map([
   ['dashboard', dashboardBody],
 ]);
@@ -304,11 +316,7 @@ function body(shown: ShownPage, extras: Extras) {
       </div>
       {extras.typed}
       {category === null ? null : <Pager category={category} previous={previous} next={next} />}
-      <ConfirmControl
-        page={page}
-        shown={confirmable(page, shown.canEdit, extras.reader.kind === 'person')}
-        refused={extras.refused}
-      />
+      <PageControls shown={controlsOf(shown, extras)} />
       <PolicyFormsSection
         forms={
           extras.policy === null

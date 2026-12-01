@@ -133,6 +133,7 @@ async function learningRows(scope: ListScope): Promise<readonly PlaneRow[]> {
     .filter((page) => can(actor, 'read', { kind: 'area', area: page.jdArea }, scope.at))
     .map((page) => ({
       harnessId: null,
+      pageId: page.id,
       cells: { title: page.title, confidence: confidenceOf(page), 'review by': reviewBy(page) },
     }));
 }
@@ -149,6 +150,7 @@ async function contradictionRows(scope: ListScope): Promise<readonly PlaneRow[]>
     .filter((page) => can(actor, 'read', { kind: 'area', area: page.jdArea }, scope.at))
     .map((page) => ({
       harnessId: null,
+      pageId: page.id,
       cells: { title: page.title, confidence: confidenceOf(page), 'as of': asOfOf(page) },
     }));
 }

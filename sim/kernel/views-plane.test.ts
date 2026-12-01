@@ -130,6 +130,7 @@ async function staleLearnings(scene: PlaneWorld): Promise<void> {
     confidence: 'inferred',
     'review by': '2026-08-30',
   });
+  expect(rows[0]?.pageId).toBe('00000000-0000-4000-8000-000000008201');
 }
 
 async function readableRowsOnly(scene: PlaneWorld): Promise<void> {
@@ -168,6 +169,10 @@ async function contradictions(scene: PlaneWorld): Promise<void> {
   expect(rows.map((row) => row.cells)).toEqual([
     { title: 'Contradiction 1', confidence: 'observed', 'as of': '2026-09-11' },
     { title: 'Contradiction 3', confidence: 'observed', 'as of': '2026-09-13' },
+  ]);
+  expect(rows.map((row) => row.pageId)).toEqual([
+    '00000000-0000-4000-8000-000000008211',
+    '00000000-0000-4000-8000-000000008213',
   ]);
   const viewer = await simPerson(scene.world, 8, [
     { role: 'viewer', scopeKind: 'jd_area', scopeArea: '80-89' },

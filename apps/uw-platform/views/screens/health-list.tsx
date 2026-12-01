@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { formatInstant } from '@uw/core/dates';
 import { formatCount, formatMoney } from '@uw/core/money';
-import type { PlaneIndicator } from '@uw/harness';
+import type { PlaneIndicator, PlaneRow } from '@uw/harness';
 import { fieldLabel } from '@uw/ui/components/field.tsx';
 import { Kpi } from '@uw/ui/components/kpi.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
@@ -13,7 +13,8 @@ import type { AppEnv } from '../../deps.ts';
 import { sweepsBacking } from '../../health/agent-plane.ts';
 import { renderScreen, screenKernel, screenRefusal, type ScreenKernel } from '../parts/frame.tsx';
 import { indicatorText, statusOf } from '../parts/health-words.ts';
-import { healthPath } from '../parts/paths.ts';
+import { healthPath, pagePath } from '../parts/paths.ts';
+import { pageLink } from '../parts/page-shown.ts';
 import { moduleCodes } from '../parts/names.ts';
 import { notFound } from './not-found.tsx';
 import { titleCased, pageNames } from '../parts/names.ts';
@@ -54,13 +55,24 @@ function cellText(value: string | number | null): string {
   return typeof value === 'number' ? formatCount(value) : value;
 }
 
+function cellOf(row: PlaneRow, key: string, value: string | number | null): Child {
+  if (key !== 'title' || row.pageId === undefined) return cellText(value);
+  return (
+    <a href={pagePath(row.pageId)} class={pageLink}>
+      {cellText(value)}
+    </a>
+  );
+}
+
 async function planeListing(screen: ScreenKernel, indicator: PlaneIndicator): Promise<Listing> {
   const rows = await screen.kernel.views.planeList(screen.caller, indicator, { at: screen.at });
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row.cells)))];
   return {
     columns: keys.map((key) => ({ key, label: reasonText(key) })),
     rows: rows.map((row) =>
-      Object.fromEntries(Object.entries(row.cells).map(([key, value]) => [key, cellText(value)])),
+      Object.fromEntries(
+        Object.entries(row.cells).map(([key, value]) => [key, cellOf(row, key, value)]),
+      ),
     ),
   };
 }

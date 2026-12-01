@@ -114,6 +114,8 @@ export type { DelegationCommands, GrantInput } from './delegations/commands.ts';
 export { grantableFor } from './delegations/capability.ts';
 export type { GateCommands } from './gates/commands.ts';
 export type { ActivatedPersona } from './personas/types.ts';
+export { readSkillFile, skillFileText, splitSkillFile } from './skills/skill-file.ts';
+export type { SkillFileRead, SkillFrontmatter } from './skills/skill-file.ts';
 export type { PersonaDashboard, PersonaRunSummary } from './views/persona.ts';
 export type { DelegatedMergeList, DelegatedMergeRow } from './views/delegated-merges.ts';
 export type { Decided, DecideInput } from './gates/decide.ts';

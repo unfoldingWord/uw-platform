@@ -361,11 +361,11 @@ A learning whose `supersedes` names a learning that is not retired. The flag `co
 _Avoid_: conflict, clash, override
 
 **Stale learning**:
-A `suggested` or `active` learning labelled `assumed` or `inferred` whose review date (`review_by`, else `as_of` plus 90 days) has passed. Counted by the `stale_learnings` indicator and listed by the stale-confidence report.
+A `suggested` or `active` learning labelled `assumed` or `inferred` whose review date (`review_by`, else `as_of` plus 90 days) has passed. Counted by the `stale_learnings` indicator and listed by the stale-confidence report, each row linked to its page. On an active one a person with `write` on its area says it **still holds** (`reconfirm_learning`: `confirmed`, as of today, reviewed again in 90 days) or **retires** it (`retire_learning`).
 _Avoid_: expired learning, outdated, old
 
 **Skill**:
-A page of type `skill`: a procedure in the agentskills.io format that any compliant runner can load. Per-stage instructions pages are skills. The **synced harness skill** is checked into the repo so a local session knows the flow.
+A page of type `skill`: a procedure in the agentskills.io format that any compliant runner can load. Per-stage instructions pages are skills. A skill page downloads as its **SKILL.md** file, and a SKILL.md whose frontmatter holds only `name` and `description` can be added as a suggested skill page. The **synced harness skill** is checked into the repo so a local session knows the flow.
 _Avoid_: prompt, playbook, instructions (as a noun; an instructions page is a skill)
 
 **Measurement**:

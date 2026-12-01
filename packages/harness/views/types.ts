@@ -198,6 +198,7 @@ export type PlaneIndicator =
   | 'held_by_agent';
 export type PlaneRow = {
   readonly harnessId: string | null;
+  readonly pageId?: string;
   readonly cells: Readonly<Record<string, string | number | null>>;
 };
 export const PLANE_LIMIT = 5000;

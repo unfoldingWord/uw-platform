@@ -123,3 +123,27 @@ export function SelectField(props: {
     </Labelled>
   );
 }
+
+export function FileField(props: {
+  readonly name: string;
+  readonly label: string;
+  readonly scope: string;
+  readonly accept: string;
+  readonly hint?: string;
+}) {
+  const id = domId('field', props.name, props.scope);
+  const hintId = hintIdOf(props);
+  return (
+    <Labelled id={id} label={props.label}>
+      <input
+        id={id}
+        type="file"
+        name={props.name}
+        accept={props.accept}
+        aria-describedby={hintId}
+        class={`${control} py-2 text-sm`}
+      />
+      <Hint id={hintId} text={props.hint} />
+    </Labelled>
+  );
+}

@@ -105,6 +105,11 @@ export const screens: readonly ScreenEntry[] = [
     path: '/wiki/policies/new',
   },
   {
+    name: 'new-skill',
+    file: 'apps/uw-platform/views/screens/new-skill.tsx',
+    path: '/wiki/skills/new',
+  },
+  {
     name: 'page-manage',
     file: 'apps/uw-platform/views/screens/page-manage.tsx',
     path: '/pages/:pageId/manage',

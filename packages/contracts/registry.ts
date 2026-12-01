@@ -124,6 +124,8 @@ import {
 } from './outcomes.ts';
 import {
   confirmPageCommandSchema,
+  reconfirmLearningCommandSchema,
+  retireLearningCommandSchema,
   createPageCommandSchema,
   frontmatterSchema,
   commentPageCommandSchema,
@@ -307,6 +309,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   'create-page-command': createPageCommandSchema,
   'update-page-command': updatePageCommandSchema,
   'confirm-page-command': confirmPageCommandSchema,
+  'reconfirm-learning-command': reconfirmLearningCommandSchema,
+  'retire-learning-command': retireLearningCommandSchema,
   'page-entry': pageEntrySchema,
   'page-list-query': pageListQuerySchema,
   'page-list-reply': pageListReplySchema,

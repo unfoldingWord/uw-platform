@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commandNames, commandSchema, harnessCommandSchemas } from './commands.ts';
-import { confirmPageCommandSchema } from './pages.ts';
+import {
+  confirmPageCommandSchema,
+  reconfirmLearningCommandSchema,
+  retireLearningCommandSchema,
+} from './pages.ts';
 import { platformCommandNameSchema } from './platform-commands.ts';
 
 function validBody(name: string): Record<string, unknown> {
@@ -195,5 +199,20 @@ describe('activation, measurement and confirmation bodies', () => {
       false,
     );
     expect(platformCommandNameSchema.safeParse('confirm_page').success).toBe(true);
+  });
+
+  it('PE-17 takes reconfirm_learning and retire_learning with the page and the version the person read, and nothing else', () => {
+    const cases = [
+      ['reconfirm_learning', reconfirmLearningCommandSchema],
+      ['retire_learning', retireLearningCommandSchema],
+    ] as const;
+    for (const [command, schema] of cases) {
+      const base = { command, requestId, pageId, expectedVersion: 2 };
+      expect(schema.safeParse(base).success).toBe(true);
+      expect(schema.safeParse(without(base, 'expectedVersion')).success).toBe(false);
+      expect(schema.safeParse({ ...base, expectedVersion: 0 }).success).toBe(false);
+      expect(schema.safeParse({ ...base, confidence: 'confirmed' }).success).toBe(false);
+      expect(platformCommandNameSchema.safeParse(command).success).toBe(true);
+    }
   });
 });
