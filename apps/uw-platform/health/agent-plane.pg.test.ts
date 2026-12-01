@@ -114,6 +114,7 @@ const cappedTotals: PlaneTotals = {
   },
   agentWrites: { count: PLANE_LIMIT, capped: true },
   staleLearnings: { count: PLANE_LIMIT, capped: true },
+  contradictions: { count: 0, capped: false },
   reviewerRefutes: {
     tallies: [
       {
@@ -157,6 +158,7 @@ const cappedReadings = [
   ],
   ['agent_writes', 'amber', 'at least 5,000 events by agents in 24 hours'],
   ['stale_learnings', 'amber', 'at least 5,000 past their review date'],
+  ['contradictions', 'ok', '0 contradict a learning that is not retired'],
   ['github_sweep', 'not_configured', 'No repositories installed'],
   [
     'reviewer_refutes',

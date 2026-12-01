@@ -4,6 +4,7 @@ import {
   capabilityWordSchema,
   engineSchema,
   evidenceLabelSchema,
+  learningKindSchema,
   learningSourceSchema,
   runShapeSchema,
   type Classification,
@@ -49,6 +50,8 @@ export const learningFrontmatterSchema = z.strictObject({
   contradicts: z.boolean().default(false),
   source: learningSourceSchema.default('platform'),
   pull_request: pullRequestRefSchema.nullable().default(null),
+  kind: learningKindSchema.default('lesson'),
+  modifies: z.array(z.uuid()).max(20).refine(distinct, 'each decision once').default([]),
 });
 
 export const personaFrontmatterSchema = z.strictObject({

@@ -341,15 +341,23 @@ One row of `gate_decisions`: a person's approve, reject, take over or override a
 _Avoid_: approval (that is one kind of decision), sign-off, review
 
 **Learning**:
-A page of type `learning`: a measured fact or working rule with a confidence label (`observed`, `confirmed`, `inferred`, `assumed`), an as-of date and what it supersedes Close refuses an item that attaches neither a learning nor a signed `nothing_learned`.
+A page of type `learning`: a measured fact or working rule with a confidence label (`observed`, `confirmed`, `inferred`, `assumed`), an as-of date, what it supersedes, its **learning kind** and the decision pages it **modifies** (`modifies`, each a decision the writer can read). Close refuses an item that attaches neither a learning nor a signed `nothing_learned`.
 _Avoid_: note, insight, lesson, memory (the plan's phrase is institutional memory; a learning is one unit of it)
+
+**Learning kind**:
+Where a learning came from: `lesson` (the default), `post_mortem`, `audit_finding` or `pivot`. A post-mortem, an audit finding or a pivot is filed once, as a learning linked to the decision it modifies.
+_Avoid_: category (that is a JD category), type (that is the page type)
+
+**Learning tier**:
+How close a learning in `resolve_context` sits to the item: `item` (a child of the item's page), `stage` (a child of the stage's instructions page) or `area` (any other learning of the harness's area). Learnings are answered by tier, then newest first.
+_Avoid_: level (that is a policy's), risk tier, cascade tier
 
 **Confirmation**:
 A person turning a `suggested` learning, skill, policy, charter or decision page `active` at the version they read, with `write` on its area. Agents cannot confirm. A persona is not confirmed but activated.
 _Avoid_: approval (that is a gate decision), activation (that is for personas), sign-off
 
 **Contradiction**:
-A learning whose `supersedes` names a learning that is not retired. The flag `contradicts` sits on the newer learning, derived by the page writer on every write; the older one carries no mark.
+A learning whose `supersedes` names a learning that is not retired. The flag `contradicts` sits on the newer learning, derived by the page writer on every write; the older one carries no mark. A live learning flagged `contradicts` whose superseded learning is still not retired is counted by the `contradictions` indicator and marked on its page until the older one is retired.
 _Avoid_: conflict, clash, override
 
 **Stale learning**:

@@ -165,6 +165,7 @@ export type PagesGateway = {
   readonly read: {
     facts(pageIds: readonly string[]): Promise<readonly PageFacts[]>;
     staleLearnings(today: string, limit: number): Promise<readonly PageFacts[]>;
+    contradictions(limit: number): Promise<readonly PageFacts[]>;
     platformFor(jdArea: string): Promise<PageFacts | null>;
     skillsFor(jdArea: string): Promise<readonly PageTitle[]>;
     personasOf(harnessId: string): Promise<readonly PageFacts[]>;

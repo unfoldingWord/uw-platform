@@ -37,6 +37,8 @@ export const intakeViaSchema = z.enum(['import', 'kickstart', 'enqueue_epic']);
 export const findingWeightSchema = z.enum(['real', 'plausible', 'theoretical']);
 export const approveAtSchema = z.enum(['zero_findings', 'no_real_or_plausible']);
 export const learningSourceSchema = z.enum(['platform', 'external']);
+export const learningKindSchema = z.enum(['lesson', 'post_mortem', 'audit_finding', 'pivot']);
+export const learningTierSchema = z.enum(['item', 'stage', 'area']);
 
 export const untrustedSourceSchema = z.enum([
   'pr_diff',
@@ -98,6 +100,8 @@ export type FindingWeight = z.infer<typeof findingWeightSchema>;
 export type ApproveAt = z.infer<typeof approveAtSchema>;
 export type UntrustedSource = z.infer<typeof untrustedSourceSchema>;
 export type LearningSource = z.infer<typeof learningSourceSchema>;
+export type LearningKind = z.infer<typeof learningKindSchema>;
+export type LearningTier = z.infer<typeof learningTierSchema>;
 export type GateDecision = z.infer<typeof gateDecisionSchema>;
 export type PersonStatus = z.infer<typeof personStatusSchema>;
 export type PrincipalKind = z.infer<typeof principalKindSchema>;

@@ -42,6 +42,7 @@ async function everyIndicator(world: BoardWorld): Promise<void> {
     'Gate refusals this week',
     'Agent writes today',
     'Stale learnings',
+    'Contradictions',
     'GitHub sweep',
     'Reviewer refute rate',
     'Silence alarm',

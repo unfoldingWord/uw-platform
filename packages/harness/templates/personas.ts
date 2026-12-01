@@ -76,7 +76,7 @@ function skill(slug: string, description: string, sections: readonly string[]): 
 
 const builderSections = [
   '## Read',
-  'Read the item, its package pages and the stage instructions with `resolve_context`.',
+  'Read the item with `resolve_context`: the decisions first, since they bind the work, then the policies, the learnings, the stage instructions and the package pages.',
   '',
   '## Scout',
   'Verify the premise against the current code and data before you change anything. Say it does not hold when the item is stale, already done or should not be worked as written, and give the reason in one line. Report it in the form your step asks for.',

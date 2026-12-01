@@ -138,6 +138,7 @@ export const errorReasonSchema = z.enum([
   'export_limit_reached',
   'sections_missing',
   'applies_to_not_found',
+  'decision_not_found',
   'suggestion_not_found',
   'suggestion_decided',
   'suggestion_changed',

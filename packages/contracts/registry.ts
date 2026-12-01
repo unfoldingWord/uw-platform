@@ -406,6 +406,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   'finding-weight': closedSets.findingWeightSchema,
   'untrusted-source': closedSets.untrustedSourceSchema,
   'learning-source': closedSets.learningSourceSchema,
+  'learning-kind': closedSets.learningKindSchema,
+  'learning-tier': closedSets.learningTierSchema,
   'bot-authors': botAuthorsSchema,
   'provider-id': providerIdSchema,
   'model-id': modelIdSchema,

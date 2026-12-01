@@ -1,6 +1,6 @@
 import { declarationInstructions } from '@uw/harness';
 import { entityMeasures } from '../../measures/entity-measures.ts';
-import { contextPages } from '../../pages/context.ts';
+import { contextPages, decisionLearnings } from '../../pages/context.ts';
 import { contextDecisions } from '../../pages/decisions.ts';
 import { contextPolicies, policyChainFor } from '../../pages/policies.ts';
 import { callerOf, type VerbContext } from '../context.ts';
@@ -47,14 +47,15 @@ export const resolveContext = gatedHandler({
     const policies = await contextPolicies(db, principal, chain, at, invalid('policy'));
     const decisions = await contextDecisions(db, principal, chain, at, invalid('decision'));
     const measures = await entityMeasures({ db, actor: principal, at }, scope.itemPageId);
+    const modified = await decisionLearnings(db, principal, decisions, asked, at);
     return {
       status: 'accepted',
       output: {
+        decisions: [...modified],
+        policies: [...policies],
+        learnings: [...pages.learnings],
         instructions: pages.instructions,
         package: [...pages.package],
-        learnings: [...pages.learnings],
-        policies: [...policies],
-        decisions: [...decisions],
         measures: [...measures],
         formats: { declaration: declarationInstructions().join('\n') },
       },

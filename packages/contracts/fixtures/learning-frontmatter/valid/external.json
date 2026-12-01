@@ -8,5 +8,7 @@
     "repo": "unfoldingWord/tc-admin-app",
     "number": 7
   },
-  "contradicts": false
+  "contradicts": false,
+  "kind": "lesson",
+  "modifies": []
 }

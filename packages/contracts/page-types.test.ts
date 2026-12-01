@@ -165,6 +165,31 @@ describe('the learning contradiction flag', () => {
   });
 });
 
+describe('PE-16 a learning names its kind and the decisions it modifies', () => {
+  const learning = { confidence: 'observed', as_of: '2026-10-01', supersedes: [], review_by: null };
+  const decision = '00000000-0000-4000-8000-000000000a01';
+
+  it('PE-16 is a lesson modifying nothing by default', () => {
+    expect(learningFrontmatterSchema.parse(learning)).toMatchObject({
+      kind: 'lesson',
+      modifies: [],
+    });
+  });
+
+  it('PE-16 takes a post-mortem, an audit finding or a pivot and each decision once', () => {
+    for (const kind of ['lesson', 'post_mortem', 'audit_finding', 'pivot']) {
+      expect(learningFrontmatterSchema.safeParse({ ...learning, kind }).success).toBe(true);
+    }
+    expect(learningFrontmatterSchema.safeParse({ ...learning, kind: 'retro' }).success).toBe(false);
+    const twice = { ...learning, modifies: [decision, decision] };
+    expect(learningFrontmatterSchema.safeParse(twice).success).toBe(false);
+    const named = learningFrontmatterSchema.parse({ ...learning, modifies: [decision] });
+    expect(named.modifies).toEqual([decision]);
+    const notIds = { ...learning, modifies: ['decision-one'] };
+    expect(learningFrontmatterSchema.safeParse(notIds).success).toBe(false);
+  });
+});
+
 describe('a knowledge page is filed in a category', () => {
   const filed = { jd_category: '61' };
 

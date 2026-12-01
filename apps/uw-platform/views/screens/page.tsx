@@ -79,6 +79,7 @@ import { withViews } from '../parts/view-embed.tsx';
 import { withPanels } from '../parts/dashboard-panels.tsx';
 import { measureParts } from '../parts/measure-section.tsx';
 import { storyParts } from '../parts/story-section.tsx';
+import { learningParts } from '../parts/learning-section.tsx';
 import type { Principal } from '@uw/core/principal';
 import { shownPerson, shownText, Who, type Reading } from '../parts/person.tsx';
 import { commitOf } from '../../env.ts';
@@ -400,6 +401,7 @@ async function storedExtras(
       <>
         {await measureParts(database.db, screen, page)}
         {await storyParts(database.db, screen, page)}
+        {await learningParts(database.db, screen, page)}
       </>
     ),
     openComments: await openComments(database.db, page.id),

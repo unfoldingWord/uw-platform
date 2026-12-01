@@ -178,6 +178,7 @@ export type PlaneTotals = {
   };
   readonly agentWrites: { readonly count: number; readonly capped: boolean };
   readonly staleLearnings: { readonly count: number; readonly capped: boolean };
+  readonly contradictions: { readonly count: number; readonly capped: boolean };
   readonly reviewerRefutes: {
     readonly tallies: readonly KeyedRefuteTally[];
     readonly capped: boolean;
@@ -190,6 +191,7 @@ export type PlaneIndicator =
   | 'gate_refusals_week'
   | 'agent_writes'
   | 'stale_learnings'
+  | 'contradictions'
   | 'reviewer_refutes'
   | 'silence_alarm'
   | 'held_by_person'

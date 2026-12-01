@@ -3,7 +3,13 @@ import { closeEmbeddedTemplate } from '@uw/db/embedded';
 import { readAllEvents, type PlaneIndicator } from '@uw/harness';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readSpend, simAgent, simCaller, simPerson, simSeenHead } from '../fixtures.ts';
-import { planeStart, planeWorld, seedPlaneLearnings, type PlaneWorld } from '../plane.ts';
+import {
+  planeStart,
+  planeWorld,
+  seedPlaneContradictions,
+  seedPlaneLearnings,
+  type PlaneWorld,
+} from '../plane.ts';
 import { gatesWorld, type GatesWorld } from '../views.ts';
 import { createWorld, type World } from '../world.ts';
 
@@ -154,6 +160,22 @@ async function readableRowsOnly(scene: PlaneWorld): Promise<void> {
   );
 }
 
+async function contradictions(scene: PlaneWorld): Promise<void> {
+  await seedPlaneContradictions(scene.world);
+  const { contradictions: found } = await totalsOf(scene.world);
+  expect(found).toEqual({ count: 2, capped: false });
+  const rows = await listOf(scene.world, scene.admin, 'contradictions');
+  expect(rows.map((row) => row.cells)).toEqual([
+    { title: 'Contradiction 1', confidence: 'observed', 'as of': '2026-09-11' },
+    { title: 'Contradiction 3', confidence: 'observed', 'as of': '2026-09-13' },
+  ]);
+  const viewer = await simPerson(scene.world, 8, [
+    { role: 'viewer', scopeKind: 'jd_area', scopeArea: '80-89' },
+  ]);
+  const seen = await listOf(scene.world, viewer, 'contradictions');
+  expect(seen.map((row) => row.cells['title'])).toEqual(['Contradiction 1']);
+}
+
 describe('the agent plane', () => {
   it("WB-10 spend totals this month's metered cost apart from the subscription tokens reported", () =>
     inPlane(spendThisMonth));
@@ -165,6 +187,8 @@ describe('the agent plane', () => {
     inPlane(agentWrites));
   it('WB-10 stale learnings are assumed or inferred learnings past their review date', () =>
     inPlane(staleLearnings));
+  it('PE-8 contradictions count live learnings whose superseded learning is still not retired', () =>
+    inPlane(contradictions));
   it('WB-10 a drill-through list keeps only rows the caller can read', () =>
     inPlane(readableRowsOnly));
 });

@@ -38,6 +38,7 @@ const planeIndicators: ReadonlySet<string> = new Set<PlaneIndicator>([
   'gate_refusals_week',
   'agent_writes',
   'stale_learnings',
+  'contradictions',
   'reviewer_refutes',
   'silence_alarm',
   'held_by_person',

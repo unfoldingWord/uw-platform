@@ -56,9 +56,7 @@ async function staleLearnings(
 ): Promise<readonly PageFacts[]> {
   const day = isoDateSchema.safeParse(today);
   if (!day.success) throw new RangeError(`today is a calendar date, not ${today}`);
-  if (!Number.isInteger(limit) || limit < 1 || limit > maxLearnings) {
-    throw new RangeError(`a learning read holds 1 to ${maxLearnings} pages, not ${limit}`);
-  }
+  learningLimit(limit);
   const reviewBy = sql`coalesce(${dateField('review_by')}, ${dateField('as_of')} + 90)`;
   const rows = await executor
     .select(factColumns)
@@ -69,6 +67,34 @@ async function staleLearnings(
         ne(pages.status, 'retired'),
         inArray(sql`${pages.frontmatter}->>'confidence'`, ['assumed', 'inferred']),
         sql`${reviewBy} < ${day.data}::date`,
+      ),
+    )
+    .orderBy(asc(pages.id))
+    .limit(limit);
+  return rows.map(toFacts);
+}
+
+function learningLimit(limit: number): void {
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxLearnings) {
+    throw new RangeError(`a learning read holds 1 to ${maxLearnings} pages, not ${limit}`);
+  }
+}
+
+const STRING_IDS = '$[*] ? (@.type() == "string")';
+
+async function contradictions(executor: AnyExecutor, limit: number): Promise<readonly PageFacts[]> {
+  learningLimit(limit);
+  const superseded = sql`jsonb_path_query_array(${pages.frontmatter} -> 'supersedes', ${STRING_IDS}::jsonpath)`;
+  const stillLive = sql`EXISTS (SELECT 1 FROM ${pages} AS older WHERE older.type = 'learning' AND older.status <> 'retired' AND ${superseded} @> jsonb_build_array(older.id::text))`;
+  const rows = await executor
+    .select(factColumns)
+    .from(pages)
+    .where(
+      and(
+        eq(pages.type, 'learning'),
+        ne(pages.status, 'retired'),
+        sql`${pages.frontmatter} -> 'contradicts' = 'true'::jsonb`,
+        stillLive,
       ),
     )
     .orderBy(asc(pages.id))
@@ -157,6 +183,7 @@ export function bindPages(executor: AnyExecutor): PagesGateway {
         return factsWhere(executor, inArray(pages.id, [...pageIds]));
       },
       staleLearnings: (today, limit) => staleLearnings(executor, today, limit),
+      contradictions: (limit) => contradictions(executor, limit),
       platformFor: (jdArea) => platformFor(executor, jdArea),
       skillsFor: (jdArea) => skillsFor(executor, jdArea),
       personasOf: (harnessId) => personasOf(executor, harnessId),

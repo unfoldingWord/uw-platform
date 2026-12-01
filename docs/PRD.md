@@ -536,7 +536,7 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 - **Iterate** works Validate and Close on the product flywheel. It reads measurements, proposes a revision in which every claim carries an evidence label, and routes it along a loop edge. It runs unattended only under a delegation.
 - **Scout** is a step of Builder's run at Scope, not a persona. No other run scouts.
 - **An answer the platform cannot read is not a verdict.** When a scout or review answer carries no verdict the code can read, the run asks once more. If it still cannot be read, the item goes to a person with that reason, recorded apart from a held premise and never counted as one; an unreadable review never counts as a review of the head (#269, #270).
-- **Learnings and skills** are page types. A learning carries a confidence, an as-of date, what it supersedes and a review date; a newer learning that supersedes a live one flags the contradiction. Stale inferred and assumed learnings are listed on Health.
+- **Learnings and skills** are page types. A learning carries a confidence, an as-of date, what it supersedes, a review date, a kind and the decisions it modifies; a newer learning that supersedes a live one flags the contradiction, marked on its page and counted on Health until the older one is retired. Stale inferred and assumed learnings are listed on Health.
 - **A person can refute a finding.** Refutations feed a refute rate for each Reviewer, shown on its page and on Health.
 - **The agent's page** shows its job card (its actions in plain words, where it runs, engine, model, budget, instructions) and its dashboard: runs, spend, escalations, refusals, writes, last play-by-plays and the delegations it runs under. Beside the instructions it shows, read-only, the step prompts the platform gives its runs, read from the same source the runs use (#273).
 
@@ -669,7 +669,7 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | WB-7 | The decision works at phone width and the app is installable. | Must |
 | WB-8 | The play-by-play reads every event with its actor; subscription rows never show money. | Must |
 | WB-9 | Today ranks gates, then lapsed delegations, then failed runs. | Must |
-| WB-10 | Health's agent plane counts spend, runs, delegations, refusals, agent writes and stale learnings, each with its query. | Must |
+| WB-10 | Health's agent plane counts spend, runs, delegations, refusals, agent writes, stale learnings and contradictions, each with its query. | Must |
 | WB-11 | One token system and one set of shell parts; nothing is drawn twice. | Must |
 | WB-12 | Every screen works in light and dark at phone width, with visible focus and accessible names. | Must |
 
@@ -708,7 +708,7 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | PE-5 | Builder is a page; a premise that does not hold stops the item and is counted. | Must |
 | PE-6 | Reviewer has its own identity; three review rounds hand the item to a person. | Must |
 | PE-7 | Iterate reads measurements and routes a labelled revision along a loop edge. | Must |
-| PE-8 | Learning and skill pages land suggested from an agent, track supersession, and feed the stale-learning indicator. | Must |
+| PE-8 | Learning and skill pages land suggested from an agent, track supersession, feed the stale-learning and contradictions indicators, and a superseded learning drops out of `resolve_context`. | Must |
 | PE-9 | A hosted run does only its stage's step; only the Scope run scouts; runs on one item never overlap. | Must |
 | PE-10 | Each stage between Package and Ship has an exit check for its own result, and a failed Check sends the item back to Build within the three-round limit. | Must |
 | PE-11 | The Builder writes a plan page at Plan, which the Build run reads. | Must |
@@ -716,6 +716,7 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | PE-13 | A run uses the persona version a person activated. | Must |
 | PE-14 | Formats the code reads from an agent are defined once in code and never restated in a page. | Must |
 | PE-15 | The persona's page shows its runs' step prompts read-only. | Should |
+| PE-16 | A learning names its kind and the decisions it modifies, each a live decision the writer can read; each page links the other, and `resolve_context` answers decisions first with the active learnings that modify them. | Must |
 
 **Proof (DX)**
 
@@ -1322,13 +1323,13 @@ Issue: #153, #154, #155; the quarterly access review under #203. Rules: ADR 0015
 
 **Institutional memory.** The organization that compounds, not the one that re-learns.
 
-- A **decision** page records context, decision and consequences. It is the first thing an agent searches.
-- A **learning** is a working rule or a measured fact, with a confidence (observed, confirmed, inferred or assumed), an as-of date, what it supersedes, and a flag raised when a newer learning contradicts an older one that has not been retired.
+- A **decision** page records context, decision and consequences. It is the first thing an agent reads: `resolve_context` answers decisions before anything else, and every step prompt and the harness skill say to read them first. A decision page lists the learnings that modify it.
+- A **learning** is a working rule or a measured fact, with a confidence (observed, confirmed, inferred or assumed), an as-of date, what it supersedes, and a flag raised when a newer learning contradicts an older one that has not been retired. While the older one stays unretired, the newer learning's page marks the contradiction and Health counts it (`contradictions`, with a drill-through of the learnings the viewer may read).
 - A **skill** is a reusable procedure in the open agent-skills format, so the same file works in Claude Code and other compliant runners, online or against a local vault. A stage's instructions are a skill.
-- **`resolve_context`** returns the policies, decisions and learnings that apply to an entity, ordered and labelled. Every agent session reads it before acting and is expected to write durable learnings back.
+- **`resolve_context`** returns the decisions, policies and learnings that apply to an entity, in that order, then the stage instructions and the package. Each decision carries the ids of the active learnings that modify it. Each learning is labelled with its confidence, as-of date, review date, kind, what it supersedes and modifies, its contradiction flag and its tier (item, stage or area); an active learning that a newer active learning supersedes is left out. Every agent session reads it before acting and is expected to write durable learnings back.
 - An agent's learning or skill is `suggested` until a person confirms it. Learnings are facts; skills are procedures.
 - **Confidence decays.** Assumed and inferred learnings past their review date surface for confirmation or retirement.
-- A lesson paid for once is filed once: post-mortems, audit findings and pivots land as learnings linked to the decision they modify.
+- A lesson paid for once is filed once: post-mortems, audit findings and pivots land as learnings linked to the decision they modify. A learning's kind is `lesson`, `post_mortem`, `audit_finding` or `pivot`, and `modifies` names the decision pages it changes; every save refuses a `modifies` that names anything but a live decision the writer can read (`decision_not_found`). The learning's page links those decisions.
 
 **Spend.** Model calls go through one gateway with budgets per persona and per workflow and a circuit breaker that stops. It does not fail over to a cheaper model.
 
