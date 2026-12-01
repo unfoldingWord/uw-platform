@@ -707,8 +707,12 @@ A named figure read from observations by a rule from a closed set (latest, previ
 _Avoid_: KPI, formula, computed property (that is a collection's), indicator (that is health's)
 
 **Dashboard**:
-A page of type `dashboard`: panels over metrics for one context, saved by an agent with `save_dashboard` and made active by a person. Home, Agent Queues, the persona view and the Measures screen are screens, not dashboards; the seeded area home "00 Dashboard for unfoldingWord" is a knowledge page, not a dashboard.
+A page of type `dashboard`: panels over metrics for one context, saved by an agent with `save_dashboard` and made active by a person. Home, Agent Queues, the persona view and the Dashboards screen are screens, not dashboards; the seeded area home "00 Dashboard for unfoldingWord" is a knowledge page, not a dashboard.
 _Avoid_: report (that is an export or a compliance artifact), board (that is a layout)
+
+**Dashboard request**:
+A knowledge page tagged `dashboard-request`, made from New Dashboard, holding what a person wants a dashboard to show and its context, enqueued as an item in a workflow for its agents to build.
+_Avoid_: prompt, chat, ticket
 
 **Dashboard context**:
 The saved set of resources a dashboard describes: the organization, a page with or without its descendants, a named set, or the page it is shown on. It selects; it never grants access.

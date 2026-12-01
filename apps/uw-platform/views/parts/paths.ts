@@ -128,6 +128,10 @@ export function wikiPoliciesPath(): string {
   return '/wiki/policies';
 }
 
+export function newPolicyPath(): string {
+  return '/wiki/policies/new';
+}
+
 export function pageReviewSetPath(pageId: string, reviewSetId: string): string {
   return `${pagePath(pageId)}/review-sets/${segment(reviewSetId)}`;
 }
@@ -251,6 +255,10 @@ export function myAssistantPairingPath(): string {
 
 export function measuresPath(): string {
   return '/measures';
+}
+
+export function newDashboardPath(): string {
+  return '/measures/new';
 }
 
 export function measureJsonPath(measureId: string): string {
