@@ -203,6 +203,7 @@ The knowledge base is the organization's wiki: how we work, policies, handbooks,
 - The **Quick Switcher** opens on Cmd/Ctrl+O and Cmd/Ctrl+K from every screen. With nothing typed it lists recently viewed pages. Typing matches titles, IDs and aliases loosely, so `0147`, `sec guide` and `security` all find `01.47 Security Guidelines`. Its last rows offer full-text search and, for someone who may write, creating a page with that title.
 - **Full-text search** covers title and body, with title, ID, tags and overview weighted above the body. It stems English, accepts anything a person types including quoted phrases and `-word`, shows a snippet per result, and suggests a near title when nothing matches. Filters: area, type, owner, updated since. The search screen, the JSON route and the agent verb call the same function, and every one of them returns only pages in areas the reader may read. Two people can see different results for the same words.
 - Agent and workflow page types are not listed in the wiki by default, so mirrored issues and agent pages do not bury it. They are reachable by search with a type filter.
+- A page's breadcrumb and its place in the sidebar follow what the page is for, not the module that owns its type. Institutional memory (decisions, learnings and skills) and governance (policies and charters) sit under Pages & Wiki, because they are the knowledge people and agents search. Pages that serve a workflow's items, such as an evidence ledger or an agent page, sit under Agent Queues. Every page names its kind in words ("Evidence ledger", never `evidence_ledger`).
 
 **Writing.**
 
@@ -414,6 +415,8 @@ The Agents module is how AI takes part in the platform's work: the MCP surface a
 
 Issue: #123 (assistants); the rest under #244.
 
+Not under #244: PE-9 to PE-15, the software workflow's hosted runs (#269 to #277); each starter workflow of section 4.2 under its module's issue (Grant responses #249, Expense review #247, Product content and its publish request #252, Work-order approval #246, Correlation review #254); `list_gifts` under CRM & Giving #248 and `create_draft_journal_entry` under Ledger #245, which the registry lists and does not serve yet; Field Data's agent lookups under #250.
+
 ### Workflow
 
 Issue: #99 (agent queues), #98 and #144 (agents running hosted), #148 (GitHub data scope).
@@ -528,17 +531,18 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 #### Personas, learnings and skills
 
 - **A persona is a page.** Its frontmatter names its identity, owner, workflow, toolset, run shape, engine, model, pinned provider, budget and capability; its body is its instructions. A persona drafted by an agent lands suggested.
-- **Activation is a person's.** Only an area admin activates a persona. Activation checks that every verb in the toolset exists and is within the creator's grants, runs a dry run, then makes the page active. A missing verb opens one item on the software workflow to build it; a forbidden verb is refused outright.
+- **Activation is a person's.** Only an area admin activates a persona. Activation checks that every verb in the toolset exists and is within the creator's grants, runs a dry run, then makes the page active. A missing verb opens one item on the software workflow to build it; a forbidden verb is refused outright, and so is a name for one of the forbidden actions of section 4.2 (posting a journal entry, sending donor email, filing with an authority, changing a collection's definition) however it is spelled, so such a name never opens an item.
 - **A run uses the activated version.** Activation records the page version it activated, and runs use that version's instructions. A newer version, however it was written, changes nothing until a person activates it; the persona's page shows that it is waiting (#271).
 - **A page says what to judge; the code says how to report it.** Persona and skill pages hold the role, judgement, strictness and domain knowledge. Any format the code reads from an agent (the scout and review verdicts, the pull request's `harness` declaration, risk-tier names) is defined once in code and given to the agent by the step prompt; no page restates it, and activation refuses one that does (#272).
 - **Builder** works Scope to Build, one stage per run: scout at Scope, plan at Plan, work at Build. The scout step verifies the item's premise against current code and data; a premise that does not hold stops the item with a reason, and held premises are counted. Work lands on the item's own branch in a pull request that declares what it closes, risks and touches, and its risk tier and domains.
 - **Reviewer** works Check under its own identity, distinct from Builder's on the platform and on GitHub. Its default engine is the always-on routed tier. Its findings reach the pull request as a GitHub review on the head, each finding weighted real, plausible or theoretical. A verdict of only theoretical findings is recorded and is not a review round. After three rounds the item goes to a person. A second Reviewer on a different provider supplies the second approval high items need. A persona line sets how strict approval is.
+- **Intake** interviews the requester and keeps the item's evidence ledger (section 4.2, Guided discovery). It is offered on the New Agent screen and belongs to no workflow template; its toolset reads and writes pages, reads context and works an item, and its capability is `none`, so it runs only when a person starts it, since an interview needs the person there.
 - **Iterate** works Validate and Close on the product flywheel. It reads measurements, proposes a revision in which every claim carries an evidence label, and routes it along a loop edge. It runs unattended only under a delegation.
 - **Scout** is a step of Builder's run at Scope, not a persona. No other run scouts.
 - **An answer the platform cannot read is not a verdict.** When a scout or review answer carries no verdict the code can read, the run asks once more. If it still cannot be read, the item goes to a person with that reason, recorded apart from a held premise and never counted as one; an unreadable review never counts as a review of the head (#269, #270).
-- **Learnings and skills** are page types. A learning carries a confidence, an as-of date, what it supersedes and a review date; a newer learning that supersedes a live one flags the contradiction. Stale inferred and assumed learnings are listed on Health.
+- **Learnings and skills** are page types. A learning carries a confidence, an as-of date, what it supersedes, a review date, a kind and the decisions it modifies; a newer learning that supersedes a live one flags the contradiction, marked on its page and counted on Health until the older one is retired. Stale learnings (past the review date they name, or inferred and assumed ones 90 days after their as-of date when they name none) are listed on Health, each linked to its page, where a person says it still holds or retires it. A skill page downloads as `SKILL.md`, and a `SKILL.md` can be added as a suggested skill page.
 - **A person can refute a finding.** Refutations feed a refute rate for each Reviewer, shown on its page and on Health.
-- **The agent's page** shows its job card (its actions in plain words, where it runs, engine, model, budget, instructions) and its dashboard: runs, spend, escalations, refusals, writes, last play-by-plays and the delegations it runs under. Beside the instructions it shows, read-only, the step prompts the platform gives its runs, read from the same source the runs use (#273).
+- **The agent's page** shows its job card (its actions in plain words, where it runs, engine, model, budget and this month's spend against it, instructions) and its dashboard: runs, spend, escalations, refusals, writes, last play-by-plays and the delegations it runs under. Beside the instructions it shows, read-only, the step prompts the platform gives its runs, read from the same source the runs use (#273).
 
 #### GitHub facts and intake
 
@@ -556,7 +560,7 @@ Package -> Scope -> Plan -> Build -> Check -> Ship -> Validate -> Close
 
 #### Untrusted content and clearance
 
-- **Outside text is data, not instructions.** Anything a prompt takes from a pull request diff or title, an issue body, a review comment or a page an agent wrote is wrapped once, by one constructor, and rendered inside a fence that names its source and says it is data. The sources are a closed set in `packages/contracts/closed-sets.ts`. The build fails on a prompt built from such text without the wrapper.
+- **Outside text is data, not instructions.** Anything a prompt takes from a pull request diff or title, an issue body, a review comment or a page an agent wrote is wrapped once, by one constructor, and rendered inside a fence that names its source and says it is data. The sources are a closed set in `packages/contracts/closed-sets.ts`. The build fails on a prompt built from such text without the wrapper, and on an assistant's turn prompt, calendar read or web research answer that hands a model a quoted part, an event's text, a search result, a page or a flight offer outside the fence.
 - **A run reads as itself.** Every read a hosted run makes to build a prompt is filtered by the run's own principal, exactly as its MCP reads are. A page the agent may not read is absent from its prompt.
 - **Caches are keyed by clearance.** Any cache of model output includes the reading principal's grants in its key.
 
@@ -635,14 +639,14 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 
 | ID | Requirement | Priority |
 |---|---|---|
-| AB-1 | The MCP endpoint's tool list is the verb registry and nothing else; a forbidden verb is an unknown tool. | Must |
+| AB-1 | The MCP endpoint's tool list is the verb registry and nothing else; a forbidden verb or a forbidden action is an unknown tool. | Must |
 | AB-2 | Agent identities are minted with grants at or below the owner's, and lose a grant when the owner does. | Must |
 | AB-3 | Every MCP handler calls `can()` on the workflow's area, and every write records the agent identity. | Must |
 | AB-4 | Poll returns only what the caller may claim; claim, submit, record-step and health verbs enforce leases, gates and closed-set refusals. | Must |
 | AB-5 | Page, query, context and task verbs return nothing the principal could not read, and gated page types land as suggested. | Must |
 | AB-6 | A non-interactive principal claims only with a live delegation, names itself on every event, and stops on lapse. | Must |
 | AB-7 | No agent identity writes a gate decision: proven statically, at run time for every role, and by tool-list conformance across both hosts. | Must |
-| AB-8 | Activating a persona that needs a missing verb opens exactly one item to build it; a forbidden verb is refused. | Must |
+| AB-8 | Activating a persona that needs a missing verb opens exactly one item to build it; a forbidden verb or a forbidden action is refused and opens none. | Must |
 
 **GitHub facts (GH)**
 
@@ -669,7 +673,7 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | WB-7 | The decision works at phone width and the app is installable. | Must |
 | WB-8 | The play-by-play reads every event with its actor; subscription rows never show money. | Must |
 | WB-9 | Today ranks gates, then lapsed delegations, then failed runs. | Must |
-| WB-10 | Health's agent plane counts spend, runs, delegations, refusals, agent writes and stale learnings, each with its query. | Must |
+| WB-10 | Health's agent plane counts spend, runs, delegations, refusals, agent writes, stale learnings and contradictions, each with its query. | Must |
 | WB-11 | One token system and one set of shell parts; nothing is drawn twice. | Must |
 | WB-12 | Every screen works in light and dark at phone width, with visible focus and accessible names. | Must |
 
@@ -687,6 +691,9 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | HE-8 | A hosted sandbox Builder needs hosted Builder turned on for the workflow by an area admin; the sandbox holds no key and no state. | Must |
 | HE-9 | A second Reviewer in a container, on a distinct provider, supplies the second approval for high items. | Must |
 | HE-10 | The managed-agent engine is reserved and refuses with a closed reason. | Later |
+| HE-11 | A hosted persona starts or claims a hosted run only while its month-to-date run cost, each run still going held at the per-run ceiling, leaves room for one more ceiling within its monthly budget (zero included); otherwise refused `persona_budget_spent` after the attempt is authorised, recorded once on the item and shown on its page; concurrent starts are serialised. | Must |
+| HE-12 | An area admin sets or clears a workflow's monthly budget; once the workflow's month-to-date run cost, runs still going held at the per-run ceiling, leaves no room for one more ceiling, no hosted run starts there, refused `workflow_budget_spent` and recorded on the item. | Must |
+| HE-13 | The Flow screen shows the workflow's automation cost this month and last month, metered apart from subscription tokens, against its budget. | Must |
 
 **Reaching a person (NT)**
 
@@ -708,7 +715,7 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | PE-5 | Builder is a page; a premise that does not hold stops the item and is counted. | Must |
 | PE-6 | Reviewer has its own identity; three review rounds hand the item to a person. | Must |
 | PE-7 | Iterate reads measurements and routes a labelled revision along a loop edge. | Must |
-| PE-8 | Learning and skill pages land suggested from an agent, track supersession, and feed the stale-learning indicator. | Must |
+| PE-8 | Learning and skill pages land suggested from an agent, track supersession, feed the stale-learning and contradictions indicators, and a superseded learning drops out of `resolve_context`. | Must |
 | PE-9 | A hosted run does only its stage's step; only the Scope run scouts; runs on one item never overlap. | Must |
 | PE-10 | Each stage between Package and Ship has an exit check for its own result, and a failed Check sends the item back to Build within the three-round limit. | Must |
 | PE-11 | The Builder writes a plan page at Plan, which the Build run reads. | Must |
@@ -716,6 +723,10 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | PE-13 | A run uses the persona version a person activated. | Must |
 | PE-14 | Formats the code reads from an agent are defined once in code and never restated in a page. | Must |
 | PE-15 | The persona's page shows its runs' step prompts read-only. | Should |
+| PE-16 | A learning names its kind and the decisions it modifies, each a live decision the writer can read; each page links the other, and `resolve_context` answers decisions first with the active learnings that modify them. | Must |
+| PE-17 | A stale learning is acted on from its page, reached from Health: a person with `write` on its area says it still holds (confirmed, as of today, reviewed again in 90 days, when it is listed as stale again) or retires it, at the version they read; an agent cannot. | Must |
+| PE-18 | A skill page downloads as `SKILL.md`, and a `SKILL.md` pasted or uploaded by an area writer becomes a suggested skill page; a frontmatter key the page does not keep is refused with a closed reason. | Must |
+| PE-19 | An intake persona's evidence ledger marks each entry with one of five labels (observed, confirmed, inferred, assumed, unknown); its subject is a record the writer may write in the ledger's area, one live ledger per item, fixed once an entry is confirmed; a confirmed entry is a person's alone and an observed one cites a record the writer can read; an item leaves discovery only with a ledger the submitter can read, at least one entry, no unknown entry and no integrity discrepancy. | Must |
 
 **Proof (DX)**
 
@@ -766,7 +777,7 @@ Each id is stable and names its proof: scenarios in `sim/scenarios/` and tests a
 | UC-1 | One constructor wraps outside text with its source. | Must |
 | UC-2 | Every prompt site renders outside text inside a fence. | Must |
 | UC-3 | A run's prompt reads carry the run's principal. | Must |
-| UC-4 | The build fails on unwrapped outside text in a prompt. | Must |
+| UC-4 | The build fails on unwrapped outside text in a prompt or in a verb answer an assistant's model reads. | Must |
 | UC-5 | Any cache of model output is keyed by clearance. | Should |
 
 **Epic intake (EI)**
@@ -1346,7 +1357,7 @@ Issue: #153, #154, #155; the quarterly access review under #203. Rules: ADR 0015
 
 **One boundary.** Agents reach the platform only through the MCP surface, which serves one **verb** registry (`packages/contracts/verb-names.ts`). Verbs are small and single-purpose: search and read pages, write a page through the same validation a person's save takes, run an approved query, read a collection or a view, save a measure or a dashboard from typed fields and read a measure's runs, metrics and observations, create a row or a task, resolve context, draft a journal entry, produce a PDF, and the verbs for working an item in a workflow. Queries are approved and parameterized; an agent never sends SQL.
 
-**The verbs that do not exist.** Approve, merge, deploy, publish and advance are not verbs, and neither are posting a journal entry, sending donor email, filing with an authority, changing a collection's definition, or anything that would let an agent pass a human gate (ADR 0002). An agent can produce a deliverable and cannot send it. The one exception is a person's assistant, which may answer its own person and act on that person's own reminders and calendar, and nothing else, without a person deciding (Assistants, below; ADR 0042).
+**The verbs that do not exist.** Approve, merge, deploy, publish and advance are not verbs, and neither are posting a journal entry, sending donor email, filing with an authority, changing a collection's definition, or anything that would let an agent pass a human gate (ADR 0002). The first five are the forbidden verbs and the next four the forbidden actions (`FORBIDDEN_VERBS` and `FORBIDDEN_ACTIONS` in `packages/contracts/verb-names.ts`); a name holding a forbidden verb, or built from a forbidden action's words (`post_journal`, `send_donor_mail`, `update_collection_definition`), is never registered, never served and refused at persona activation. Drafting a journal entry is a verb; posting one is not. An agent can produce a deliverable and cannot send it. The one exception is a person's assistant, which may answer its own person and act on that person's own reminders and calendar, and nothing else, without a person deciding (Assistants, below; ADR 0042).
 
 **Identity.** An agent has its own identity, bound to a person, with grants never above that person's. Every write records the agent in version history and audit. Work that runs with no person at the keyboard runs only on an expiring, revocable **delegation** (ADR 0005).
 
@@ -1364,22 +1375,26 @@ Issue: #153, #154, #155; the quarterly access review under #203. Rules: ADR 0015
 
 **Personas are configuration.** A **persona** is an agent identity, a toolset chosen from the verb registry, an instructions page and the workflows it works. A new persona is data, not code. Two shapes recur:
 
-- **Guided discovery.** An intake persona interviews the requester in plain questions and writes an evidence ledger as it goes, each entry marked observed, confirmed, inferred, assumed or unknown. A planning pass turns the ledger into a scoped item, and integrity checks reconcile what the persona says against what the records hold.
+- **Guided discovery.** An intake persona interviews the requester in plain questions and writes an evidence ledger as it goes, each entry marked observed, confirmed, inferred, assumed or unknown. A planning pass turns the ledger into a scoped item, and integrity checks reconcile what the persona says against what the records hold. The ledger is a page of its own type, one live ledger for each item (held by a unique index, so two saves at once cannot both make one), that the agent writes through the same save a person's takes: every save refuses a subject that does not exist, that the writer may not write or that sits outside the ledger's area (`ledger_subject_not_found`), a change of subject once any entry is confirmed (`ledger_subject_fixed`), an observed entry that cites no page or item of the kind it names that the writer can read, and a confirmed entry that names no person or that anyone but that person added or changed, so an agent never confirms. A second ledger for an item is refused `ledger_subject_taken`, naming the first only to a writer who may read it. The planning pass is a stage's exit check: the item leaves only when the one submitting can read its ledger (`ledger_unreadable` otherwise, naming no entry), it has at least one entry (`ledger_empty`), no entry is unknown and every page or item it cites still exists, is live and can be read by the one submitting (`cited_item_unreadable` for an item whose workflow they can no longer read), and a held item shows the closed reason and the entry in place. `resolve_context` gives the agent the item's ledger and the form a ledger takes. A person reads a ledger on its page: what it is about (the item and page, linked only when the reader may read them), whether it is settled in plain words (no entry unknown), and a table of its entries with each statement, its label in words, its source (a link to a page or item the reader may read, "Requester", or "A record you cannot read"), who confirmed it and as of when.
 - **Scout before build.** On anything non-trivial an agent first verifies the item's premise against current data and code, gathers context and estimates scope. The work that follows starts from a premise that holds.
 
-**Durable runs.** Each claim of an item runs as checkpointed steps that retry from the step that failed and resume across a deploy. A long wait at a human gate costs nothing. Every run records its model, tokens, cost and duration against the item, so each workflow shows what its automation costs.
+**Durable runs.** Each claim of an item runs as checkpointed steps that retry from the step that failed and resume across a deploy. A long wait at a human gate costs nothing. Every run records its model, tokens, cost and duration against the item, so each workflow shows what its automation costs. The Flow screen shows what every run of the workflow cost this month and last month, metered cost apart from subscription tokens, against the workflow's budget, and an area admin changes that budget there.
 
 **Institutional memory.** The organization that compounds, not the one that re-learns.
 
-- A **decision** page records context, decision and consequences. It is the first thing an agent searches.
-- A **learning** is a working rule or a measured fact, with a confidence (observed, confirmed, inferred or assumed), an as-of date, what it supersedes, and a flag raised when a newer learning contradicts an older one that has not been retired.
-- A **skill** is a reusable procedure in the open agent-skills format, so the same file works in Claude Code and other compliant runners, online or against a local vault. A stage's instructions are a skill.
-- **`resolve_context`** returns the policies, decisions and learnings that apply to an entity, ordered and labelled. Every agent session reads it before acting and is expected to write durable learnings back.
-- An agent's learning or skill is `suggested` until a person confirms it. Learnings are facts; skills are procedures.
-- **Confidence decays.** Assumed and inferred learnings past their review date surface for confirmation or retirement.
-- A lesson paid for once is filed once: post-mortems, audit findings and pivots land as learnings linked to the decision they modify.
+- A **decision** page records context, decision and consequences. It is the first thing an agent reads: `resolve_context` answers decisions before anything else, and every step prompt and the harness skill say to read them first. A decision page lists the learnings that modify it.
+- A **learning** is a working rule or a measured fact, with a confidence (observed, confirmed, inferred or assumed), an as-of date, what it supersedes, and a flag raised when a newer learning contradicts an older one that has not been retired. While the older one stays unretired, the newer learning's page marks the contradiction and Health counts it (`contradictions`, with a drill-through of the learnings the viewer may read).
+- A **skill** is a reusable procedure in the open agent-skills format, so the same file works in Claude Code and other compliant runners, online or against a local vault. A stage's instructions are a skill. A skill page downloads as `SKILL.md` (Download SKILL.md on the page, `GET /api/pages/:pageId/skill`, under the page's read check), and a person with `write` on an area adds a skill from a pasted or uploaded `SKILL.md` on New Skill (`/wiki/skills/new`); it lands `suggested`. An uploaded file over 1,000,000 bytes, pasted text over 1,000,000 characters, or a request over 2,065,536 bytes (refused before the form is read) is refused `file_too_large` in place, without the text sent back. The file's frontmatter holds only `name` and `description`: a file without closed frontmatter is refused `skill_file_unreadable`, one naming any other key (`license`, `allowed-tools` and the like) is refused `skill_field_unsupported` with the keys, and a name or description the page would refuse is `invalid_frontmatter`.
+- **`resolve_context`** returns the decisions, policies and learnings that apply to an entity, in that order, then the stage instructions and the package. Each decision carries the ids of the active learnings that modify it. Each learning is labelled with its confidence, as-of date, review date, kind, what it supersedes and modifies, its contradiction flag and its tier (item, stage or area); an active learning that a newer active learning supersedes is left out. Every agent session reads it before acting and is expected to write durable learnings back.
+- An agent's learning or skill is `suggested` until a person confirms it, with the Confirm control on its page that a policy, charter or decision has. Learnings are facts; skills are procedures.
+- **Confidence decays.** A learning past the `review_by` date it names surfaces for confirmation or retirement, whatever its confidence; an assumed or inferred learning with no `review_by` surfaces 90 days after its `as_of`. Each row of Health's stale-learnings drill-through, and of its contradictions drill-through, links to the learning's page. On an active learning's page a person with `write` on its area (never an agent) acts at the version they read: **Still holds** (`reconfirm_learning`) marks it `confirmed`, as of today, with a review date 90 days on, and is offered while the learning is stale; **Retire** (`retire_learning`) retires it, offered while it is active, behind a disclosure unless it is stale. Each saves through the page writer, so the version records the person. Retiring the older learning of a contradiction clears the contradiction, on Health and on the newer learning's page.
+- A lesson paid for once is filed once: post-mortems, audit findings and pivots land as learnings linked to the decision they modify. A learning's kind is `lesson`, `post_mortem`, `audit_finding` or `pivot`, and `modifies` names the decision pages it changes; every save refuses a `modifies` that names anything but a live decision the writer can read (`decision_not_found`). The learning's page links those decisions.
 
 **Spend.** Model calls go through one gateway with budgets per persona and per workflow and a circuit breaker that stops. It does not fail over to a cheaper model.
+
+- **A persona's budget is enforced at admission, with reservations.** A hosted persona's monthly budget (`budget.monthly_minor` on its page) is read against what its runs on that workflow have committed since the first of the month, UTC: the metered model and compute cost each run has recorded, with every run still going (running or hibernated) held at the larger of its recorded cost and the **per-run ceiling**, USD 10 (`HOSTED_RUN_CEILING_MINOR`, 1,000 minor units). A hosted start or claim is admitted only when that commitment plus one more ceiling fits within the budget; otherwise it is refused `persona_budget_spent` until runs finish or the month turns, so a budget of zero, or any budget under one ceiling, allows no hosted run. Admission is serialised per persona and per workflow, so two starts at once cannot both take the last room. What is guaranteed: the runs admitted never reserve more than the budget; a run already going is not stopped, so the month's actual cost can exceed the budget only by what runs cost beyond their ceiling. The check runs only after the start or claim is authorised (its delegation live, its item claimable), so an unauthorised attempt records no refusal. An external run and a person's own agent spend their own subscription and are not held; an assistant keeps its own budget (Assistants, below).
+- **A workflow's budget.** An area admin can set a monthly budget on a workflow, or clear it, with `set_workflow_budget` (recorded `workflow_budget_set`); without one only the platform's cap applies. It is checked after the persona's, the same way: the cost of every run of the workflow this month, each run still going held at the per-run ceiling, plus one more ceiling must fit, or no hosted run starts there, refused `workflow_budget_spent`.
+- **Never silent.** Each refusal is recorded once on the item as `budget_refused` with its closed reason, the persona and the commitment (recorded spend plus reservations) against the budget, and shown in the item's play-by-play; the persona's page shows its month's spend against its budget and says when it is spent; the workflow's Flow screen says when the workflow budget is spent. The spend breaker is unchanged and is checked first.
 
 **Untrusted content.** Text an agent reads from outside, an issue body, a pull request title, a web page, an email, is data and never instruction, and it is marked as such before it reaches a prompt.
 

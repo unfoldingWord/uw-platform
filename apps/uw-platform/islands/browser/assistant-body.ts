@@ -26,7 +26,7 @@ function dayEnd(day: string | undefined): string | null | undefined {
   return calendarDay.test(day) ? `${day}T23:59:59.000Z` : undefined;
 }
 
-function minorOf(text: string | undefined): number | null | undefined {
+export function minorOf(text: string | undefined): number | null | undefined {
   const trimmed = (text ?? '').trim();
   if (trimmed === '') return null;
   const [units = '', fraction, extra] = trimmed.split('.');

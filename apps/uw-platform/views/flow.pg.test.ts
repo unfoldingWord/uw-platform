@@ -254,7 +254,7 @@ function boxLines(document: Document, key: string): readonly string[] {
 
 async function mapShowsTheNumbers(world: BoardWorld): Promise<void> {
   const document = documentOf((await flowOf(world)).text);
-  expect(document.querySelector('main details')).toBeNull();
+  expect(document.querySelector('main details svg[role="group"]')).toBeNull();
   expect(boxLines(document, 'build')).toEqual([
     'Commits to PR',
     '2 of 3 in progress',

@@ -49,6 +49,7 @@ export function toHarness(row: typeof harnesses.$inferSelect): Harness {
     fixClaim: row.fixClaim,
     botAuthors: row.botAuthors,
     personId: row.personId,
+    budgetMonthlyMinor: row.budgetMonthlyMinor,
   });
 }
 

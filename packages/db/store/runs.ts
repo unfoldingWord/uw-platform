@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { engineSchema, runShapeSchema } from '@uw/contracts';
 import { startedPerDay, startedPerDayByHarness } from './daily.ts';
 import type { AnyExecutor } from '../any-database.ts';
@@ -14,6 +14,7 @@ import type {
   RunCount,
   RunRow,
   RunSpend,
+  RunSpendQuery,
 } from './types.ts';
 
 const liveOutcomes = ['running', 'hibernated'];
@@ -170,10 +171,10 @@ async function failedFor(executor: AnyExecutor, input: FailedForInput): Promise<
 
 const stepTokens = sql`(SELECT coalesce(sum((step->>'tokensIn')::bigint + (step->>'tokensOut')::bigint), 0) FROM jsonb_array_elements(${harnessRuns.steps}) AS step)`;
 
-async function spendSince(executor: AnyExecutor, since: Date): Promise<RunSpend> {
+function spendWhere(executor: AnyExecutor, where: SQL | undefined): Promise<RunSpend[]> {
   const metered = sql`${harnessRuns.costBasis} = 'metered'`;
   const subscription = sql`${harnessRuns.costBasis} = 'subscription'`;
-  const [row] = await executor
+  return executor
     .select({
       meteredMinor:
         sql`coalesce(sum(${harnessRuns.costMinor}) FILTER (WHERE ${metered}), 0)`.mapWith(Number),
@@ -185,8 +186,27 @@ async function spendSince(executor: AnyExecutor, since: Date): Promise<RunSpend>
         sql`coalesce(sum(${stepTokens}) FILTER (WHERE ${subscription}), 0)`.mapWith(Number),
     })
     .from(harnessRuns)
-    .where(gte(harnessRuns.startedAt, since));
-  return row ?? { meteredMinor: 0, computeMinor: 0, subscriptionTokens: 0 };
+    .where(where);
+}
+
+const noSpend: RunSpend = { meteredMinor: 0, computeMinor: 0, subscriptionTokens: 0 };
+
+async function spendSince(executor: AnyExecutor, since: Date): Promise<RunSpend> {
+  const [row] = await spendWhere(executor, gte(harnessRuns.startedAt, since));
+  return row ?? noSpend;
+}
+
+async function spendFor(executor: AnyExecutor, query: RunSpendQuery): Promise<RunSpend> {
+  const [row] = await spendWhere(
+    executor,
+    and(
+      eq(harnessRuns.harnessId, query.harnessId),
+      query.persona === null ? undefined : eq(harnessRuns.persona, query.persona),
+      gte(harnessRuns.startedAt, query.since),
+      query.until === null ? undefined : lt(harnessRuns.startedAt, query.until),
+    ),
+  );
+  return row ?? noSpend;
 }
 
 async function costsByItem(
@@ -244,6 +264,7 @@ export function bindRuns(executor: AnyExecutor): HarnessRunsGateway {
       failedFor: (personId, harnessIds, since, limit) =>
         failedFor(executor, { personId, harnessIds, since, limit }),
       spendSince: (since) => spendSince(executor, since),
+      spendFor: (query) => spendFor(executor, query),
       runCountsSince: (since) => runCountsSince(executor, since),
       startedPerDay: (harnessIds, since) => startedPerDay(executor, harnessIds, since),
       startedPerDayByHarness: (harnessIds, since) =>

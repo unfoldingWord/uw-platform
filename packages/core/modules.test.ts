@@ -46,7 +46,7 @@ describe('the module registry', () => {
 });
 
 describe('the module registry claims every page type and verb once', () => {
-  it('declares every registered page type once: knowledge, entry, profile and policy under core, the cascade and charters under strategy, resources, measures and dashboards under charts, the rest, decisions among them, under agents', () => {
+  it('declares every registered page type once: knowledge, entry, profile and policy under core, the cascade and charters under strategy, resources, measures and dashboards under charts, the rest, decisions and evidence ledgers among them, under agents', () => {
     expect(moduleOf('core').page_types).toEqual(['knowledge', 'entry', 'profile', 'policy']);
     expect(moduleOf('strategy').page_types).toEqual([
       'portfolio',
@@ -58,11 +58,12 @@ describe('the module registry claims every page type and verb once', () => {
     expect(moduleOf('charts').page_types).toEqual(['resource', 'measure', 'dashboard']);
     expect(moduleOf('story_bank').page_types).toEqual(['impact_story']);
     expect(moduleOf('comms').page_types).toEqual(['meeting', 'transcript', 'intake']);
+    expect(moduleOf('agents').page_types.at(-1)).toBe('evidence_ledger');
     expect(
-      ['agents', 'core', 'strategy', 'charts', 'story_bank', 'comms'].flatMap(
-        (key) => moduleOf(key).page_types,
-      ),
-    ).toEqual(Object.keys(pageTypeRegistry));
+      ['agents', 'core', 'strategy', 'charts', 'story_bank', 'comms']
+        .flatMap((key) => moduleOf(key).page_types)
+        .sort(),
+    ).toEqual(Object.keys(pageTypeRegistry).sort());
   });
 
   it('declares the measure verbs and render_chart under charts, the story verbs under story_bank and every other registered verb under agents', () => {

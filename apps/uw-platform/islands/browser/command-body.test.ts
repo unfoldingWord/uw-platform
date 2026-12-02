@@ -69,6 +69,18 @@ describe('#108 the Stages & controls forms become command bodies', () => {
     });
   });
 
+  it('HE-12 sets a workflow budget from dollars, clears it when blank, and refuses a bad amount', () => {
+    expect(commandBody('set_workflow_budget', { monthlyDollars: '500.25' }, requestId)).toEqual({
+      command: 'set_workflow_budget',
+      requestId,
+      monthlyMinor: 50_025,
+    });
+    expect(commandBody('set_workflow_budget', { monthlyDollars: ' ' }, requestId)).toMatchObject({
+      monthlyMinor: null,
+    });
+    expect(commandBody('set_workflow_budget', { monthlyDollars: '5.123' }, requestId)).toBeNull();
+  });
+
   it('pauses and resumes one stage by key', () => {
     expect(commandBody('pause', { stageKey: 'build' }, requestId)).toMatchObject({
       command: 'pause',

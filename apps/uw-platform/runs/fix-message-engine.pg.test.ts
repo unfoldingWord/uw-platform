@@ -121,7 +121,7 @@ async function lentFix(rig: HostRig): Promise<string> {
       engine: 'claude-messages',
       model: 'claude-sonnet-5',
       provider: null,
-      budget: { monthly_minor: 0, currency: 'USD' },
+      budget: { monthly_minor: 20000, currency: 'USD' },
       capability: 'build',
       requires_tools: [],
     },

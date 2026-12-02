@@ -10,6 +10,7 @@ import { setFixClaim, type FixClaimInput } from './fix-claim.ts';
 import { setTitle, type TitleInput } from './title.ts';
 import { setFreeze, type FreezeInput } from './freeze.ts';
 import { setHostedBuilder, type HostedBuilderInput } from './hosted-builder.ts';
+import { setWorkflowBudget, type WorkflowBudgetInput } from './workflow-budget.ts';
 import { setPause, type PauseInput } from './pause.ts';
 import { setStageRules, type StageRulesInput } from './rules-edit.ts';
 import { setShadow, type ShadowInput } from './shadow.ts';
@@ -48,6 +49,10 @@ export type StageCommands = {
   pause(caller: Caller, input: PauseInput): Promise<KernelOutcome<HarnessScene>>;
   resume(caller: Caller, input: PauseInput): Promise<KernelOutcome<HarnessScene>>;
   setHostedBuilder(caller: Caller, input: HostedBuilderInput): Promise<KernelOutcome<HarnessScene>>;
+  setWorkflowBudget(
+    caller: Caller,
+    input: WorkflowBudgetInput,
+  ): Promise<KernelOutcome<HarnessScene>>;
   setFixClaim(caller: Caller, input: FixClaimInput): Promise<KernelOutcome<HarnessScene>>;
   setTitle(caller: Caller, input: TitleInput): Promise<KernelOutcome<HarnessScene>>;
   setFreeze(caller: Caller, input: FreezeInput): Promise<KernelOutcome<HarnessScene>>;
@@ -171,6 +176,7 @@ export function createStageCommands(ports: StagePorts): StageCommands {
     pause: (caller, input) => setPause(ports, caller, input, true),
     resume: (caller, input) => setPause(ports, caller, input, false),
     setHostedBuilder: (caller, input) => setHostedBuilder(ports, caller, input),
+    setWorkflowBudget: (caller, input) => setWorkflowBudget(ports, caller, input),
     setFixClaim: (caller, input) => setFixClaim(ports, caller, input),
     setTitle: (caller, input) => setTitle(ports, caller, input),
     setFreeze: (caller, input) => setFreeze(ports, caller, input),

@@ -16,6 +16,7 @@ import { pgConstraint, pgErrorCode } from '@uw/db/errors';
 import { contentRefusal } from './content-checks.ts';
 import { derivedFrontmatter, personaLanding } from './derive.ts';
 import { filedOutsideItsArea } from './filing.ts';
+import { LEDGER_SUBJECT_INDEX } from './ledger-subject.ts';
 import { isGatedType, returnsToSuggested } from './gating.ts';
 import { readPage, toPage, type PageRow } from './page-row.ts';
 import { parentRefusal } from './parents.ts';
@@ -142,6 +143,7 @@ function conflictReason(error: unknown): ErrorReason | null {
   if (constraint === PAGE_PRIMARY_KEY) return 'page_exists';
   if (constraint === SLUG_PER_AREA) return 'slug_taken';
   if (constraint === REPLAY_INDEX) return 'request_in_flight';
+  if (constraint === LEDGER_SUBJECT_INDEX) return 'ledger_subject_taken';
   return null;
 }
 

@@ -61,6 +61,7 @@ import * as closedSets from './closed-sets.ts';
 import { collectionSchemaRegistry } from './collection-registry.ts';
 import { measureSchemaRegistry } from './measure-registry.ts';
 import { storySchemaRegistry } from './story-registry.ts';
+import { learningSchemaRegistry } from './learning-registry.ts';
 import { commsSchemaRegistry } from './comms-registry.ts';
 import {
   commandNameSchema,
@@ -89,6 +90,7 @@ import {
   botAuthorsSchema,
   externalReviewerIdentitiesSchema,
   harnessTitleSchema,
+  workflowBudgetMinorSchema,
   githubLoginSchema,
   harnessSchema,
   epicPlaceSchema,
@@ -228,7 +230,7 @@ import {
   pdfTargetSchema,
 } from './pdf-exports.ts';
 import { recordRunStepReplySchema, submitToGateResultSchema } from './verb-io.ts';
-import { forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
+import { forbiddenActionSchema, forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
 import { verbGrantSchema, verbGroupSchema } from './verbs.ts';
 import {
   zulipMessageSchema,
@@ -242,6 +244,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   ...assistantAccountSchemaRegistry,
   ...measureSchemaRegistry,
   ...storySchemaRegistry,
+  ...learningSchemaRegistry,
   ...commsSchemaRegistry,
   ...chartSchemaRegistry,
   command: commandSchema,
@@ -356,6 +359,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'cascade-node-reply': cascadeNodeReplySchema,
   'verb-name': verbNameSchema,
   'forbidden-verb': forbiddenVerbSchema,
+  'forbidden-action': forbiddenActionSchema,
   'verb-group': verbGroupSchema,
   'verb-grant': verbGrantSchema,
   'submit-to-gate-result': submitToGateResultSchema,
@@ -406,10 +410,13 @@ export const schemaRegistry: Record<string, ZodType> = {
   'run-failure': closedSets.runFailureSchema,
   'run-result': closedSets.runResultSchema,
   'breaker-level': closedSets.breakerLevelSchema,
+  'budget-refusal': closedSets.budgetRefusalSchema,
   'review-verdict': closedSets.reviewVerdictSchema,
   'finding-weight': closedSets.findingWeightSchema,
   'untrusted-source': closedSets.untrustedSourceSchema,
   'learning-source': closedSets.learningSourceSchema,
+  'learning-kind': closedSets.learningKindSchema,
+  'learning-tier': closedSets.learningTierSchema,
   'bot-authors': botAuthorsSchema,
   'provider-id': providerIdSchema,
   'model-id': modelIdSchema,
@@ -436,6 +443,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'platform-frontmatter': platformFrontmatterSchema,
   'external-reviewer-identities': externalReviewerIdentitiesSchema,
   'harness-title': harnessTitleSchema,
+  'workflow-budget-minor': workflowBudgetMinorSchema,
   'shadow-comparison': shadowComparisonSchema,
   'shadow-row': shadowRowSchema,
   'shadow-verdict-value': shadowVerdictValueSchema,

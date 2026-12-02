@@ -20,5 +20,6 @@
   "protectedPaths": [],
   "fixClaim": false,
   "botAuthors": ["dependabot[bot]"],
-  "personId": null
+  "personId": null,
+  "budgetMonthlyMinor": null
 }

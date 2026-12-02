@@ -1,0 +1,11 @@
+{
+  "confidence": "confirmed",
+  "as_of": "2026-11-20",
+  "supersedes": [],
+  "review_by": null,
+  "contradicts": false,
+  "source": "platform",
+  "pull_request": null,
+  "kind": "post_mortem",
+  "modifies": ["00000000-0000-4000-8000-000000000a01"]
+}

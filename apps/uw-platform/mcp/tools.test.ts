@@ -5,6 +5,7 @@ import {
   WEBSITES_VIEW_ID,
   type Grant,
   type Principal,
+  type VerbDefinition,
 } from '@uw/contracts';
 import { servedVerb, toolsFor } from './tools.ts';
 
@@ -94,6 +95,29 @@ describe('AB-1 the tool list is the served registry and nothing else', () => {
 
   it('names no forbidden verb under any case', () => {
     expect(tools.map((tool) => tool.name).filter(holdsForbiddenVerb)).toEqual([]);
+  });
+});
+
+const forbiddenActions = [
+  'post_journal_entry',
+  'send_donor_email',
+  'file_with_authority',
+  'change_collection_definition',
+];
+
+function plantedUnder(name: string): readonly VerbDefinition[] {
+  const model = verbRegistry.find((verb) => verb.name === 'read_page');
+  if (model === undefined) throw new Error('read_page is not registered');
+  return [...verbRegistry, { ...model, name: name as VerbDefinition['name'] }];
+}
+
+describe('AB-1 a planted verb named for a forbidden action of PRD 4.2 is never offered', () => {
+  const principal = agent([editorIn('80-89')]);
+
+  it.each(forbiddenActions)('leaves %s out of the tool list and unserved', (name) => {
+    const planted = plantedUnder(name);
+    expect(toolsFor(principal, at, planted).map((tool) => tool.name)).not.toContain(name);
+    expect(servedVerb(name, principal, at, planted)).toBeNull();
   });
 });
 

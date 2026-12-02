@@ -1,4 +1,5 @@
 import type { ValidationContext, Validator } from './context.ts';
+import { evidenceSettled } from './evidence-settled.ts';
 import { fixKeepsPurpose, fixSizeCap } from './fix.ts';
 import { learningAttached } from './learning-attached.ts';
 
@@ -8,6 +9,7 @@ export const validatorRegistry: ReadonlyMap<string, Validator> = new Map<string,
   ['learning_attached', learningAttached],
   ['fix_size_cap', fixSizeCap],
   ['fix_keeps_purpose', fixKeepsPurpose],
+  ['evidence_settled', evidenceSettled],
 ]);
 
 export function runValidators(

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { assistantEvidence } from './assistant-evidence.ts';
 import { templateStageCountFits } from './assistants.ts';
 import {
+  budgetRefusalSchema,
   capabilityWordSchema,
   connectorSchema,
   costBasisSchema,
@@ -31,6 +32,7 @@ import {
   stageKeySchema,
   stageSchema,
   harnessTitleSchema,
+  workflowBudgetMinorSchema,
 } from './harness.ts';
 import { identitySchema } from './identity.ts';
 import { errorReasonSchema } from './outcomes.ts';
@@ -323,6 +325,14 @@ const harnessEvidence = {
   harness_paused: z.strictObject({ stage: stage.nullable() }),
   harness_resumed: z.strictObject({ stage: stage.nullable() }),
   hosted_builder_set: z.strictObject({ enabled: z.boolean() }),
+  workflow_budget_set: z.strictObject({ monthlyMinor: workflowBudgetMinorSchema.nullable() }),
+  budget_refused: z.strictObject({
+    why: budgetRefusalSchema,
+    persona: personaIdentitySchema,
+    spentMinor: z.number().int().min(0),
+    budgetMinor: z.number().int().min(0),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+  }),
   fix_claim_set: z.strictObject({ enabled: z.boolean() }),
   title_set: z.strictObject({ from: harnessTitleSchema, to: harnessTitleSchema }),
   comment_recorded: z.strictObject({

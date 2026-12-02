@@ -172,3 +172,32 @@ export async function seedPlaneLearnings(world: World): Promise<void> {
     });
   }
 }
+
+const contradicting = [
+  { n: 0, area: '80-89', supersedes: [], contradicts: false },
+  { n: 1, area: '80-89', supersedes: ['00000000-0000-4000-8000-000000008210'], contradicts: true },
+  { n: 2, area: '20-29', supersedes: [], contradicts: false },
+  { n: 3, area: '20-29', supersedes: ['00000000-0000-4000-8000-000000008212'], contradicts: true },
+  { n: 4, area: '80-89', supersedes: ['00000000-0000-4000-8000-000000008206'], contradicts: true },
+] as const;
+
+export async function seedPlaneContradictions(world: World): Promise<void> {
+  await seedPlaneLearnings(world);
+  for (const page of contradicting) {
+    await seedPage(world.database.db, {
+      ...learning,
+      id: `00000000-0000-4000-8000-00000000821${page.n}`,
+      status: 'active',
+      jdArea: page.area,
+      slug: `plane-contradiction-${page.n}`,
+      title: `Contradiction ${page.n}`,
+      frontmatter: {
+        as_of: `2026-09-1${page.n}`,
+        supersedes: [...page.supersedes],
+        review_by: null,
+        confidence: 'observed',
+        contradicts: page.contradicts,
+      },
+    });
+  }
+}

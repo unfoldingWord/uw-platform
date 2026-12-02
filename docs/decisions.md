@@ -1498,7 +1498,7 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 - Serving `report_review` over the platform's MCP endpoint for the Codex run. It would put a non-verb tool on the public surface.
 - Keeping the text block for Codex only. Two formats would stay in use for one verdict.
 
-**Consequences.** The contract takes 15.26.0 for `review_unreadable` (as a run failure and a hand-off reason) and `reviewReportSchema`, and migration 0105 widens the run failure check. `refusedByEngine` becomes `waitingOnPerson`, which holds after either hand-off failure until a person acts. Home names the hand-off reason. `review_withheld` remains for the kernel's own cases, such as a run with no pull request to review.
+**Consequences.** The contract takes 15.28.0 for `review_unreadable` (as a run failure and a hand-off reason) and `reviewReportSchema`, and migration 0107 widens the run failure check. `refusedByEngine` becomes `waitingOnPerson`, which holds after either hand-off failure until a person acts. Home names the hand-off reason. `review_withheld` remains for the kernel's own cases, such as a run with no pull request to review.
 
 # Part 2. Workflow design decisions
 

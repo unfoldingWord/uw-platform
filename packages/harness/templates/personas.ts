@@ -68,6 +68,18 @@ const ITERATE_TOOLSET = [
   'get_health',
 ] as const satisfies readonly VerbName[];
 
+const INTAKE_TOOLSET = [
+  'search_pages',
+  'read_page',
+  'write_page',
+  'resolve_context',
+  'poll_queue',
+  'claim_item',
+  'submit_to_gate',
+  'record_run_step',
+  'get_health',
+] as const satisfies readonly VerbName[];
+
 const CORRELATOR_TOOLSET = [] as const satisfies readonly VerbName[];
 
 const budget = { monthly_minor: 20000, currency: 'USD' } as const;
@@ -78,7 +90,7 @@ function skill(slug: string, description: string, sections: readonly string[]): 
 
 const builderSections = [
   '## Read',
-  'Read the item, its package pages and the stage instructions with `resolve_context`.',
+  'Read the item with `resolve_context`: the decisions first, since they bind the work, then the policies, the learnings, the stage instructions and the package pages.',
   '',
   '## Scout',
   'Verify the premise against the current code and data before you change anything. Say it does not hold when the item is stale, already done or should not be worked as written, and give the reason in one line. Report it in the form your step asks for.',
@@ -192,6 +204,43 @@ const iterate: PersonaFixture = {
   budget,
   bodyMd: skill('iterate', 'Iterate tunes a product from its measurements.', iterateSections),
 };
+
+const intakeSections = [
+  '## Read',
+  'Read the item with `resolve_context`: the decisions and policies that bind it, the learnings, the stage instructions, the ledger the item already has and the form a ledger takes.',
+  '',
+  '## Interview',
+  'Ask the requester one plain question at a time, in their words and without jargon. Find out what they need, who it is for, what exists already, by when, and how they will know it worked. Do not suggest a solution while you are still listening.',
+  '',
+  '## Keep the ledger',
+  'After each answer, save the ledger with `write_page`. Say how you know each thing: what you saw in a record, what the requester told you, what you worked out, what you are taking for granted, and what you still do not know. Look a record up with `search_pages` and `read_page` before you say you saw it there.',
+  '',
+  '## Confirm',
+  'Read back what you heard and ask the requester to confirm it on the ledger page. Only a person confirms; you never do.',
+  '',
+  '## Submit',
+  'When nothing is left unknown, call `submit_to_gate`. If the checks hold the item, the reason names the entry: ask about it, or fix what it cites, and submit again.',
+];
+
+const intake: PersonaFixture = {
+  slug: 'intake',
+  title: 'Intake',
+  toolset: INTAKE_TOOLSET,
+  run_shape: 'external-run',
+  engine: 'external',
+  model: 'unreported',
+  provider: null,
+  capability: 'none',
+  approveAt: null,
+  budget,
+  bodyMd: skill(
+    'intake',
+    'Intake interviews the requester in plain questions and keeps the evidence ledger.',
+    intakeSections,
+  ),
+};
+
+export const standalonePersonas: readonly PersonaFixture[] = [intake];
 
 const correlatorSections = [
   '## Read',

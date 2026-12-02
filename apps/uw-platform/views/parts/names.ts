@@ -47,6 +47,7 @@ export const pageNames = {
   measures: 'Dashboards',
   newDashboard: 'New Dashboard',
   newPolicy: 'New Policy',
+  newSkill: 'New Skill',
   charts: 'Charts',
   teamCharts: 'Team Charts',
   stories: 'Story Bank',

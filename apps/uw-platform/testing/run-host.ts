@@ -137,7 +137,7 @@ async function seedPersona(db: Database, harnessId: string, owner: Principal, op
       engine: options.engine ?? 'claude-messages',
       model: models.get(options.engine ?? 'claude-messages') ?? 'claude-sonnet-5',
       provider: options.provider ?? null,
-      budget: { monthly_minor: 0, currency: 'USD' },
+      budget: { monthly_minor: 20000, currency: 'USD' },
       capability,
       requires_tools: [],
     },

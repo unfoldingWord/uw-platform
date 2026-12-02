@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Identity } from '@uw/contracts';
 import type { Store } from '../ports.ts';
 import type { SeededPage } from './store-gateways.ts';
+import { describeStoreLedgers } from './store-ledgers.ts';
 import { seedHarness, uid } from './store-gateway-fixtures.ts';
 
 export type PageVersionRow = {
@@ -222,4 +223,5 @@ export function describeStorePersonas(adapter: string, subject: PersonasSubject)
     describeProjectionDrops(subject);
     describePersonasOf(subject);
   });
+  describeStoreLedgers(adapter, subject);
 }

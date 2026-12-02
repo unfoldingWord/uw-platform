@@ -57,6 +57,7 @@ const expectedColumns: Record<string, string[]> = {
     'bot_authors',
     'title',
     'person_id',
+    'budget_monthly_minor',
   ],
   harness_stages: [
     'id',

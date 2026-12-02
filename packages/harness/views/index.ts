@@ -47,7 +47,7 @@ import type {
   BoardInput,
   BoardView,
   DecideAbility,
-  FlowView,
+  WorkflowFlow,
   GateList,
   HarnessCursor,
   PlaneIndicator,
@@ -96,7 +96,7 @@ export type ViewReads = {
     caller: Caller,
     input: { readonly harnessId: string },
     options?: ReadOptions,
-  ): Promise<KernelOutcome<FlowView>>;
+  ): Promise<KernelOutcome<WorkflowFlow>>;
   flowCards(caller: Caller, options?: ReadOptions): Promise<readonly FlowCard[]>;
   board(
     caller: Caller,

@@ -35,7 +35,7 @@ If the claim adopted an existing branch, check out `harness/<item>` in the workt
 
 ## Context
 
-Call `resolve_context` with the `itemId`. It answers the item's instructions page, its package pages, the learnings that apply and the `formats` the platform reads. Read them before you change anything.
+Call `resolve_context` with the `itemId`. It answers, in this order, the decisions that apply (each with the learnings that modify it), the policies, the learnings that apply (each labelled with its confidence, as-of date, review date, kind, tier and what it supersedes or modifies), the item's instructions page, its package pages, and the `formats` the platform reads. Read the decisions first: they bind the work. Read the rest before you change anything.
 
 ## Work and record
 

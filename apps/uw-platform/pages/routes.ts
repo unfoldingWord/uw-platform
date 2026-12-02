@@ -7,6 +7,8 @@ import {
   adoptTemplateUpdateCommandSchema,
   rejectSuggestionCommandSchema,
   confirmPageCommandSchema,
+  reconfirmLearningCommandSchema,
+  retireLearningCommandSchema,
   copyTemplatePolicyCommandSchema,
   movePageCommandSchema,
   createPageCommandSchema,
@@ -34,6 +36,7 @@ import { wikiAreaScreen } from '../views/screens/wiki-area.tsx';
 import { wikiReviewScreen } from '../views/screens/wiki-review.tsx';
 import { wikiPoliciesScreen } from '../views/screens/wiki-policies.tsx';
 import { newPolicyScreen, policyFromForm } from '../views/screens/new-policy.tsx';
+import { newSkillScreen, skillBodyLimit, skillFromForm } from '../views/screens/new-skill.tsx';
 import { postPolicyForm } from '../views/parts/policy-forms.tsx';
 import { decideSuggestion, pageSuggestionScreen } from '../views/screens/page-suggestion.tsx';
 import { decideReviewSet, pageReviewSetScreen } from '../views/screens/page-review-set.tsx';
@@ -42,6 +45,7 @@ import { wikiScreen } from '../views/screens/wiki.tsx';
 import { setAreaHome } from './area-homes.ts';
 import { nameCategory } from './categories.ts';
 import { confirmPage } from './confirm.ts';
+import { reviewLearning } from './learning-review.ts';
 import { connectDraft } from './draft-handlers.ts';
 import { downloadFile, listPageFiles, uploadFile } from './file-handlers.ts';
 import { movePage } from './move.ts';
@@ -174,6 +178,24 @@ const handlers = new Map<string, Run>([
       return { requestId: parsed.data.requestId, result };
     },
   ],
+  [
+    'reconfirm_learning',
+    async (db, actor, body, traceId, at) => {
+      const parsed = reconfirmLearningCommandSchema.safeParse(body);
+      if (!parsed.success) return null;
+      const result = await reviewLearning(db, actor, parsed.data, traceId, at);
+      return { requestId: parsed.data.requestId, result };
+    },
+  ],
+  [
+    'retire_learning',
+    async (db, actor, body, traceId, at) => {
+      const parsed = retireLearningCommandSchema.safeParse(body);
+      if (!parsed.success) return null;
+      const result = await reviewLearning(db, actor, parsed.data, traceId, at);
+      return { requestId: parsed.data.requestId, result };
+    },
+  ],
 ]);
 
 async function handleSetAreaHome(c: Context<AppEnv>): Promise<Response> {
@@ -274,6 +296,41 @@ async function confirmFromForm(c: Context<AppEnv>): Promise<Response> {
   return c.redirect(`/pages/${encodeURIComponent(pageId)}?${mark}`, 303);
 }
 
+const verdicts = new Map([
+  ['holds', 'reconfirm_learning'],
+  ['retire', 'retire_learning'],
+]);
+
+async function learningFromForm(c: Context<AppEnv>): Promise<Response> {
+  const database = c.get('database');
+  const actor = c.get('principal');
+  const pageId = c.req.param('pageId') ?? '';
+  if (database === null || actor === null) return refuse(c, 'unauthenticated');
+  const posted = await c.req.parseBody();
+  const fields = {
+    command: verdicts.get(String(posted['verdict'])),
+    requestId: posted['requestId'],
+    pageId,
+    expectedVersion: Number(posted['expectedVersion']),
+  };
+  const command =
+    fields.command === 'retire_learning'
+      ? retireLearningCommandSchema.safeParse(fields)
+      : reconfirmLearningCommandSchema.safeParse(fields);
+  if (!command.success) return refuse(c, 'malformed_command');
+  const done = await reviewLearning(
+    database.db,
+    actor,
+    command.data,
+    c.get('traceId'),
+    c.get('now'),
+  );
+  const mark = done.ok
+    ? `saved=${String(done.page.version)}`
+    : `refused=${encodeURIComponent(done.reason)}`;
+  return c.redirect(`/pages/${encodeURIComponent(pageId)}?${mark}`, 303);
+}
+
 function wikiReads(routes: Hono<AppEnv>): void {
   routes.get('/categories', pageReads.categories);
   routes.get('/favourites', pageReads.favourites);
@@ -303,6 +360,7 @@ function pageRoutes(): Hono<AppEnv> {
   routes.delete('/:pageId/favourite', dropFavourite);
   routes.get('/:pageId/draft', connectDraft);
   routes.get('/:pageId/export', pageReads.exported);
+  routes.get('/:pageId/skill', pageReads.skillFile);
   routes.get('/:pageId/files', listPageFiles);
   routes.get('/:pageId/versions', pageReads.versions);
   routes.get('/:pageId/versions/:version', pageReads.version);
@@ -320,10 +378,22 @@ function wikiScreenRoutes(): Hono<AppEnv> {
   routes.use('/policies/new', formGuard);
   routes.get('/policies/new', newPolicyScreen);
   routes.post('/policies/new', policyFromForm);
+  routes.use('/skills/new', formGuard);
+  routes.get('/skills/new', newSkillScreen);
+  routes.post('/skills/new', skillBodyLimit, skillFromForm);
   routes.get('/areas/:area', wikiAreaScreen);
   routes.post('/new', createFromForm);
   routes.get('/:category', wikiCategoryScreen);
   return routes;
+}
+
+function pageDecisionRoutes(routes: Hono<AppEnv>): void {
+  routes.use('/:pageId/confirm', formGuard);
+  routes.post('/:pageId/confirm', confirmFromForm);
+  routes.use('/:pageId/learning', formGuard);
+  routes.post('/:pageId/learning', learningFromForm);
+  routes.use('/:pageId/policy', formGuard);
+  routes.post('/:pageId/policy', postPolicyForm);
 }
 
 function pageScreenRoutes(): Hono<AppEnv> {
@@ -334,10 +404,7 @@ function pageScreenRoutes(): Hono<AppEnv> {
   routes.use('/:pageId/manage', formGuard);
   routes.get('/:pageId/manage', pageManageScreen);
   routes.post('/:pageId/manage', managePage);
-  routes.use('/:pageId/confirm', formGuard);
-  routes.post('/:pageId/confirm', confirmFromForm);
-  routes.use('/:pageId/policy', formGuard);
-  routes.post('/:pageId/policy', postPolicyForm);
+  pageDecisionRoutes(routes);
   routes.use('/:pageId/suggestions/:suggestionId', formGuard);
   routes.get('/:pageId/suggestions/:suggestionId', pageSuggestionScreen);
   routes.post('/:pageId/suggestions/:suggestionId', decideSuggestion);

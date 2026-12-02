@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import {
   frontmatterSchema,
   pageStatusSchema,
@@ -56,10 +56,10 @@ async function staleLearnings(
 ): Promise<readonly PageFacts[]> {
   const day = isoDateSchema.safeParse(today);
   if (!day.success) throw new RangeError(`today is a calendar date, not ${today}`);
-  if (!Number.isInteger(limit) || limit < 1 || limit > maxLearnings) {
-    throw new RangeError(`a learning read holds 1 to ${maxLearnings} pages, not ${limit}`);
-  }
-  const reviewBy = sql`coalesce(${dateField('review_by')}, ${dateField('as_of')} + 90)`;
+  learningLimit(limit);
+  const reviewBy = dateField('review_by');
+  const decaying = inArray(sql`${pages.frontmatter}->>'confidence'`, ['assumed', 'inferred']);
+  const decayed = sql`${reviewBy} IS NULL AND ${decaying} AND ${dateField('as_of')} + 90 < ${day.data}::date`;
   const rows = await executor
     .select(factColumns)
     .from(pages)
@@ -67,8 +67,35 @@ async function staleLearnings(
       and(
         eq(pages.type, 'learning'),
         ne(pages.status, 'retired'),
-        inArray(sql`${pages.frontmatter}->>'confidence'`, ['assumed', 'inferred']),
-        sql`${reviewBy} < ${day.data}::date`,
+        or(sql`${reviewBy} < ${day.data}::date`, decayed),
+      ),
+    )
+    .orderBy(asc(pages.id))
+    .limit(limit);
+  return rows.map(toFacts);
+}
+
+function learningLimit(limit: number): void {
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxLearnings) {
+    throw new RangeError(`a learning read holds 1 to ${maxLearnings} pages, not ${limit}`);
+  }
+}
+
+const STRING_IDS = '$[*] ? (@.type() == "string")';
+
+async function contradictions(executor: AnyExecutor, limit: number): Promise<readonly PageFacts[]> {
+  learningLimit(limit);
+  const superseded = sql`jsonb_path_query_array(${pages.frontmatter} -> 'supersedes', ${STRING_IDS}::jsonpath)`;
+  const stillLive = sql`EXISTS (SELECT 1 FROM ${pages} AS older WHERE older.type = 'learning' AND older.status <> 'retired' AND ${superseded} @> jsonb_build_array(older.id::text))`;
+  const rows = await executor
+    .select(factColumns)
+    .from(pages)
+    .where(
+      and(
+        eq(pages.type, 'learning'),
+        ne(pages.status, 'retired'),
+        sql`${pages.frontmatter} -> 'contradicts' = 'true'::jsonb`,
+        stillLive,
       ),
     )
     .orderBy(asc(pages.id))
@@ -149,6 +176,22 @@ async function personasOf(executor: AnyExecutor, harnessId: string): Promise<rea
   return rows.map(toFacts);
 }
 
+async function ledgerFor(executor: AnyExecutor, itemId: string): Promise<PageFacts | null> {
+  const [row] = await executor
+    .select(factColumns)
+    .from(pages)
+    .where(
+      and(
+        eq(pages.type, 'evidence_ledger'),
+        ne(pages.status, 'retired'),
+        sql`${pages.frontmatter} -> 'subject' ->> 'item' = ${itemId}`,
+      ),
+    )
+    .orderBy(asc(pages.id))
+    .limit(1);
+  return row === undefined ? null : toFacts(row);
+}
+
 export function bindPages(executor: AnyExecutor): PagesGateway {
   return {
     read: {
@@ -157,9 +200,11 @@ export function bindPages(executor: AnyExecutor): PagesGateway {
         return factsWhere(executor, inArray(pages.id, [...pageIds]));
       },
       staleLearnings: (today, limit) => staleLearnings(executor, today, limit),
+      contradictions: (limit) => contradictions(executor, limit),
       platformFor: (jdArea) => platformFor(executor, jdArea),
       skillsFor: (jdArea) => skillsFor(executor, jdArea),
       personasOf: (harnessId) => personasOf(executor, harnessId),
+      ledgerFor: (itemId) => ledgerFor(executor, itemId),
     },
     write: { activatePersona: (activation) => activatePersona(executor, activation) },
   };

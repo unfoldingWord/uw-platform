@@ -3,13 +3,20 @@ import type { Context } from 'hono';
 import { can } from '@uw/core/acl';
 import { formatDuration } from '@uw/core/dates';
 import { formatCount } from '@uw/core/money';
-import { VIEW_LIMIT, type FlowStage, type FlowView, type WorkflowDraftView } from '@uw/harness';
+import {
+  VIEW_LIMIT,
+  type FlowStage,
+  type FlowView,
+  type WorkflowDraftView,
+  type WorkflowFlow,
+} from '@uw/harness';
 import { HumanGateMark } from '@uw/ui/components/human-action.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { Table } from '@uw/ui/components/table.tsx';
 import { BoardShape } from '@uw/ui/shapes/board.tsx';
 import type { AppEnv } from '../../deps.ts';
+import { AutomationCostSection } from '../parts/automation-cost.tsx';
 import { costText } from '../parts/costs.ts';
 import { DraftSection } from '../parts/draft-editor.tsx';
 import { bracketText, FlowDiagram } from '../parts/flow-diagram.tsx';
@@ -107,7 +114,7 @@ function summaryOf(view: FlowView): string {
 
 function FlowBody(props: {
   readonly harnessId: string;
-  readonly view: FlowView;
+  readonly view: WorkflowFlow;
   readonly draft: WorkflowDraftView | null;
   readonly admin: boolean;
   readonly at: Date;
@@ -133,6 +140,11 @@ function FlowBody(props: {
           bare
         />
       </Section>
+      <AutomationCostSection
+        harnessId={props.harnessId}
+        cost={props.view.automation}
+        admin={props.admin}
+      />
     </>
   );
 }

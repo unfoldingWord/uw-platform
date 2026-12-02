@@ -17,7 +17,9 @@ import {
   pageVersionReplySchema,
   pageVersionsReplySchema,
   renderChannelSchema,
+  skillFrontmatterSchema,
 } from '@uw/contracts';
+import { skillFileText } from '@uw/harness';
 import type { Principal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
 import type { AppEnv } from '../deps.ts';
@@ -135,6 +137,20 @@ const exported: Read = async (c, { db, actor, at }) => {
   });
 };
 
+const skillFile: Read = async (c, { db, actor, at }) => {
+  const pageId = z.uuid().safeParse(c.req.param('pageId'));
+  const page = pageId.success ? await readPage(db, actor, pageId.data, at) : null;
+  if (page === null) return refuse(c, 'page_not_found');
+  if (page.type !== 'skill') return refuse(c, 'malformed_command');
+  const frontmatter = skillFrontmatterSchema.safeParse(page.frontmatter);
+  if (!frontmatter.success) return refuse(c, 'invalid_frontmatter');
+  c.set('outcome', 'accepted');
+  return c.body(skillFileText(frontmatter.data, page.bodyMd), 200, {
+    'content-type': 'text/markdown; charset=utf-8',
+    'content-disposition': 'attachment; filename="SKILL.md"',
+  });
+};
+
 const categories: Read = async (c, { db, actor, at }) =>
   accepted(c, pageCategoriesReplySchema.parse({ categories: await categoryCounts(db, actor, at) }));
 
@@ -211,6 +227,7 @@ export const pageReads = {
   reviewDue: reading(reviewDue),
   area: reading(area),
   exported: reading(exported),
+  skillFile: reading(skillFile),
   versions: reading(versions),
   version: reading(version),
   one: reading(one),

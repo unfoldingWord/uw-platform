@@ -51,6 +51,8 @@ export const eventNames = [
   'harness_paused',
   'harness_resumed',
   'hosted_builder_set',
+  'workflow_budget_set',
+  'budget_refused',
   'learning_attached',
   'nothing_learned',
   'comment_recorded',

@@ -133,7 +133,25 @@ async function learningRows(scope: ListScope): Promise<readonly PlaneRow[]> {
     .filter((page) => can(actor, 'read', { kind: 'area', area: page.jdArea }, scope.at))
     .map((page) => ({
       harnessId: null,
+      pageId: page.id,
       cells: { title: page.title, confidence: confidenceOf(page), 'review by': reviewBy(page) },
+    }));
+}
+
+function asOfOf(page: PageFacts): string | null {
+  const asOf = isoDateSchema.safeParse(page.frontmatter['as_of']);
+  return asOf.success ? asOf.data : null;
+}
+
+async function contradictionRows(scope: ListScope): Promise<readonly PlaneRow[]> {
+  const pages = await scope.tx.pages.read.contradictions(PLANE_LIMIT);
+  const { actor } = scope.caller;
+  return pages
+    .filter((page) => can(actor, 'read', { kind: 'area', area: page.jdArea }, scope.at))
+    .map((page) => ({
+      harnessId: null,
+      pageId: page.id,
+      cells: { title: page.title, confidence: confidenceOf(page), 'as of': asOfOf(page) },
     }));
 }
 
@@ -207,6 +225,7 @@ const readers: ReadonlyMap<PlaneIndicator, Reader> = new Map<PlaneIndicator, Rea
   ['gate_refusals_week', refusalRows],
   ['agent_writes', writeRows],
   ['stale_learnings', learningRows],
+  ['contradictions', contradictionRows],
   ['reviewer_refutes', refuteRows],
   ['silence_alarm', silenceRows],
   ['held_by_person', (scope) => heldRows(scope, 'person')],

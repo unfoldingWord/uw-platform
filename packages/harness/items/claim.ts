@@ -17,6 +17,7 @@ import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.
 import type { Delegation, Ports, StoreTransaction } from '../ports.ts';
 import { engineDescriptor } from '../engines.ts';
 import { spendRefusal } from '../runs/breaker-level.ts';
+import { budgetRefusal, lockBudgets } from '../runs/budget.ts';
 import { activePersonaOn, personaIdentityFor } from '../personas/projection.ts';
 import { personaPageOf } from '../runs/persona.ts';
 import { endRunDrafts, stopWorkflows } from '../runs/ends.ts';
@@ -136,8 +137,20 @@ async function hostedBuilderRefusal(
 
 async function bareRefusal(tx: StoreTransaction, scene: Scene): Promise<Refused | null> {
   const { caller, harness, context } = scene;
-  if (!bareAgent(caller.actor.identity)) return null;
+  const identity = caller.actor.identity;
+  if (!bareAgent(identity)) return null;
   return (await hostedBuilderRefusal(tx, caller, harness)) ?? (await spendRefusal(tx, context.at));
+}
+
+async function budgetGuard(
+  tx: StoreTransaction,
+  scene: Scene,
+  item: ItemState,
+): Promise<Refused | null> {
+  const { caller, harness, context } = scene;
+  const identity = caller.actor.identity;
+  if (!bareAgent(identity)) return null;
+  return budgetRefusal(tx, context, { item, harness, identity });
 }
 
 async function dispatchGuard(tx: StoreTransaction, scene: Scene): Promise<Refused | null> {
@@ -293,22 +306,13 @@ async function rereadScene(tx: StoreTransaction, scene: Scene): Promise<Scene | 
   return { ...scene, harness, stage };
 }
 
-async function claimIn(
+async function claimLocked(
   ports: ClaimPorts,
   tx: StoreTransaction,
-  caller: Caller,
+  scene: Scene,
+  item: ItemState,
   { input, tip, fix }: Claiming,
-  at: Date,
 ): Promise<KernelOutcome<ClaimTaken>> {
-  const pre = await tx.harnessItems.read.byId(input.itemId);
-  if (pre === null) return refused('item_not_found', { itemId: input.itemId });
-  const scene = await sceneOf(ports, tx, caller, pre, at);
-  if ('status' in scene) return scene;
-  const early = await claimGuards(tx, scene, pre);
-  if (early !== null) return early;
-  await tx.lock(lockKeys.stageClaims(scene.stage.id));
-  const item = await tx.harnessItems.read.lock(input.itemId);
-  if (item === null) return refused('item_not_found', { itemId: input.itemId });
   const locked = await rereadScene(tx, scene);
   if ('status' in locked) return locked;
   const stale =
@@ -316,9 +320,32 @@ async function claimIn(
     (await heldRefusal(tx, locked, item)) ??
     (await unlentRefusal(tx, locked, item, input.delegationId));
   if (stale !== null) return stale;
-  const denied = await actingGuard(tx, ports, locked, item, input.delegationId);
+  const denied =
+    (await actingGuard(tx, ports, locked, item, input.delegationId)) ??
+    (await budgetGuard(tx, locked, item));
   if (denied !== null) return denied;
   return takeWithFix(tx, locked, item, { delegationId: input.delegationId, tip, fix });
+}
+
+async function claimIn(
+  ports: ClaimPorts,
+  tx: StoreTransaction,
+  caller: Caller,
+  claiming: Claiming,
+  at: Date,
+): Promise<KernelOutcome<ClaimTaken>> {
+  const { itemId } = claiming.input;
+  const pre = await tx.harnessItems.read.byId(itemId);
+  if (pre === null) return refused('item_not_found', { itemId });
+  const scene = await sceneOf(ports, tx, caller, pre, at);
+  if ('status' in scene) return scene;
+  const early = await claimGuards(tx, scene, pre);
+  if (early !== null) return early;
+  await tx.lock(lockKeys.stageClaims(scene.stage.id));
+  const item = await tx.harnessItems.read.lock(itemId);
+  if (item === null) return refused('item_not_found', { itemId });
+  await lockBudgets(tx, caller.actor.identity, scene.harness.id);
+  return claimLocked(ports, tx, scene, item, claiming);
 }
 
 export function claimWithin(

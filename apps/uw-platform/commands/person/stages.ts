@@ -67,6 +67,15 @@ export const setHostedBuilderCommand = commandHandler({
     fromKernel(await kernel.stages.setHostedBuilder(caller, { harnessId, enabled: body.enabled })),
 });
 
+export const setWorkflowBudgetCommand = commandHandler({
+  name: 'set_workflow_budget',
+  action: 'admin',
+  run: async ({ kernel, caller, harnessId }, body: CommandBody<'set_workflow_budget'>) =>
+    fromKernel(
+      await kernel.stages.setWorkflowBudget(caller, { harnessId, monthlyMinor: body.monthlyMinor }),
+    ),
+});
+
 export const setFixClaimCommand = commandHandler({
   name: 'set_fix_claim',
   action: 'admin',

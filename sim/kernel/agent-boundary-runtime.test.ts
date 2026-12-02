@@ -101,6 +101,7 @@ function bypassingStages(world: World): StageCommands {
     pause: (caller, input) => stages.pause(laundered(caller), input),
     resume: (caller, input) => stages.resume(laundered(caller), input),
     setHostedBuilder: (caller, input) => stages.setHostedBuilder(laundered(caller), input),
+    setWorkflowBudget: (caller, input) => stages.setWorkflowBudget(laundered(caller), input),
     setFixClaim: (caller, input) => stages.setFixClaim(laundered(caller), input),
     setTitle: (caller, input) => stages.setTitle(laundered(caller), input),
     setFreeze: (caller, input) => stages.setFreeze(laundered(caller), input),

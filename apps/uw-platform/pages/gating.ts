@@ -26,6 +26,7 @@ const gatingByType = {
   measure: 'gated',
   dashboard: 'gated',
   impact_story: 'gated',
+  evidence_ledger: 'open',
   meeting: 'open',
   transcript: 'gated',
   intake: 'open',

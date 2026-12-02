@@ -4,6 +4,7 @@ export type Column = {
   readonly key: string;
   readonly label: string;
   readonly numeric?: boolean;
+  readonly date?: boolean;
   readonly wide?: 'narrow' | 'medium' | 'wide' | undefined;
 };
 
@@ -16,7 +17,8 @@ const wideClasses: ReadonlyMap<string, string> = new Map([
 const numericClasses = 'text-right font-mono';
 
 function cellClasses(column: Column): string {
-  return column.numeric === true ? numericClasses : 'text-left';
+  const align = column.numeric === true ? numericClasses : 'text-left';
+  return column.date === true ? `${align} whitespace-nowrap` : align;
 }
 
 function headClasses(column: Column): string {

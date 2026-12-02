@@ -27,6 +27,7 @@ export const OUTCOME_TEXT: Readonly<Record<string, string>> = {
   set_stage_rules: 'Saved',
   set_shadow: 'Saved',
   set_hosted_builder: 'Saved',
+  set_workflow_budget: 'Budget set',
   set_freeze: 'Saved',
   schedule_regular_tweak: 'Granted',
   revoke_delegation: 'Revoked',

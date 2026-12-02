@@ -1,0 +1,13 @@
+{
+  "subject": { "item": "00000000-0000-4000-8000-00000000a001", "page": null },
+  "entries": [
+    {
+      "id": "audience",
+      "statement": "The page is for translation teams",
+      "label": "confirmed",
+      "source": "requester",
+      "confirmed_by": "agent:intake",
+      "as_of": "2026-12-01"
+    }
+  ]
+}

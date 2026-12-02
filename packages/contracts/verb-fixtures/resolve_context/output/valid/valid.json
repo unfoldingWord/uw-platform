@@ -1,35 +1,17 @@
 {
-  "instructions": {
-    "id": "00000000-0000-4000-8000-000000000001",
-    "type": "skill",
-    "jdArea": "80-89",
-    "slug": "harness-skill",
-    "title": "Harness skill",
-    "status": "draft",
-    "bodyMd": "Package the item."
-  },
-  "package": [
-    {
-      "id": "00000000-0000-4000-8000-000000000001",
-      "type": "skill",
-      "jdArea": "80-89",
-      "slug": "harness-skill",
-      "title": "Harness skill",
-      "status": "draft"
-    }
-  ],
-  "learnings": [
+  "decisions": [
     {
       "page": {
-        "id": "00000000-0000-4000-8000-000000000001",
-        "type": "skill",
-        "jdArea": "80-89",
-        "slug": "harness-skill",
-        "title": "Harness skill",
-        "status": "draft"
+        "id": "00000000-0000-4000-8000-000000000003",
+        "type": "decision",
+        "jdArea": "00-09",
+        "slug": "one-queue-per-team",
+        "title": "One queue per team",
+        "status": "active"
       },
-      "confidence": "observed",
-      "asOf": "2026-10-01"
+      "level": "organization",
+      "decidedOn": "2026-11-01",
+      "learnings": ["00000000-0000-4000-8000-000000000004"]
     }
   ],
   "policies": [
@@ -48,18 +30,43 @@
       "effectiveUntil": null
     }
   ],
-  "decisions": [
+  "learnings": [
     {
       "page": {
-        "id": "00000000-0000-4000-8000-000000000003",
-        "type": "decision",
+        "id": "00000000-0000-4000-8000-000000000004",
+        "type": "learning",
         "jdArea": "00-09",
-        "slug": "one-queue-per-team",
-        "title": "One queue per team",
+        "slug": "queues-need-an-owner",
+        "title": "Queues need an owner",
         "status": "active"
       },
-      "level": "organization",
-      "decidedOn": "2026-11-01"
+      "confidence": "observed",
+      "asOf": "2026-10-01",
+      "reviewBy": null,
+      "supersedes": [],
+      "contradicts": false,
+      "kind": "post_mortem",
+      "modifies": ["00000000-0000-4000-8000-000000000003"],
+      "tier": "area"
+    }
+  ],
+  "instructions": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "type": "skill",
+    "jdArea": "80-89",
+    "slug": "harness-skill",
+    "title": "Harness skill",
+    "status": "draft",
+    "bodyMd": "Package the item."
+  },
+  "package": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "skill",
+      "jdArea": "80-89",
+      "slug": "harness-skill",
+      "title": "Harness skill",
+      "status": "draft"
     }
   ],
   "measures": [
@@ -85,7 +92,36 @@
       ]
     }
   ],
+  "ledger": {
+    "page": {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "evidence_ledger",
+      "jdArea": "80-89",
+      "slug": "ledger-new-product-page",
+      "title": "Ledger: new product page",
+      "status": "draft"
+    },
+    "entries": [
+      {
+        "id": "audience",
+        "statement": "The page is for translation teams",
+        "label": "confirmed",
+        "source": "requester",
+        "confirmedBy": "human:00000000-0000-4000-8000-000000000001",
+        "asOf": "2026-12-01"
+      },
+      {
+        "id": "deadline",
+        "statement": "When the page must be live",
+        "label": "unknown",
+        "source": "requester",
+        "confirmedBy": null,
+        "asOf": "2026-12-01"
+      }
+    ]
+  },
   "formats": {
-    "declaration": "Open the pull request body with this block, before anything else:\n```harness\ncloses: #<issue>\n```"
+    "declaration": "Open the pull request body with this block, before anything else:\n```harness\ncloses: #<issue>\n```",
+    "ledger": "Keep the evidence ledger as a page of type evidence_ledger."
   }
 }

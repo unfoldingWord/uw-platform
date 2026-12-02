@@ -16,6 +16,7 @@ const indicatorWords: ReadonlyMap<string, string> = new Map([
   ['gate_refusals_week', 'Gate refusals this week'],
   ['agent_writes', 'Agent writes today'],
   ['stale_learnings', 'Stale learnings'],
+  ['contradictions', 'Contradictions'],
   ['reviewer_refutes', 'Reviewer refute rate'],
   ['silence_alarm', 'Silence alarm'],
   ['held_by_person', 'With a person over 24 hours'],

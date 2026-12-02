@@ -272,16 +272,37 @@ export function summary(id: string, type = 'product', jdArea = '80-89'): Body {
   };
 }
 
+export function labelled(tier: string, confidence: string, asOf: string) {
+  return {
+    confidence,
+    asOf,
+    reviewBy: null,
+    supersedes: [],
+    contradicts: false,
+    kind: 'lesson',
+    modifies: [],
+    tier,
+  };
+}
+
 export const itemLearning = {
   page: summary(PAGE.itemLearning, 'learning'),
-  confidence: 'observed',
-  asOf: '2026-09-01',
+  ...labelled('item', 'observed', '2026-09-01'),
 };
 export const laterTiers = [
   {
     page: summary(PAGE.instructionsLearning, 'learning'),
-    confidence: 'confirmed',
-    asOf: '2026-09-20',
+    ...labelled('stage', 'confirmed', '2026-09-20'),
   },
-  { page: summary(PAGE.areaLearning, 'learning'), confidence: 'inferred', asOf: '2026-09-30' },
+  { page: summary(PAGE.areaLearning, 'learning'), ...labelled('area', 'inferred', '2026-09-30') },
 ];
+
+function pageIdOf(entry: unknown): unknown {
+  if (typeof entry !== 'object' || entry === null || !('page' in entry)) return null;
+  const shown = entry.page;
+  return typeof shown === 'object' && shown !== null && 'id' in shown ? shown.id : null;
+}
+
+export function entryFor(list: unknown, id: string): unknown {
+  return Array.isArray(list) ? list.find((entry) => pageIdOf(entry) === id) : undefined;
+}

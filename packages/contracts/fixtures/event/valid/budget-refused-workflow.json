@@ -1,0 +1,18 @@
+{
+  "eventId": "00000000-0000-4000-8000-0000000000e1",
+  "harnessId": "00000000-0000-4000-8000-0000000000a1",
+  "itemId": "00000000-0000-4000-8000-0000000000b1",
+  "name": "budget_refused",
+  "position": 1,
+  "at": "2026-10-03T09:00:00.000Z",
+  "actor": "agent:builder",
+  "evidence": {
+    "why": "workflow_budget_spent",
+    "persona": "agent:builder",
+    "spentMinor": 1250,
+    "budgetMinor": 1000,
+    "currency": "USD"
+  },
+  "traceId": "00000000-0000-4000-8000-0000000000c1",
+  "requestId": null
+}
