@@ -138,6 +138,14 @@ async function drillThroughLinks(world: World): Promise<void> {
     ['Volunteers answer within a week', `/pages/${PAGE.stale}`],
     ['Drafts land on Friday', `/pages/${PAGE.suggested}`],
   ]);
+  const document = documentOf(page.text);
+  const heads = [...document.querySelectorAll('main table thead th')];
+  const column = heads.findIndex((head) => head.textContent?.toLowerCase() === 'review by');
+  const dates = [...document.querySelectorAll('main table tbody tr')].map(
+    (row) => row.querySelectorAll('td')[column],
+  );
+  expect(dates.length).toBeGreaterThan(0);
+  expect(dates.every((cell) => cell?.classList.contains('whitespace-nowrap'))).toBe(true);
 }
 
 describe.skipIf(!testServer)('a person acts on institutional memory from its pages', () => {
@@ -150,6 +158,6 @@ describe.skipIf(!testServer)('a person acts on institutional memory from its pag
   it('PE-8 a suggested learning or skill shows the Confirm control to its writer', () =>
     inWorld(confirmShownForLearningAndSkill));
 
-  it('PE-17 the stale learnings drill-through links each row to its learning', () =>
+  it('PE-17 the stale learnings drill-through links each row to its learning and keeps each date on one line', () =>
     inWorld(drillThroughLinks));
 });

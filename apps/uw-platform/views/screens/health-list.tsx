@@ -6,7 +6,7 @@ import type { PlaneIndicator, PlaneRow } from '@uw/harness';
 import { fieldLabel } from '@uw/ui/components/field.tsx';
 import { Kpi } from '@uw/ui/components/kpi.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
-import { Table } from '@uw/ui/components/table.tsx';
+import { Table, type Column } from '@uw/ui/components/table.tsx';
 import { ListShape } from '@uw/ui/shapes/list.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
 import type { AppEnv } from '../../deps.ts';
@@ -27,7 +27,7 @@ type Breaker = {
 };
 
 type Listing = {
-  readonly columns: readonly { readonly key: string; readonly label: string }[];
+  readonly columns: readonly Column[];
   readonly rows: readonly Readonly<Record<string, Child>>[];
   readonly breaker?: Breaker;
 };
@@ -45,6 +45,8 @@ const planeIndicators: ReadonlySet<string> = new Set<PlaneIndicator>([
   'held_by_person',
   'held_by_agent',
 ]);
+
+const dateKeys: ReadonlySet<string> = new Set(['as of', 'review by', 'at', 'since']);
 
 function isPlane(name: string): name is PlaneIndicator {
   return planeIndicators.has(name);
@@ -68,7 +70,11 @@ async function planeListing(screen: ScreenKernel, indicator: PlaneIndicator): Pr
   const rows = await screen.kernel.views.planeList(screen.caller, indicator, { at: screen.at });
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row.cells)))];
   return {
-    columns: keys.map((key) => ({ key, label: reasonText(key) })),
+    columns: keys.map((key) => ({
+      key,
+      label: reasonText(key.replaceAll(' ', '_')),
+      date: dateKeys.has(key),
+    })),
     rows: rows.map((row) =>
       Object.fromEntries(
         Object.entries(row.cells).map(([key, value]) => [key, cellOf(row, key, value)]),
@@ -84,7 +90,7 @@ async function breakerListing(screen: ScreenKernel): Promise<Listing> {
     { key: 'spent', label: 'Spent' },
     { key: 'cap', label: 'Cap' },
     { key: 'percent', label: 'Percent' },
-    { key: 'at', label: 'Read at' },
+    { key: 'at', label: 'Read at', date: true },
   ];
   if (reading === null) return { columns, rows: [] };
   const money = (amountMinor: number) => formatMoney({ amountMinor, currency: reading.currency });
@@ -113,8 +119,8 @@ async function sweepListing(c: Context<AppEnv>, screen: ScreenKernel): Promise<L
     columns: [
       { key: 'repository', label: 'Repository' },
       { key: 'outcome', label: 'Last sweep' },
-      { key: 'at', label: 'Swept at' },
-      { key: 'through', label: 'Swept through' },
+      { key: 'at', label: 'Swept at', date: true },
+      { key: 'through', label: 'Swept through', date: true },
     ],
     rows: repos.map((repo) => ({
       repository: repo.fullName,

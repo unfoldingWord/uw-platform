@@ -78,9 +78,7 @@ import {
 import { notFound } from './not-found.tsx';
 import { withViews } from '../parts/view-embed.tsx';
 import { withPanels } from '../parts/dashboard-panels.tsx';
-import { measureParts } from '../parts/measure-section.tsx';
-import { storyParts } from '../parts/story-section.tsx';
-import { learningParts } from '../parts/learning-section.tsx';
+import { typedParts } from '../parts/page-typed.tsx';
 import { noComms, pageComms, type PageComms } from '../parts/page-comms.tsx';
 import { TranscriptBody } from '../parts/transcript-body.tsx';
 import type { Principal } from '@uw/core/principal';
@@ -432,14 +430,7 @@ async function storedExtras(
   const comms = await pageComms(c, database.db, screen, shown);
   return {
     rendered: await withPanels(database.db, screen, page, rendered),
-    typed: (
-      <>
-        {await measureParts(database.db, screen, page)}
-        {await storyParts(database.db, screen, page)}
-        {await learningParts(database.db, screen, page)}
-        {comms.commsSections}
-      </>
-    ),
+    typed: await typedParts(database.db, screen, page, comms.commsSections),
     ...comms,
     openComments: await openComments(database.db, page.id),
     favourite: await isFavourite(database.db, actor, page.id),

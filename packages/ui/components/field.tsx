@@ -42,6 +42,22 @@ function hintIdOf(props: {
   return props.hint === undefined ? undefined : domId('hint', props.name, props.scope);
 }
 
+export type RowHint = { readonly name: string; readonly scope: string; readonly text: string };
+
+export function FormRow(props: { readonly hint?: RowHint; readonly children: Child }) {
+  const { hint } = props;
+  return (
+    <div class="flex min-w-0 basis-full flex-col gap-1">
+      <div data-form-row="" class="flex flex-wrap items-end gap-2">
+        {props.children}
+      </div>
+      {hint === undefined ? null : (
+        <Hint id={domId('hint', hint.name, hint.scope)} text={hint.text} />
+      )}
+    </div>
+  );
+}
+
 export function TextField(props: {
   readonly name: string;
   readonly label: string;
@@ -50,10 +66,12 @@ export function TextField(props: {
   readonly required?: boolean;
   readonly maxLength: number;
   readonly hint?: string;
+  readonly hintBelowRow?: boolean;
   readonly placeholder?: string;
 }) {
   const id = domId('field', props.name, props.scope);
-  const hintId = hintIdOf(props);
+  const hintId =
+    props.hintBelowRow === true ? domId('hint', props.name, props.scope) : hintIdOf(props);
   return (
     <Labelled id={id} label={props.label}>
       <input
@@ -67,7 +85,7 @@ export function TextField(props: {
         aria-describedby={hintId}
         class={control}
       />
-      <Hint id={hintId} text={props.hint} />
+      {props.hintBelowRow === true ? null : <Hint id={hintId} text={props.hint} />}
     </Labelled>
   );
 }

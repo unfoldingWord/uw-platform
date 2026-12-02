@@ -40,7 +40,22 @@ async function monthsShown(world: BoardWorld): Promise<void> {
     ['Monthly budget', 'None', 'No workflow budget: only the platform cap applies.'],
   ]);
   expect(section?.querySelector('[data-budget-spent]')).toBeNull();
-  expect(section?.querySelector('form[data-command="set_workflow_budget"]')).not.toBeNull();
+  budgetFormAligned(section?.querySelector('form[data-command="set_workflow_budget"]') ?? null);
+}
+
+function hintOf(form: Element, input: Element | null): Element | null {
+  return form.querySelector(`[id="${input?.getAttribute('aria-describedby') ?? ''}"]`);
+}
+
+function budgetFormAligned(form: Element | null): void {
+  if (form === null) throw new Error('no budget form');
+  const input = form.querySelector('input[name="monthlyDollars"]');
+  const row = form.querySelector('[data-form-row]');
+  expect(row?.contains(input)).toBe(true);
+  expect(row?.contains(form.querySelector('button[type="submit"]'))).toBe(true);
+  const hint = hintOf(form, input);
+  expect(hint?.textContent).toContain('Leave it blank for no workflow budget');
+  expect(row?.contains(hint)).toBe(false);
 }
 
 async function spentShown(world: BoardWorld): Promise<void> {
@@ -52,9 +67,11 @@ async function spentShown(world: BoardWorld): Promise<void> {
   expect(set.status).toBe('accepted');
   const { figures, section } = await automationOf(world);
   expect(figures[2]).toEqual(['Monthly budget', '$1.00', '$0.00 left this month']);
-  expect(section?.querySelector('[data-budget-spent]')?.textContent).toContain(
+  const spent = section?.querySelector('[data-budget-spent]');
+  expect(spent?.querySelector('[role="note"]')?.textContent).toContain(
     'no hosted run starts on this workflow until next month',
   );
+  expect(spent?.outerHTML).not.toContain('whitespace-nowrap');
 }
 
 async function viewerSeesNoControl(world: BoardWorld): Promise<void> {
@@ -64,10 +81,10 @@ async function viewerSeesNoControl(world: BoardWorld): Promise<void> {
 }
 
 describe.skipIf(!testServer)('the Flow screen automation cost', () => {
-  it('HE-13 shows this month and last month for every run of the workflow, metered and subscription apart', () =>
+  it('HE-13 shows this month and last month for every run of the workflow, metered and subscription apart, the budget button in line with its field', () =>
     inFlow(monthsShown));
 
-  it('HE-12 shows the workflow budget, what is left and, once spent, that no hosted run starts', () =>
+  it('HE-12 shows the workflow budget, what is left and, once spent, a note that wraps saying no hosted run starts', () =>
     inFlow(spentShown));
 
   it('HE-12 a viewer sees the cost and no budget control', () => inFlow(viewerSeesNoControl));

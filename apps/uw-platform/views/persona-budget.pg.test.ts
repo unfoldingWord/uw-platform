@@ -54,15 +54,17 @@ async function underBudget(db: Database): Promise<void> {
 
 async function noBudget(db: Database): Promise<void> {
   const shown = await budgetShown(db, 0);
-  expect(shown?.querySelector('[data-budget-spent]')?.textContent).toBe(
+  const spent = shown?.querySelector('[data-budget-spent]');
+  expect(spent?.querySelector('[role="note"]')?.textContent).toBe(
     'Budget spent: it starts no hosted run until next month',
   );
+  expect(spent?.outerHTML).not.toContain('whitespace-nowrap');
 }
 
 describe.skipIf(!testServer)('the persona page budget', () => {
   it('HE-11 shows the month-to-date run cost against the monthly budget', () =>
     withAppDatabase(underBudget));
 
-  it('HE-11 a hosted persona whose budget is spent, a budget of zero included, says it starts no run', () =>
+  it('HE-11 a hosted persona whose budget is spent, a budget of zero included, says it starts no run in a note that wraps', () =>
     withAppDatabase(noBudget));
 });

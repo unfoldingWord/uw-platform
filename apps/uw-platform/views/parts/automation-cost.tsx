@@ -1,15 +1,17 @@
 import { formatDate } from '@uw/core/dates';
 import { formatCount, formatMoney } from '@uw/core/money';
 import type { AutomationCost } from '@uw/harness';
-import { Badge } from '@uw/ui/components/badge.tsx';
 import { Button } from '@uw/ui/components/button.tsx';
 import { CommandForm } from '@uw/ui/components/command-form.tsx';
 import { Disclosure } from '@uw/ui/components/disclosure.tsx';
-import { TextField } from '@uw/ui/components/field.tsx';
+import { FormRow, TextField } from '@uw/ui/components/field.tsx';
 import { Kpi } from '@uw/ui/components/kpi.tsx';
+import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 
 const BUDGET_COMMAND = 'set_workflow_budget';
+const BUDGET_FIELD = 'monthlyDollars';
+const BUDGET_HINT = 'Leave it blank for no workflow budget. Zero allows no hosted run.';
 
 type MonthSpend = AutomationCost['month'];
 
@@ -37,15 +39,17 @@ function BudgetForm(props: { readonly harnessId: string }) {
   return (
     <Disclosure open={false} summary="Change the monthly budget">
       <CommandForm harnessId={props.harnessId} command={BUDGET_COMMAND}>
-        <TextField
-          name="monthlyDollars"
-          label="Monthly budget in USD"
-          scope={props.harnessId}
-          maxLength={12}
-          placeholder="500.00"
-          hint="Leave it blank for no workflow budget. Zero allows no hosted run."
-        />
-        <Button type="submit">Set budget</Button>
+        <FormRow hint={{ name: BUDGET_FIELD, scope: props.harnessId, text: BUDGET_HINT }}>
+          <TextField
+            name={BUDGET_FIELD}
+            label="Monthly budget in USD"
+            scope={props.harnessId}
+            maxLength={12}
+            placeholder="500.00"
+            hintBelowRow
+          />
+          <Button type="submit">Set budget</Button>
+        </FormRow>
       </CommandForm>
     </Disclosure>
   );
@@ -81,11 +85,11 @@ export function AutomationCostSection(props: {
         <Kpi label="Monthly budget" value={budget} detail={budgetDetail(cost)} plain />
       </div>
       {spent ? (
-        <p data-budget-spent class="m-0">
-          <Badge tone="held">
+        <div data-budget-spent>
+          <Note tone="held">
             Budget spent: no hosted run starts on this workflow until next month
-          </Badge>
-        </p>
+          </Note>
+        </div>
       ) : null}
       {props.admin ? <BudgetForm harnessId={props.harnessId} /> : null}
     </Section>

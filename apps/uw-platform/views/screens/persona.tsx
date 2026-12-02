@@ -4,6 +4,7 @@ import { formatMoney } from '@uw/core/money';
 import type { KernelOutcome, PersonaDashboard } from '@uw/harness';
 import { Badge } from '@uw/ui/components/badge.tsx';
 import { fieldLabel } from '@uw/ui/components/field.tsx';
+import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { DocumentShape } from '@uw/ui/shapes/document.tsx';
 import type { AppEnv } from '../../deps.ts';
@@ -67,15 +68,15 @@ function MonthlyBudget(props: { readonly dashboard: PersonaDashboard }) {
   const { spend } = props.dashboard;
   const money = (amountMinor: number) => formatMoney({ amountMinor, currency: spend.currency });
   return (
-    <span data-persona-budget class="flex min-w-0 flex-col gap-1">
+    <div data-persona-budget class="flex w-full min-w-0 flex-col gap-1">
       <span>{money(spend.budgetMinor)}</span>
       <span class="text-text-3">{`${money(spend.monthMinor)} spent this month`}</span>
       {spend.budgetSpent ? (
-        <span data-budget-spent>
-          <Badge tone="held">Budget spent: it starts no hosted run until next month</Badge>
-        </span>
+        <div data-budget-spent>
+          <Note tone="held">Budget spent: it starts no hosted run until next month</Note>
+        </div>
       ) : null}
-    </span>
+    </div>
   );
 }
 
