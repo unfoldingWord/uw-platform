@@ -22,6 +22,11 @@ export const readFindingSchema = z.strictObject({
   text: findingText,
   weight: findingWeightSchema.nullable(),
 });
+export const reviewReportSchema = z.strictObject({
+  verdict: reviewVerdictSchema,
+  findings: z.array(reviewFindingSchema).max(50),
+});
+export type ReviewReport = z.infer<typeof reviewReportSchema>;
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
 export type ReadFinding = z.infer<typeof readFindingSchema>;
 

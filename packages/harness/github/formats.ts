@@ -4,6 +4,7 @@ import {
   premiseSchema,
   reviewVerdictSchema,
   riskDomainSchema,
+  reviewReportSchema,
   riskTierSchema,
   type FindingWeight,
 } from '@uw/contracts';
@@ -26,6 +27,13 @@ export const verdictFormat = {
   keys: ['verdict'],
   verdicts: reviewVerdictSchema.options,
   weights: findingWeightSchema.options,
+} as const;
+
+export const reviewReport = {
+  name: 'report_review',
+  description:
+    'Report your review of the change: the verdict, and every finding with its weight. Call it once, as your last action.',
+  input: reviewReportSchema,
 } as const;
 
 export const declarationFormat = {
@@ -62,17 +70,31 @@ export function scoutInstructions(): readonly string[] {
   ];
 }
 
-export function verdictInstructions(): readonly string[] {
+export type ReportedBy = 'tool' | 'answer';
+
+function reportLead(by: ReportedBy): string {
+  const [key] = verdictFormat.keys;
+  if (by === 'tool') {
+    return `Report your review by calling the \`${reviewReport.name}\` tool once, as your last action, with \`${key}\` and \`findings\`.`;
+  }
+  return `Report your review as your final message: one JSON object with \`${key}\` and \`findings\`, and nothing else.`;
+}
+
+export function reportReminder(by: ReportedBy): string {
+  const lead = 'You did not report your verdict.';
+  if (by === 'tool') return `${lead} Call the \`${reviewReport.name}\` tool now.`;
+  return `${lead} Send it now as your final message: one JSON object with \`${verdictFormat.keys[0]}\` and \`findings\`, and nothing else.`;
+}
+
+export function verdictInstructions(by: ReportedBy = 'tool'): readonly string[] {
   const [approve, requestChanges] = verdictFormat.verdicts;
   const [key] = verdictFormat.keys;
   return [
-    'Open your answer with this block and nothing before it, then one finding per line, each starting with its weight:',
-    `${fence}${verdictFormat.label}`,
-    `${key}: ${approve}`,
-    fence,
-    ...verdictFormat.weights.map((weight) => `- ${weight}: <${weightMeaning(weight)}>`),
-    'Write no finding lines when you found nothing.',
-    `Write \`${key}: ${requestChanges}\` when the change must not ship as it is.`,
+    reportLead(by),
+    'Give one finding per defect, each with a `weight` and a one-line `text`. The weights are:',
+    ...verdictFormat.weights.map((weight) => `- \`${weight}\`: ${weightMeaning(weight)}`),
+    'Send an empty `findings` when you found nothing.',
+    `Set \`${key}\` to \`${approve}\` when the change can ship, and to \`${requestChanges}\` when it must not ship as it is.`,
   ];
 }
 
@@ -94,7 +116,7 @@ export function declarationInstructions(): readonly string[] {
 const wordCharacter = /[a-z0-9_-]/u;
 const fenceOpeners = ['```', '~~~'];
 const labels = [scoutFormat.label, verdictFormat.label, declarationFormat.label];
-const toolNames = [premiseReport.name];
+const toolNames = [premiseReport.name, reviewReport.name];
 const lineLead = /^[-*>\s]*`?/u;
 const values: ReadonlyMap<string, readonly string[] | 'any'> = new Map<
   string,

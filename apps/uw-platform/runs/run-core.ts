@@ -1,5 +1,5 @@
 import type { RunFailure } from '@uw/contracts';
-import { parseReviewVerdict, type KernelOutcome, type RunStart } from '@uw/harness';
+import type { KernelOutcome, RunStart } from '@uw/harness';
 import {
   readBody,
   scoutBody,
@@ -164,15 +164,14 @@ function fixComments(flow: Flow): Promise<CommentsRead | Awake> {
 
 async function postReview(flow: Flow, work: ModelDone): Promise<string> {
   const { deps, runId } = flow;
-  const verdict = parseReviewVerdict(work.text);
+  const { review } = work;
+  if (!review) return failRun(flow, 'work', 'review_unreadable', null);
   const halted = await hostStep(flow, 'work', 'post review', (d) =>
-    verdict.ok
-      ? d.runKernel.runs.postReview(deps.host, runId, {
-          ...verdict.verdict,
-          resolvedProvider: work.resolvedProvider,
-          resolvedModel: work.resolvedModel,
-        })
-      : d.runKernel.runs.complete(deps.host, runId, { result: 'review_withheld', review: null }),
+    d.runKernel.runs.postReview(deps.host, runId, {
+      ...review,
+      resolvedProvider: work.resolvedProvider,
+      resolvedModel: work.resolvedModel,
+    }),
   );
   return halted ?? 'reviewed';
 }

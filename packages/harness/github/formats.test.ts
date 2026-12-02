@@ -4,6 +4,8 @@ import {
   declarationFormat,
   declarationInstructions,
   premiseReport,
+  reportReminder,
+  reviewReport,
   restatedFormatMessage,
   restatedFormats,
   scoutFormat,
@@ -48,9 +50,9 @@ describe('PE-14 the formats the platform reads are defined once', () => {
     expect(parseScoutVerdict(block)).toMatchObject({ ok: true, verdict: { premise: 'held' } });
   });
 
-  it('PE-14 the review instructions show a block its parser reads and name every word', () => {
-    expect(parseReviewVerdict(exampleOf(verdictInstructions()))).toMatchObject({ ok: true });
+  it('PE-14 the review instructions name the review tool and every verdict and weight', () => {
     const text = verdictInstructions().join('\n');
+    expect(text).toContain(reviewReport.name);
     for (const word of [...verdictFormat.verdicts, ...verdictFormat.weights]) {
       expect(text).toContain(word);
     }
@@ -66,12 +68,42 @@ describe('PE-14 the formats the platform reads are defined once', () => {
   });
 });
 
+describe('the review report', () => {
+  it('a sandbox reviewer, which has no step tool, is asked for a JSON answer instead', () => {
+    const text = verdictInstructions('answer').join('\n');
+    expect(text).not.toContain(reviewReport.name);
+    expect(text).toContain('final message: one JSON object');
+    for (const word of [...verdictFormat.verdicts, ...verdictFormat.weights]) {
+      expect(text).toContain(word);
+    }
+    expect(reportReminder('tool')).toContain(reviewReport.name);
+    expect(reportReminder('answer')).not.toContain(reviewReport.name);
+    expect(reportReminder('answer')).toContain('JSON object');
+  });
+
+  it('the review tool takes a verdict and weighed findings, nothing else', () => {
+    const { input } = reviewReport;
+    const finding = { weight: 'real', text: 'the retry drops tokens' };
+    expect(input.safeParse({ verdict: 'approve', findings: [] }).success).toBe(true);
+    expect(input.safeParse({ verdict: 'request_changes', findings: [finding] }).success).toBe(true);
+    expect(input.safeParse({ verdict: 'approve', findings: [{ text: 'x' }] }).success).toBe(false);
+    expect(input.safeParse({ verdict: 'maybe', findings: [] }).success).toBe(false);
+    expect(input.safeParse({ verdict: 'approve' }).success).toBe(false);
+  });
+
+  it('the old review block still parses until stored pages are corrected', () => {
+    const block = ['```harness-verdict', 'verdict: approve', '```', '- real: a defect'].join('\n');
+    expect(parseReviewVerdict(block)).toMatchObject({ ok: true, verdict: { verdict: 'approve' } });
+  });
+});
+
 describe('PE-14 a page that restates a format is found', () => {
   it.each([
     ['the scout block label', 'End your answer with a fenced `harness-scout` block.'],
     ['the review block label', 'Open with a `harness-verdict` block.'],
     ['the verdict tool as an instruction', 'Call report_premise with your verdict.'],
     ['the verdict tool after calling the', 'End by calling the `report_premise` tool.'],
+    ['the review tool as an instruction', 'Call report_review with your findings.'],
     ['the review label in a bare instruction', 'End your answer with harness-verdict.'],
     ['the review label after open with', 'Open with harness-verdict'],
     ['the scout label in a bare instruction', 'Start your answer with harness-scout.'],

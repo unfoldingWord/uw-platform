@@ -64,9 +64,11 @@ export function reviewedAtHead(events: readonly HarnessEvent[], persona: Identit
   return events.reduce<boolean>((done, event) => reviewedNext(done, event, persona), false);
 }
 
-export function refusedByEngine(events: readonly HarnessEvent[]): boolean {
+const handedToPerson: ReadonlySet<unknown> = new Set(['engine_refused', 'review_unreadable']);
+
+export function waitingOnPerson(events: readonly HarnessEvent[]): boolean {
   const refusal = events.findLastIndex(
-    (event) => event.name === 'run_failed' && event.evidence['why'] === 'engine_refused',
+    (event) => event.name === 'run_failed' && handedToPerson.has(event.evidence['why']),
   );
   return (
     refusal !== -1 && !events.slice(refusal + 1).some((event) => event.actor.startsWith('human:'))

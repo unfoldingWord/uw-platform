@@ -151,6 +151,7 @@ function unrunFix(plan: SandboxPlan, input: EngineWork): EngineWorkResult {
     resolvedProvider: plan.provider,
     resolvedModel: model ?? input.model,
     toolsCalled: [],
+    reported: reportedOf(input, reading.text),
   };
 }
 
@@ -172,6 +173,15 @@ function sessionOf(plan: Wired, input: EngineWork, finish: Finish | null) {
     finish: finish === null ? null : finish(input, phase),
   };
   return { routes, spec };
+}
+
+function reportedOf(input: EngineWork, text: string | null): { readonly input: unknown } | null {
+  if (input.step === undefined || text === null) return null;
+  try {
+    return { input: JSON.parse(text) as unknown };
+  } catch {
+    return null;
+  }
 }
 
 export async function sandboxWork(
@@ -197,5 +207,6 @@ export async function sandboxWork(
     resolvedProvider: plan.provider,
     resolvedModel: model ?? input.model,
     toolsCalled: [],
+    reported: reportedOf(input, reading.text),
   };
 }

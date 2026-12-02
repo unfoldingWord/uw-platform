@@ -60,7 +60,12 @@ export const personaActivationRefusalSchema = z.enum([
   'dry_run_failed',
 ]);
 export const learningAttachedKindSchema = z.enum(['learning', 'revision']);
-export const handOffReasonSchema = z.enum(['review_rounds_exhausted', 'engine_refused']);
+export const handOffReasonSchema = z.enum([
+  'review_rounds_exhausted',
+  'engine_refused',
+  'review_unreadable',
+]);
+export type HandOffReason = z.infer<typeof handOffReasonSchema>;
 
 const id = z.uuid();
 const instant = z.iso.datetime();

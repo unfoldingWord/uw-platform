@@ -100,7 +100,12 @@ async function seeded(db: Database): Promise<Home> {
   return home;
 }
 
-async function handedOffToRowan(db: Database): Promise<ItemState> {
+type HandOff = { readonly why: string; readonly rounds: number | null };
+
+async function handedOffToRowan(
+  db: Database,
+  handOff: HandOff = { why: 'review_rounds_exhausted', rounds: 3 },
+): Promise<ItemState> {
   const { rowan } = await people(db);
   const item = await parkAtShip(db, kernelOn(db, clock), rowan);
   const personId = rowan.personId ?? '';
@@ -112,7 +117,7 @@ async function handedOffToRowan(db: Database): Promise<ItemState> {
       itemId: item.itemId,
       name: 'handed_to_person',
       actor: 'agent:system',
-      evidence: { personId, why: 'review_rounds_exhausted', rounds: 3 },
+      evidence: { personId, ...handOff },
       traceId: '00000000-0000-4000-8000-000000007321',
       at: earlier(1),
     },
@@ -141,6 +146,14 @@ async function handOffShows(db: Database): Promise<void> {
   ]);
   const kim = linksOf((await homeOf(db, KIM)).text);
   expect(kim.map(([, text]) => text).filter((text) => text.includes('handed to you'))).toEqual([]);
+}
+
+async function unreadableShows(db: Database): Promise<void> {
+  const item = await handedOffToRowan(db, { why: 'review_unreadable', rounds: null });
+  expect(linksOf((await homeOf(db, ROWAN)).text)).toContainEqual([
+    itemPath(item.harnessId, item.itemId),
+    'Show the board was handed to you because its review could not be read',
+  ]);
 }
 
 async function listsInOrder(db: Database): Promise<void> {
@@ -347,6 +360,8 @@ describe.skipIf(!testServer)('Home', () => {
   it('Home renders with no screen problems', () => withAppDatabase(noProblems));
   it('Home lists an item handed to the person after three review rounds, for that person only', () =>
     withAppDatabase(handOffShows));
+  it('Home says an item was handed to the person because its review could not be read', () =>
+    withAppDatabase(unreadableShows));
   it('Home offers a control to turn notifications on for this device', () =>
     withAppDatabase(pushControl));
 });

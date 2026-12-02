@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import type { HandOffReason } from '@uw/contracts';
 import type { Child } from 'hono/jsx';
 import { formatDate, formatInstant } from '@uw/core/dates';
 import { formatCount } from '@uw/core/money';
@@ -38,6 +39,17 @@ import { suggestedTasks } from '../parts/suggested-tasks.tsx';
 import { cursorParam } from '../parts/task-lines.tsx';
 
 const REFRESH_EVERY_MS = 60_000;
+
+function handOffText(why: HandOffReason, rounds: number | null): string {
+  switch (why) {
+    case 'review_rounds_exhausted':
+      return `after ${roundsText(rounds ?? 0)} review rounds`;
+    case 'engine_refused':
+      return 'because an engine refused it';
+    case 'review_unreadable':
+      return 'because its review could not be read';
+  }
+}
 
 function personName(email: string | null): string | null {
   const first = (email ?? '').split('@')[0]?.split(/[._-]+/)[0] ?? '';
@@ -106,10 +118,7 @@ function shown(row: WaitingRow, viewer: string | null): Shown {
   if (row.kind === 'handed_to_person') {
     return {
       href: itemPath(row.harness.id, row.item.itemId),
-      text:
-        row.rounds === null
-          ? `${row.item.title} was handed to you because an engine refused it`
-          : `${row.item.title} was handed to you after ${roundsText(row.rounds)} review rounds`,
+      text: `${row.item.title} was handed to you ${handOffText(row.why, row.rounds)}`,
       harnessId: row.harness.id,
       kind: row.kind,
       sub: subOf(row.harness.title, numberOf(row.item)),

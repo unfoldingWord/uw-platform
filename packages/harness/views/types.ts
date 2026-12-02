@@ -3,6 +3,7 @@ import type {
   CostBasis,
   Engine,
   EvidenceLabel,
+  HandOffReason,
   Harness,
   HarnessEvent,
   IntakeVia,
@@ -132,6 +133,7 @@ export type WaitingRow =
       readonly kind: 'handed_to_person';
       readonly harness: Harness;
       readonly item: ItemState;
+      readonly why: HandOffReason;
       readonly rounds: number | null;
     };
 export type Waiting = {

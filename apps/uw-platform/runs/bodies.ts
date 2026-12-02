@@ -1,12 +1,24 @@
-import { verbIo, type Engine, type submitToGateResultSchema, type VerbName } from '@uw/contracts';
+import {
+  verbIo,
+  type Engine,
+  type ReadFinding,
+  type ReviewVerdict,
+  type submitToGateResultSchema,
+  type VerbName,
+} from '@uw/contracts';
 import { errorFields } from '@uw/core/log';
 import {
+  engineDescriptor,
+  parseReviewVerdict,
   parseScoutVerdict,
   PortNotWiredError,
   premiseReport,
   ProviderMismatchError,
+  reportReminder,
+  reviewReport,
   SCOUT_ENGINE,
   type LoopStep,
+  type ReportedBy,
   type TurnMessage,
 } from '@uw/harness';
 import { engineAdapter } from '../engines/registry.ts';
@@ -37,7 +49,12 @@ export type ReadDone = ReadText & {
   readonly fix: boolean;
 };
 
-export type ModelDone = {
+type ReviewRead = {
+  readonly verdict: ReviewVerdict;
+  readonly findings: readonly ReadFinding[];
+};
+
+type ModelRan = {
   readonly kind: 'model';
   readonly text: string | null;
   readonly outcome: EngineWorkResult['outcome'];
@@ -45,7 +62,9 @@ export type ModelDone = {
   readonly resolvedModel: string;
 };
 
-type Ran = ModelDone & { readonly reported: { readonly input: unknown } | null };
+export type ModelDone = ModelRan & { readonly review?: ReviewRead | null };
+
+type Ran = ModelRan & { readonly reported: { readonly input: unknown } | null };
 
 export type Mismatch = { readonly kind: 'mismatch'; readonly detail: string };
 
@@ -74,7 +93,7 @@ type ModelPlan = {
 
 type Retry = {
   readonly prompt: string;
-  readonly history: readonly TurnMessage[];
+  readonly history: readonly TurnMessage[] | null;
   readonly turnLimit: number;
 };
 
@@ -87,8 +106,9 @@ const readOnly: ReadonlySet<VerbName> = new Set<VerbName>([
 ]);
 const RENEW_MS = 5 * 60 * 1000;
 const RETRY_TURNS = 2;
-const NUDGE = `You did not report your verdict. Call the \`${premiseReport.name}\` tool now.`;
+const nudge = (tool: string) => `You did not report your verdict. Call the \`${tool}\` tool now.`;
 const premiseStep = stepToolOf(premiseReport);
+const reviewStep = stepToolOf(reviewReport);
 
 async function within<T>(
   deps: RunDeps,
@@ -192,6 +212,15 @@ function bothTries(first: EngineWorkResult, second: EngineWorkResult): EngineWor
   };
 }
 
+function again(
+  plan: ModelPlan,
+  retry: Retry,
+): Pick<EngineWork, 'prompt' | 'history' | 'turnLimit'> {
+  const { prompt, history, turnLimit } = retry;
+  if (history !== null) return { prompt, history, turnLimit };
+  return { prompt: `${plan.prompt}\n\n${prompt}`, turnLimit };
+}
+
 async function modelRun(deps: RunDeps, open: OpenStep, plan: ModelPlan): Promise<Ran> {
   const { run, item, persona } = open.scene;
   const tools = countedTools(open.client);
@@ -226,7 +255,7 @@ async function modelRun(deps: RunDeps, open: OpenStep, plan: ModelPlan): Promise
   const result =
     retry === null
       ? first
-      : bothTries(first, await engineWork(deps, plan.engine, { ...work, ...retry }));
+      : bothTries(first, await engineWork(deps, plan.engine, { ...work, ...again(plan, retry) }));
   await recordStep(open, {
     step: plan.step,
     tokensIn: result.inputTokens,
@@ -265,9 +294,32 @@ function scoutRead(text: string | null, reported: Ran['reported']): ScoutDone | 
   return { kind: 'scout', holds: read.premise === 'holds', reason: read.reason };
 }
 
+function retryOf(first: EngineWorkResult, prompt: string): Retry {
+  return { prompt, history: first.history ?? null, turnLimit: RETRY_TURNS };
+}
+
 function scoutAgain(first: EngineWorkResult): Retry | null {
   if (scoutRead(first.text, first.reported ?? null) !== null) return null;
-  return { prompt: NUDGE, history: first.history ?? [], turnLimit: RETRY_TURNS };
+  return retryOf(first, nudge(premiseReport.name));
+}
+
+function reviewRead(text: string | null, reported: Ran['reported']): ReviewRead | null {
+  const tool = reviewReport.input.safeParse(reported?.input);
+  if (tool.success) return tool.data;
+  const block = parseReviewVerdict(text);
+  return block.ok ? block.verdict : null;
+}
+
+function reviewAgain(by: ReportedBy): (first: EngineWorkResult) => Retry | null {
+  return (first) => {
+    if (first.outcome !== 'ended') return null;
+    if (reviewRead(first.text, first.reported ?? null) !== null) return null;
+    return retryOf(first, reportReminder(by));
+  };
+}
+
+function reportedBy(engine: Engine): ReportedBy {
+  return engineDescriptor(engine).kind === 'sandbox' ? 'answer' : 'tool';
 }
 
 function scoutPlan(deps: RunDeps, open: OpenStep, prompt: string): ModelPlan {
@@ -300,10 +352,27 @@ export function scoutBody(
   });
 }
 
-function promptOf(read: ReadDone & { readonly diff: string | null }, itemId: string): string {
-  if (read.diff !== null) return reviewPrompt(reviewSourceOf(read, itemId, read.diff));
+function promptOf(
+  read: ReadDone & { readonly diff: string | null },
+  itemId: string,
+  by: ReportedBy,
+): string {
+  if (read.diff !== null) return reviewPrompt(reviewSourceOf(read, itemId, read.diff), by);
   const source = promptSourceOf(read, itemId);
   return read.fix ? fixPrompt(source) : workPrompt(source);
+}
+
+function workPlan(open: OpenStep, prompt: string, reviewing: boolean): ModelPlan {
+  const { persona } = open.scene;
+  const plan = {
+    step: 'work' as const,
+    engine: persona.engine,
+    model: persona.model,
+    provider: persona.provider,
+    prompt,
+  };
+  const again = reviewAgain(reportedBy(persona.engine));
+  return reviewing ? { ...plan, stepTool: reviewStep, again } : plan;
 }
 
 export function workBody(
@@ -312,18 +381,14 @@ export function workBody(
   read: ReadDone & { readonly diff: string | null },
 ): Promise<ModelDone | Mismatch | Halted> {
   return within(deps, runId, null, async (open) => {
-    const { persona, item } = open.scene;
-    const prompt = promptOf(read, item.itemId);
-    const done = await guardedModelRun(deps, open, {
-      step: 'work',
-      engine: persona.engine,
-      model: persona.model,
-      provider: persona.provider,
-      prompt,
-    });
+    const reviewing = read.diff !== null;
+    const by = reportedBy(open.scene.persona.engine);
+    const prompt = promptOf(read, open.scene.item.itemId, by);
+    const done = await guardedModelRun(deps, open, workPlan(open, prompt, reviewing));
     if (done.kind === 'mismatch') return done;
-    const { kind, text, outcome, resolvedProvider, resolvedModel } = done;
-    return { kind, text, outcome, resolvedProvider, resolvedModel };
+    const { kind, text, outcome, resolvedProvider, resolvedModel, reported } = done;
+    const review = reviewing ? reviewRead(text, reported) : null;
+    return { kind, text, outcome, resolvedProvider, resolvedModel, review };
   });
 }
 

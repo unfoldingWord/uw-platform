@@ -187,6 +187,7 @@ export const runFailureSchema = z.enum([
   'finding_weight_missing',
   'checks_not_run_locally',
   'scout_unreadable',
+  'review_unreadable',
 ]);
 export const runResultSchema = z.enum([
   'submitted',
