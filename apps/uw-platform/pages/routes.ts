@@ -36,7 +36,7 @@ import { wikiAreaScreen } from '../views/screens/wiki-area.tsx';
 import { wikiReviewScreen } from '../views/screens/wiki-review.tsx';
 import { wikiPoliciesScreen } from '../views/screens/wiki-policies.tsx';
 import { newPolicyScreen, policyFromForm } from '../views/screens/new-policy.tsx';
-import { newSkillScreen, skillFromForm } from '../views/screens/new-skill.tsx';
+import { newSkillScreen, skillBodyLimit, skillFromForm } from '../views/screens/new-skill.tsx';
 import { postPolicyForm } from '../views/parts/policy-forms.tsx';
 import { decideSuggestion, pageSuggestionScreen } from '../views/screens/page-suggestion.tsx';
 import { decideReviewSet, pageReviewSetScreen } from '../views/screens/page-review-set.tsx';
@@ -380,7 +380,7 @@ function wikiScreenRoutes(): Hono<AppEnv> {
   routes.post('/policies/new', policyFromForm);
   routes.use('/skills/new', formGuard);
   routes.get('/skills/new', newSkillScreen);
-  routes.post('/skills/new', skillFromForm);
+  routes.post('/skills/new', skillBodyLimit, skillFromForm);
   routes.get('/areas/:area', wikiAreaScreen);
   routes.post('/new', createFromForm);
   routes.get('/:category', wikiCategoryScreen);

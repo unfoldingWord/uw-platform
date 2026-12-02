@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import {
   frontmatterSchema,
   pageStatusSchema,
@@ -57,7 +57,9 @@ async function staleLearnings(
   const day = isoDateSchema.safeParse(today);
   if (!day.success) throw new RangeError(`today is a calendar date, not ${today}`);
   learningLimit(limit);
-  const reviewBy = sql`coalesce(${dateField('review_by')}, ${dateField('as_of')} + 90)`;
+  const reviewBy = dateField('review_by');
+  const decaying = inArray(sql`${pages.frontmatter}->>'confidence'`, ['assumed', 'inferred']);
+  const decayed = sql`${reviewBy} IS NULL AND ${decaying} AND ${dateField('as_of')} + 90 < ${day.data}::date`;
   const rows = await executor
     .select(factColumns)
     .from(pages)
@@ -65,8 +67,7 @@ async function staleLearnings(
       and(
         eq(pages.type, 'learning'),
         ne(pages.status, 'retired'),
-        inArray(sql`${pages.frontmatter}->>'confidence'`, ['assumed', 'inferred']),
-        sql`${reviewBy} < ${day.data}::date`,
+        or(sql`${reviewBy} < ${day.data}::date`, decayed),
       ),
     )
     .orderBy(asc(pages.id))

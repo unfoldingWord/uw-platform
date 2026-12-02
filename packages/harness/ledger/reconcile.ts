@@ -8,9 +8,11 @@ import type { PageFacts } from '../ports.ts';
 
 export type LedgerDiscrepancy = { readonly entry: string; readonly hold: LedgerHold };
 
+export type ItemAccess = 'readable' | 'unreadable';
+
 export type LedgerRecords = {
   readonly pages: ReadonlyMap<string, PageFacts>;
-  readonly items: ReadonlySet<string>;
+  readonly items: ReadonlyMap<string, ItemAccess>;
   readonly readable: (page: PageFacts) => boolean;
 };
 
@@ -40,10 +42,15 @@ function pageHold(page: PageFacts | undefined, records: LedgerRecords): LedgerHo
   return records.readable(page) ? null : 'cited_page_unreadable';
 }
 
+function itemHold(access: ItemAccess | undefined): LedgerHold | null {
+  if (access === undefined) return 'cited_item_missing';
+  return access === 'readable' ? null : 'cited_item_unreadable';
+}
+
 function entryHold(entry: LedgerEntry, records: LedgerRecords): LedgerHold | null {
   const record = citedRecord(entry.source);
   if (record.kind === 'page') return pageHold(records.pages.get(record.id), records);
-  if (record.kind === 'item' && !records.items.has(record.id)) return 'cited_item_missing';
+  if (record.kind === 'item') return itemHold(records.items.get(record.id));
   return null;
 }
 

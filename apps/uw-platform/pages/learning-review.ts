@@ -38,7 +38,9 @@ export function reviewDateOf(frontmatter: Readonly<Record<string, unknown>>): st
 }
 
 export function staleLearning(page: Page, at: Date): boolean {
-  if (page.type !== 'learning' || !decaying.has(page.frontmatter['confidence'])) return false;
+  if (page.type !== 'learning') return false;
+  const named = dateOf(page.frontmatter['review_by']) !== null;
+  if (!named && !decaying.has(page.frontmatter['confidence'])) return false;
   const due = reviewDateOf(page.frontmatter);
   return due !== null && due < formatDate(at);
 }

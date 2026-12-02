@@ -44,12 +44,18 @@ async function itemAtScope(lane: Lane, title: string): Promise<string> {
   return itemId;
 }
 
-async function seedLedger(world: World, n: number, itemId: string, entries: readonly Entry[]) {
+async function seedLedger(
+  world: World,
+  n: number,
+  itemId: string,
+  entries: readonly Entry[],
+  jdArea = '80-89',
+) {
   await seedPage(world.database.db, {
     id: `00000000-0000-4000-8000-00000019${n.toString(10).padStart(4, '0')}`,
     type: 'evidence_ledger',
     status: 'draft',
-    jdArea: '80-89',
+    jdArea,
     bodyMd: '',
     slug: `ledger-${n}`,
     title: `Ledger ${n}`,
@@ -74,6 +80,46 @@ async function submitScope(lane: Lane, itemId: string) {
       change: null,
     }),
   );
+}
+
+async function heldFor(lane: Lane, n: number, entries: readonly Entry[], jdArea?: string) {
+  const itemId = await itemAtScope(lane, `Product page ${n}`);
+  await seedLedger(lane.world, n, itemId, entries, jdArea);
+  const outcome = await submitScope(lane, itemId);
+  assert.equal(outcome.result, 'checks_failed');
+  valueOf(await lane.world.kernel.items.release(lane.editor, { itemId, delegationId: null }));
+  return outcome.failures;
+}
+
+async function hiddenItemOf(lane: Lane): Promise<string> {
+  const { harness, admin } = await createSimHarness(lane.world, software, {
+    key: 'hidden-records',
+    jdArea: '10-19',
+  });
+  const enqueued = await lane.world.kernel.items.enqueue(simCaller(lane.world, admin), {
+    harnessId: harness.id,
+    title: 'A task out of reach',
+    pageId: null,
+    priority: 1,
+    due: null,
+    delegationId: null,
+  });
+  return valueOf(enqueued).itemId;
+}
+
+async function heldOutOfReach(lane: Lane) {
+  const hiddenItem = await hiddenItemOf(lane);
+  const said = { id: 'said', label: 'confirmed', source: 'requester' };
+  const hiddenTask = await heldFor(lane, 3, [
+    said,
+    { id: 'task', label: 'observed', source: `item:${hiddenItem}` },
+  ]);
+  assert.deepEqual(hiddenTask, ['evidence_settled: cited_item_unreadable task']);
+  const hiddenLedger = await heldFor(lane, 4, [said], '10-19');
+  assert.deepEqual(hiddenLedger, ['evidence_settled: ledger_unreadable']);
+  const empty = await heldFor(lane, 5, []);
+  assert.deepEqual(empty, ['evidence_settled: ledger_empty']);
+  return { hiddenTask, hiddenLedger, empty };
 }
 
 async function laneOf(world: World): Promise<Lane> {
@@ -133,12 +179,14 @@ export const scenario = defineScenario({
     ]);
     const settled = await submitScope(lane, ready);
     assert.equal(settled.result, 'advanced');
+    const outOfReach = await heldOutOfReach(lane);
 
     return {
       state: {
         withoutLedger: none.failures,
         unsettled: unsettled.failures,
         settled: settled.result,
+        ...outOfReach,
       },
     };
   },

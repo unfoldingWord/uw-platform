@@ -136,22 +136,53 @@ async function importRefusals(world: World): Promise<void> {
   expect(made).toEqual([]);
 }
 
-async function uploadedFile(world: World): Promise<void> {
+async function postMultipart(
+  world: World,
+  upload: string,
+  pasted = '',
+  padding = '',
+): Promise<Response> {
   const keys = await createAccessFixture();
   const token = await keys.sign({ email: world.editor });
   const body = new FormData();
   body.set('requestId', crypto.randomUUID());
   body.set('jdArea', AREA);
-  body.set('skillMd', '');
-  body.set('upload', new File([file], 'SKILL.md', { type: 'text/markdown' }));
-  const response = await createApp(postgresDeps(world.db, keys)).request(
+  body.set('skillMd', pasted);
+  body.set('upload', new File([upload], 'SKILL.md', { type: 'text/markdown' }));
+  if (padding !== '') body.set('padding', padding);
+  return createApp(postgresDeps(world.db, keys)).request(
     '/wiki/skills/new',
     { method: 'POST', headers: { 'cf-access-jwt-assertion': token, ...ORIGIN }, body },
     fixtureAccessEnv,
   );
+}
+
+async function uploadedFile(world: World): Promise<void> {
+  const response = await postMultipart(world, file);
   expect(response.status).toBe(303);
   const made = await world.db.select().from(pages).where(eq(pages.status, 'suggested'));
   expect(made.map((page) => page.title)).toEqual(['write-notes']);
+}
+
+const MEGABYTE = 1_000_000;
+
+async function refusedTooLarge(response: Response): Promise<void> {
+  expect(response.status).toBe(200);
+  const text = await response.text();
+  expect(text.length).toBeLessThan(MEGABYTE / 10);
+  const note = documentOf(text).querySelector('main [role="note"]')?.textContent ?? '';
+  expect(note).toContain('File too large');
+}
+
+async function oversizedRefused(world: World): Promise<void> {
+  const padding = 'x'.repeat(MEGABYTE);
+  await refusedTooLarge(await postMultipart(world, `${file}${padding}`));
+  await refusedTooLarge(await postMultipart(world, '', `${file}${padding}`));
+  const huge = 'y'.repeat(3 * MEGABYTE);
+  await refusedTooLarge(await postMultipart(world, huge, huge));
+  await refusedTooLarge(await postMultipart(world, file, '', huge));
+  const made = await world.db.select().from(pages).where(eq(pages.status, 'suggested'));
+  expect(made).toEqual([]);
 }
 
 describe.skipIf(!testServer)('a skill page as a SKILL.md file', () => {
@@ -162,6 +193,9 @@ describe.skipIf(!testServer)('a skill page as a SKILL.md file', () => {
   it('PE-18 a pasted SKILL.md becomes a suggested skill page', () => inWorld(importedSuggested));
 
   it('PE-18 an uploaded SKILL.md becomes a suggested skill page', () => inWorld(uploadedFile));
+
+  it('PE-18 a file or a request over the size limit is refused in place, without echoing it back', () =>
+    inWorld(oversizedRefused));
 
   it('PE-18 a file with a key the page does not keep, or no frontmatter, is refused in place', () =>
     inWorld(importRefusals));

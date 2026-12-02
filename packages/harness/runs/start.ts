@@ -10,7 +10,6 @@ import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.
 import { PortNotWiredError, storeRefusalOf } from '../port-errors.ts';
 import type { Ports, RunRow, StoreTransaction } from '../ports.ts';
 import { spendRefusal } from './breaker-level.ts';
-import { budgetRefusal } from './budget.ts';
 import { isFailureDetail } from './evidence-rules.ts';
 import { activePersonaOn } from '../personas/projection.ts';
 import { personaOfPage, personaPageOf, unreadablePersona, type PersonaPage } from './persona.ts';
@@ -166,11 +165,6 @@ async function startIn(
   if ('status' in persona) return persona;
   const held = await spendRefusal(tx, start.at);
   if (held !== null) return held;
-  const spent = await budgetRefusal(tx, recordContext(ports, start.caller, start.at), {
-    ...target,
-    identity: start.caller.actor.identity,
-  });
-  if (spent !== null) return spent;
   return openRun(ports, tx, start, { item: target.item, persona });
 }
 

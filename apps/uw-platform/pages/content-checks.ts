@@ -17,6 +17,7 @@ export type ContentRefusal = {
 
 export type CheckedContent = {
   readonly pageId?: string;
+  readonly jdArea?: string;
   readonly type: string;
   readonly frontmatter: Readonly<Record<string, unknown>>;
   readonly bodyMd: string;

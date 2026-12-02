@@ -32,10 +32,12 @@ const learnings: readonly SeededPage[] = [
   learningOf(6, 'active', { confidence: 'assumed', as_of: '2026-07-10' }),
   learningOf(7, 'active', { confidence: 'assumed', as_of: 'last spring', review_by: 'soon' }),
   learningOf(8, 'active', { confidence: 'inferred', as_of: '2026-02-31' }),
+  learningOf(9, 'active', { confidence: 'confirmed', as_of: '2026-01-01' }),
+  learningOf(10, 'active', { confidence: 'confirmed', ...reviewed, review_by: '2026-10-03' }),
 ];
 
 function describeStaleLearnings(subject: ViewsSubject): void {
-  it('staleLearnings answers assumed and inferred learnings past their review date and never a retired one', async () => {
+  it('staleLearnings answers learnings past the review date they name, assumed and inferred ones past 90 days without one, and never a retired one', async () => {
     for (const page of learnings) await subject().seedPage(page);
     const mine = new Set(learnings.map((page) => page.id));
     const stale = await subject().store.transaction((tx) =>
@@ -44,6 +46,7 @@ function describeStaleLearnings(subject: ViewsSubject): void {
     expect(stale.map((page) => page.id).filter((id) => mine.has(id))).toEqual([
       uid(0x4801),
       uid(0x4802),
+      uid(0x4803),
     ]);
     await expect(
       subject().store.transaction((tx) => tx.pages.read.staleLearnings('October 3', 10)),

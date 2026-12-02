@@ -373,7 +373,7 @@ A learning whose `supersedes` names a learning that is not retired. The flag `co
 _Avoid_: conflict, clash, override
 
 **Stale learning**:
-A `suggested` or `active` learning labelled `assumed` or `inferred` whose review date (`review_by`, else `as_of` plus 90 days) has passed. Counted by the `stale_learnings` indicator and listed by the stale-confidence report, each row linked to its page. On an active one a person with `write` on its area says it **still holds** (`reconfirm_learning`: `confirmed`, as of today, reviewed again in 90 days) or **retires** it (`retire_learning`).
+A `suggested` or `active` learning whose `review_by` date has passed, whatever its confidence, or one labelled `assumed` or `inferred` with no `review_by` whose `as_of` plus 90 days has passed. Counted by the `stale_learnings` indicator and listed by the stale-confidence report, each row linked to its page. On an active one a person with `write` on its area says it **still holds** (`reconfirm_learning`: `confirmed`, as of today, with a `review_by` 90 days on, when it is stale again) or **retires** it (`retire_learning`).
 _Avoid_: expired learning, outdated, old
 
 **Skill**:
@@ -381,7 +381,7 @@ A page of type `skill`: a procedure in the agentskills.io format that any compli
 _Avoid_: prompt, playbook, instructions (as a noun; an instructions page is a skill)
 
 **Evidence ledger**:
-A page of type `evidence_ledger` that an intake persona keeps while it interviews a requester: a `subject` (an item, a page or both) and a list of entries, each a statement with a **ledger label**, a source (`page:<id>`, `item:<id>` or `requester`), a confirmer when confirmed, and an as-of date. One live ledger for each item. Every save is checked: an `observed` entry cites a record the writer can read, a `confirmed` entry names the person who confirmed it, and only that person adds or changes a confirmed entry, so an agent never confirms.
+A page of type `evidence_ledger` that an intake persona keeps while it interviews a requester: a `subject` (an item, a page or both) and a list of entries, each a statement with a **ledger label**, a source (`page:<id>`, `item:<id>` or `requester`), a confirmer when confirmed, and an as-of date. One live ledger for each item, held by a unique index. Its subject is an item or page that exists, that the writer may write and that sits in the ledger's own area, and it is fixed once any entry is confirmed. Every save is checked: an `observed` entry cites a record of the kind it names that the writer can read, a `confirmed` entry names the person who confirmed it, and only that person adds or changes a confirmed entry, so an agent never confirms.
 _Avoid_: notes, findings, discovery doc, requirements (the ledger records what is known and how, not what to build)
 
 **Ledger label**:
@@ -389,7 +389,7 @@ How an evidence ledger entry is known: `observed`, `confirmed`, `inferred`, `ass
 _Avoid_: confidence (that is a learning's), status, certainty
 
 **Settled ledger**:
-An evidence ledger with no `unknown` entry whose cited records all exist, are live and can be read by the one submitting. The `evidence_settled` validator holds an item at its stage's exit until its ledger is settled, naming the closed reason (`ledger_missing`, `unknown_entry`, `cited_page_missing`, `cited_page_retired`, `cited_page_unreadable`, `cited_item_missing`). This is the planning pass of guided discovery.
+An evidence ledger the one submitting can read, with at least one entry, no `unknown` entry, and cited records that all exist, are live and can be read by the one submitting. The `evidence_settled` validator holds an item at its stage's exit until its ledger is settled, naming the closed reason (`ledger_missing`, `unknown_entry`, `cited_page_missing`, `cited_page_retired`, `cited_page_unreadable`, `cited_item_missing`, `cited_item_unreadable`, `ledger_unreadable`, `ledger_empty`); an unreadable ledger is held before any entry is read, naming none. This is the planning pass of guided discovery.
 _Avoid_: complete, approved, signed off
 
 **Intake persona**:

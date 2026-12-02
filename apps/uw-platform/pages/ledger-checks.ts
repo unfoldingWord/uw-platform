@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import {
   citedRecord,
   evidenceLedgerFrontmatterSchema,
@@ -10,13 +10,24 @@ import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import { harnessItems, harnesses, pages } from '@uw/db/schema';
-
-const LEDGER = 'evidence_ledger';
+import {
+  LEDGER,
+  sameSubject,
+  subjectRefusal,
+  takenRefusal,
+  type SubjectCheck,
+} from './ledger-subject.ts';
 
 type LedgerContent = {
   readonly type: string;
   readonly frontmatter: Readonly<Record<string, unknown>>;
   readonly pageId?: string;
+  readonly jdArea?: string;
+};
+
+type StoredLedger = {
+  readonly jdArea: string | null;
+  readonly ledger: EvidenceLedgerFrontmatter | null;
 };
 
 type LedgerRefusal = {
@@ -62,23 +73,24 @@ async function unreadableSources(
   const cited = observed.map((entry) => ({ entry, record: citedRecord(entry.source) }));
   const idsOf = (kind: 'page' | 'item') =>
     cited.flatMap(({ record }) => (record.kind === kind ? [record.id] : []));
-  const readable = new Set([
-    ...(await readablePages(db, actor, idsOf('page'), at)),
-    ...(await readableItems(db, actor, idsOf('item'), at)),
-  ]);
+  const readable = {
+    page: await readablePages(db, actor, idsOf('page'), at),
+    item: await readableItems(db, actor, idsOf('item'), at),
+    requester: new Set<string>(),
+  };
   return cited
-    .filter(({ record }) => record.id === null || !readable.has(record.id))
+    .filter(({ record }) => record.id === null || !readable[record.kind].has(record.id))
     .map(({ entry }) => entry);
 }
 
-async function storedEntries(db: Executor, pageId: string | undefined) {
-  if (pageId === undefined) return [];
+async function storedLedger(db: Executor, pageId: string | undefined): Promise<StoredLedger> {
+  if (pageId === undefined) return { jdArea: null, ledger: null };
   const [row] = await db
-    .select({ frontmatter: pages.frontmatter })
+    .select({ jdArea: pages.jdArea, frontmatter: pages.frontmatter })
     .from(pages)
     .where(and(eq(pages.id, pageId), eq(pages.type, LEDGER)));
   const parsed = evidenceLedgerFrontmatterSchema.safeParse(row?.frontmatter);
-  return parsed.success ? parsed.data.entries : [];
+  return { jdArea: row?.jdArea ?? null, ledger: parsed.success ? parsed.data : null };
 }
 
 const sameEntry = (a: LedgerEntry, b: LedgerEntry) =>
@@ -89,39 +101,47 @@ const sameEntry = (a: LedgerEntry, b: LedgerEntry) =>
   a.confirmed_by === b.confirmed_by &&
   a.as_of === b.as_of;
 
-async function unpermittedConfirmations(
-  db: Executor,
+function unpermittedConfirmations(
   actor: Principal,
   confirmed: readonly LedgerEntry[],
-  pageId: string | undefined,
-): Promise<readonly LedgerEntry[]> {
-  const stored = await storedEntries(db, pageId);
+  stored: readonly LedgerEntry[],
+): readonly LedgerEntry[] {
   const kept = (entry: LedgerEntry) => stored.some((earlier) => sameEntry(earlier, entry));
   const own = (entry: LedgerEntry) =>
     actor.kind === 'person' && entry.confirmed_by === actor.identity;
   return confirmed.filter((entry) => !kept(entry) && !own(entry));
 }
 
-async function takenBy(
-  db: Executor,
+function fixedRefusal(
   ledger: EvidenceLedgerFrontmatter,
-  pageId: string | undefined,
-): Promise<string | null> {
-  const item = ledger.subject.item;
-  if (item === null) return null;
-  const [row] = await db
-    .select({ id: pages.id })
-    .from(pages)
-    .where(
-      and(
-        eq(pages.type, LEDGER),
-        ne(pages.status, 'retired'),
-        sql`${pages.frontmatter} -> 'subject' ->> 'item' = ${item}`,
-        pageId === undefined ? undefined : ne(pages.id, pageId),
-      ),
-    )
-    .limit(1);
-  return row?.id ?? null;
+  stored: EvidenceLedgerFrontmatter | null,
+): LedgerRefusal | null {
+  if (stored === null || sameSubject(stored.subject, ledger.subject)) return null;
+  const confirmed = stored.entries.filter((entry) => entry.label === 'confirmed');
+  return confirmed.length === 0 ? null : refusal('ledger_subject_fixed', confirmed);
+}
+
+function entriesRefusal(
+  actor: Principal,
+  entries: readonly LedgerEntry[],
+  stored: readonly LedgerEntry[],
+): LedgerRefusal | null {
+  const confirmed = entries.filter((entry) => entry.label === 'confirmed');
+  const unnamed = confirmed.filter((entry) => entry.confirmed_by === null);
+  if (unnamed.length > 0) return refusal('ledger_confirmer_missing', unnamed);
+  const unpermitted = unpermittedConfirmations(actor, confirmed, stored);
+  return unpermitted.length > 0 ? refusal('ledger_confirmation_not_permitted', unpermitted) : null;
+}
+
+async function citationRefusal(
+  db: Executor,
+  actor: Principal,
+  entries: readonly LedgerEntry[],
+  at: Date,
+): Promise<LedgerRefusal | null> {
+  const observed = entries.filter((entry) => entry.label === 'observed');
+  const uncited = await unreadableSources(db, actor, observed, at);
+  return uncited.length > 0 ? refusal('ledger_source_not_found', uncited) : null;
 }
 
 export async function ledgerRefusal(
@@ -133,17 +153,14 @@ export async function ledgerRefusal(
   if (content.type !== LEDGER) return null;
   const parsed = evidenceLedgerFrontmatterSchema.safeParse(content.frontmatter);
   if (!parsed.success) return { ok: false, reason: 'invalid_frontmatter', detail: {} };
-  const { entries } = parsed.data;
-  const confirmed = entries.filter((entry) => entry.label === 'confirmed');
-  const unnamed = confirmed.filter((entry) => entry.confirmed_by === null);
-  if (unnamed.length > 0) return refusal('ledger_confirmer_missing', unnamed);
-  const unpermitted = await unpermittedConfirmations(db, actor, confirmed, content.pageId);
-  if (unpermitted.length > 0) return refusal('ledger_confirmation_not_permitted', unpermitted);
-  const observed = entries.filter((entry) => entry.label === 'observed');
-  const uncited = await unreadableSources(db, actor, observed, at);
-  if (uncited.length > 0) return refusal('ledger_source_not_found', uncited);
-  const taken = await takenBy(db, parsed.data, content.pageId);
-  return taken === null
-    ? null
-    : { ok: false, reason: 'ledger_subject_taken', detail: { pageId: taken } };
+  const ledger = parsed.data;
+  const stored = await storedLedger(db, content.pageId);
+  const check: SubjectCheck = { actor, area: content.jdArea ?? stored.jdArea, at };
+  return (
+    fixedRefusal(ledger, stored.ledger) ??
+    (await subjectRefusal(db, ledger.subject, check)) ??
+    entriesRefusal(actor, ledger.entries, stored.ledger?.entries ?? []) ??
+    (await citationRefusal(db, actor, ledger.entries, at)) ??
+    (await takenRefusal(db, ledger.subject, content.pageId, check))
+  );
 }

@@ -40,6 +40,9 @@ describe('PE-19 an evidence ledger marks each entry with one of five labels', ()
       'cited_page_retired',
       'cited_page_unreadable',
       'cited_item_missing',
+      'cited_item_unreadable',
+      'ledger_unreadable',
+      'ledger_empty',
     ]);
   });
 

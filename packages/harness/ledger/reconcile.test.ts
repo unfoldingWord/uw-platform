@@ -42,10 +42,18 @@ function ledgerOf(entries: readonly Entry[]): PageFacts {
   };
 }
 
-function records(pages: readonly PageFacts[], items: readonly string[] = []): LedgerRecords {
+function records(
+  pages: readonly PageFacts[],
+  items: readonly string[] = [],
+  hiddenItems: readonly string[] = [],
+): LedgerRecords {
+  const access = [
+    ...items.map((id) => [id, 'readable'] as const),
+    ...hiddenItems.map((id) => [id, 'unreadable'] as const),
+  ];
   return {
     pages: new Map(pages.map((page) => [page.id, page])),
-    items: new Set(items),
+    items: new Map(access),
     readable: (page) => page.jdArea === '80-89',
   };
 }
@@ -117,6 +125,22 @@ describe('PE-19 reconciling a ledger against the records it cites', () => {
     ]);
   });
 
+  it('PE-19 reports a cited item the reader may no longer read as cited_item_unreadable', () => {
+    const held = records([factsOf(pageA, 'active')], [], [otherItem]);
+    const task = cited.filter((entry) => entry.id === 'task' || entry.id === 'seen');
+    expect(reconcileLedger(ledgerOf(task).frontmatter, held)).toEqual([
+      { entry: 'task', hold: 'cited_item_unreadable' },
+    ]);
+  });
+
+  it('PE-19 keeps a page and an item with the same id apart', () => {
+    const shared = [{ id: 'task', label: 'observed', source: `item:${pageA}` }];
+    const held = records([factsOf(pageA, 'active')]);
+    expect(reconcileLedger(ledgerOf(shared).frontmatter, held)).toEqual([
+      { entry: 'task', hold: 'cited_item_missing' },
+    ]);
+  });
+
   it('PE-19 reports nothing for a ledger whose citations all hold', () => {
     const held = records([factsOf(pageA, 'active'), factsOf(pageB, 'draft')], [otherItem]);
     const holding = cited.filter((entry) => entry.id !== 'old');
@@ -139,6 +163,17 @@ describe('PE-19 evidence_settled holds an item at exit until its ledger is settl
       'evidence_settled: unknown_entry when',
       'evidence_settled: cited_page_missing gone',
     ]);
+  });
+
+  it('PE-19 holds an item whose ledger the submitter cannot read, naming no entry', () => {
+    const hidden = { ...ledgerOf(cited), jdArea: '10-19' };
+    expect(settled(hidden, records([factsOf(pageA, 'active')]))).toEqual([
+      'evidence_settled: ledger_unreadable',
+    ]);
+  });
+
+  it('PE-19 holds an item whose ledger has no entry, naming ledger_empty', () => {
+    expect(settled(ledgerOf([]), records([]))).toEqual(['evidence_settled: ledger_empty']);
   });
 
   it('PE-19 lets an item go once no entry is unknown and every citation holds', () => {

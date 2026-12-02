@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { rewritePageFrontmatter } from '@uw/db/test-seed';
+import { HOSTED_RUN_CEILING_MINOR } from '@uw/harness';
 import {
   beatOf,
   builderFrontmatter,
@@ -31,7 +32,7 @@ async function refusalsOn(scene: RunWorld, itemId: string) {
 export const scenario = defineScenario({
   id: 'HE-11',
   title:
-    'a persona with no budget starts no run; once its month-to-date run cost reaches its monthly budget the next start is refused persona_budget_spent, recorded once on the item',
+    'a persona with no budget starts no run; once its month-to-date run cost, each run still going held at its per-run ceiling, leaves no room for another ceiling the next start is refused persona_budget_spent, recorded once on the item',
   run: async (world) => {
     const scene = await runWorld(world);
     await budgetOf(scene, 0);
@@ -43,7 +44,7 @@ export const scenario = defineScenario({
       budgetMinor: 0,
       currency: 'USD',
     });
-    await budgetOf(scene, 10);
+    await budgetOf(scene, HOSTED_RUN_CEILING_MINOR);
     const { runId } = value(await startOn(scene));
     const beat = await beatOf(scene);
     for (let step = 0; step < 4; step += 1) {
@@ -57,8 +58,8 @@ export const scenario = defineScenario({
     const spent = {
       why: 'persona_budget_spent',
       persona: 'agent:builder',
-      spentMinor: 12,
-      budgetMinor: 10,
+      spentMinor: HOSTED_RUN_CEILING_MINOR,
+      budgetMinor: HOSTED_RUN_CEILING_MINOR,
       currency: 'USD',
     };
     assert.deepEqual(second, [spent]);

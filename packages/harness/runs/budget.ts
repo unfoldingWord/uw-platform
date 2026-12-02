@@ -9,12 +9,14 @@ import {
 } from '@uw/contracts';
 import { bareAgent } from '../access.ts';
 import { draft, recordItemEvents, type RecordContext } from '../items/record.ts';
+import { lockKeys } from '../lock-keys.ts';
 import { refused, type Refused } from '../outcome.ts';
 import { activePersonaOn } from '../personas/projection.ts';
-import type { RunSpend, StoreTransaction } from '../ports.ts';
+import type { RunRow, RunSpend, StoreTransaction } from '../ports.ts';
 import { personaPageOf } from './persona.ts';
 
 const CURRENCY = 'USD';
+export const HOSTED_RUN_CEILING_MINOR = 1000;
 
 type Spender = { readonly identity: Identity; readonly monthlyMinor: number };
 type Reading = {
@@ -33,6 +35,10 @@ export type MonthWindows = { readonly month: Date; readonly previous: Date };
 
 export function budgetSpent(spentMinor: number, budgetMinor: number): boolean {
   return spentMinor >= budgetMinor;
+}
+
+function admitsRun(committedMinor: number, budgetMinor: number): boolean {
+  return committedMinor + HOSTED_RUN_CEILING_MINOR <= budgetMinor;
 }
 
 export function spentMinorOf(spend: RunSpend): number {
@@ -62,14 +68,30 @@ async function hostedSpender(
   };
 }
 
-async function spentSince(
+type Window = { readonly since: Date; readonly live: readonly RunRow[] };
+
+function headroom(run: RunRow): number {
+  const recorded = (run.costMinor ?? 0) + (run.computeMinor ?? 0);
+  return Math.max(0, HOSTED_RUN_CEILING_MINOR - recorded);
+}
+
+async function committedSince(
   tx: StoreTransaction,
   harness: Harness,
   persona: Identity | null,
-  since: Date,
+  window: Window,
 ): Promise<number> {
-  const query = { harnessId: harness.id, persona, since, until: null };
-  return spentMinorOf(await tx.harnessRuns.read.spendFor(query));
+  const query = { harnessId: harness.id, persona, since: window.since, until: null };
+  const recorded = spentMinorOf(await tx.harnessRuns.read.spendFor(query));
+  const reserved = window.live
+    .filter((run) => run.costBasis === 'metered' && run.startedAt >= window.since)
+    .filter((run) => persona === null || run.persona === persona)
+    .reduce((sum, run) => sum + headroom(run), 0);
+  return recorded + reserved;
+}
+
+function reading(why: BudgetRefusal, persona: Identity, spentMinor: number, budgetMinor: number) {
+  return { why, persona, spentMinor, budgetMinor, currency: CURRENCY };
 }
 
 async function readingOf(
@@ -79,28 +101,27 @@ async function readingOf(
   since: Date,
 ): Promise<Reading | null> {
   const persona = spender.identity;
-  const own = await spentSince(tx, harness, persona, since);
-  if (budgetSpent(own, spender.monthlyMinor)) {
-    const budgetMinor = spender.monthlyMinor;
-    return {
-      why: 'persona_budget_spent',
-      persona,
-      spentMinor: own,
-      budgetMinor,
-      currency: CURRENCY,
-    };
+  const window = { since, live: await tx.harnessRuns.read.live(harness.id) };
+  const own = await committedSince(tx, harness, persona, window);
+  if (!admitsRun(own, spender.monthlyMinor)) {
+    return reading('persona_budget_spent', persona, own, spender.monthlyMinor);
   }
   const budgetMinor = harness.budgetMonthlyMinor;
   if (budgetMinor === null) return null;
-  const all = await spentSince(tx, harness, null, since);
-  if (!budgetSpent(all, budgetMinor)) return null;
-  return {
-    why: 'workflow_budget_spent',
-    persona,
-    spentMinor: all,
-    budgetMinor,
-    currency: CURRENCY,
-  };
+  const all = await committedSince(tx, harness, null, window);
+  return admitsRun(all, budgetMinor)
+    ? null
+    : reading('workflow_budget_spent', persona, all, budgetMinor);
+}
+
+export async function lockBudgets(
+  tx: StoreTransaction,
+  identity: Identity,
+  harnessId: string,
+): Promise<void> {
+  if (!bareAgent(identity) || assistantPersonOf(identity) !== null) return;
+  await tx.lock(lockKeys.budgetPersona(identity));
+  await tx.lock(lockKeys.budgetHarness(harnessId));
 }
 
 function sameRefusal(latest: HarnessEvent | undefined, reading: Reading): boolean {
@@ -129,6 +150,7 @@ export async function budgetRefusal(
 ): Promise<Refused | null> {
   const spender = await hostedSpender(tx, scene.identity, scene.harness);
   if (spender === null) return null;
+  await lockBudgets(tx, scene.identity, scene.harness.id);
   const reading = await readingOf(tx, scene.harness, spender, monthWindows(context.at).month);
   if (reading === null) return null;
   await recordOnce(tx, context, scene.item.itemId, reading);

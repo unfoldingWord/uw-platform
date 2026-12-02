@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { HOSTED_RUN_CEILING_MINOR } from '@uw/harness';
 import { simCaller, simPerson } from '../fixtures.ts';
 import {
   beatOf,
@@ -28,7 +29,7 @@ function setBudget(
 export const scenario = defineScenario({
   id: 'HE-12',
   title:
-    'an area admin sets a workflow budget; once the workflow month-to-date run cost reaches it a hosted start is refused workflow_budget_spent, and clearing it lets the next start through',
+    'an area admin sets a workflow budget; once the workflow month-to-date run cost, each run still going held at its per-run ceiling, leaves no room for another ceiling a hosted start is refused workflow_budget_spent, and clearing it lets the next start through',
   run: async (world) => {
     const scene = await runWorld(world);
     const editor = await simPerson(world, 7, [
@@ -36,8 +37,8 @@ export const scenario = defineScenario({
     ]);
     assert.equal(reasonOf(await setBudget(scene, editor, 5)), 'not_permitted');
     assert.equal(reasonOf(await setBudget(scene, scene.persona, 5)), 'not_permitted');
-    const set = value(await setBudget(scene, scene.admin, 5));
-    assert.equal(set.harness.budgetMonthlyMinor, 5);
+    const set = value(await setBudget(scene, scene.admin, HOSTED_RUN_CEILING_MINOR));
+    assert.equal(set.harness.budgetMonthlyMinor, HOSTED_RUN_CEILING_MINOR);
     const { runId } = value(await startOn(scene));
     const beat = await beatOf(scene);
     value(await stepOn(scene, beat, { runId, step: 'work' }));
@@ -51,8 +52,8 @@ export const scenario = defineScenario({
       {
         why: 'workflow_budget_spent',
         persona: 'agent:builder',
-        spentMinor: 6,
-        budgetMinor: 5,
+        spentMinor: HOSTED_RUN_CEILING_MINOR,
+        budgetMinor: HOSTED_RUN_CEILING_MINOR,
         currency: 'USD',
       },
     ]);

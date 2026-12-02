@@ -179,6 +179,8 @@ export const errorReasonSchema = z.enum([
   'ledger_confirmer_missing',
   'ledger_confirmation_not_permitted',
   'ledger_subject_taken',
+  'ledger_subject_not_found',
+  'ledger_subject_fixed',
   'meeting_not_found',
   'link_suggestion_not_found',
   'recording_not_found',

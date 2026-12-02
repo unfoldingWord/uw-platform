@@ -171,6 +171,9 @@ export const pages = declareTable(
     check('pages_slug_form', matches(t.slug, SLUG_PATTERN)),
     check('pages_version_positive', sql`${t.version} >= 1`),
     uniqueIndex('pages_slug_per_area').on(t.jdArea, t.slug),
+    uniqueIndex('pages_ledger_subject_live')
+      .on(sql`(${t.frontmatter} -> 'subject' ->> 'item')`)
+      .where(sql`${t.type} = 'evidence_ledger' AND ${t.status} <> 'retired'`),
     index('pages_parent').on(t.parentId),
     index('pages_search').using('gin', searchDocument(t)),
     index('pages_title_trgm').using('gin', t.title.op('gin_trgm_ops')),

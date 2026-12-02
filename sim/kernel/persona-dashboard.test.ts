@@ -125,14 +125,18 @@ async function figures(scene: RunWorld): Promise<void> {
   expect(dashboard.today).toBe('2026-10-01');
 }
 
-async function monthAgainstBudget(scene: RunWorld): Promise<void> {
-  await rewritePageFrontmatter(
+function budgetOf(scene: RunWorld, monthlyMinor: number) {
+  return rewritePageFrontmatter(
     scene.world.database.db,
     scene.pageId,
-    builderFrontmatter(scene, { budget: { monthly_minor: 6, currency: 'USD' } }),
+    builderFrontmatter(scene, { budget: { monthly_minor: monthlyMinor, currency: 'USD' } }),
   );
+}
+
+async function monthAgainstBudget(scene: RunWorld): Promise<void> {
   await readSpend(scene.world);
   const { runId } = value(await startOn(scene));
+  await budgetOf(scene, 6);
   const beat = await beatOf(scene);
   value(await stepOn(scene, beat, { runId, step: 'work' }));
   const under = value(await dashboardOf(scene)).spend;

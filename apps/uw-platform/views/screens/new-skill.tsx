@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { createPageCommandSchema } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
@@ -17,6 +18,8 @@ import { newSkillPath, pagePath, wikiPath } from '../parts/paths.ts';
 
 const SCOPE = 'new-skill';
 const FILE_LIMIT = 1_000_000;
+const BODY_LIMIT = 2 * FILE_LIMIT + 64 * 1024;
+const TOO_LARGE = 'file_too_large';
 
 type Typed = { readonly jdArea: string; readonly skillMd: string };
 type Refused = { readonly reason: string; readonly fields: readonly string[] };
@@ -128,12 +131,22 @@ export function newSkillScreen(c: Context<AppEnv>): Promise<Response> {
   return render(c, screen, { jdArea: '', skillMd: '' }, null);
 }
 
-async function textOf(posted: Record<string, unknown>): Promise<string> {
+async function textOf(posted: Record<string, unknown>): Promise<string | null> {
   const upload = posted['upload'];
+  if (upload instanceof File && upload.size > FILE_LIMIT) return null;
   if (upload instanceof File && upload.size > 0) return upload.text();
   const pasted = posted['skillMd'];
-  return typeof pasted === 'string' ? pasted : '';
+  const text = typeof pasted === 'string' ? pasted : '';
+  return text.length > FILE_LIMIT ? null : text;
 }
+
+function tooLarge(c: Context<AppEnv>): Promise<Response> | Response {
+  const screen = screenKernel(c);
+  if (screen === null) return screenRefusal(c);
+  return render(c, screen, { jdArea: '', skillMd: '' }, { reason: TOO_LARGE, fields: [] });
+}
+
+export const skillBodyLimit = bodyLimit({ maxSize: BODY_LIMIT, onError: tooLarge });
 
 type Skill = Extract<SkillFileRead, { ok: true }>;
 
@@ -161,10 +174,11 @@ export async function skillFromForm(c: Context<AppEnv>): Promise<Response> {
   const posted = await c.req.parseBody();
   const jdArea = typeof posted['jdArea'] === 'string' ? posted['jdArea'] : '';
   const text = await textOf(posted);
-  const typed = { jdArea, skillMd: text.slice(0, FILE_LIMIT) };
+  if (text === null)
+    return render(c, screen, { jdArea, skillMd: '' }, { reason: TOO_LARGE, fields: [] });
+  const typed = { jdArea, skillMd: text };
   const refuse = (reason: string, fields: readonly string[] = []) =>
     render(c, screen, typed, { reason, fields });
-  if (text.length > FILE_LIMIT) return refuse('malformed_command');
   const read = readSkillFile(text);
   if (!read.ok) return refuse(read.reason, 'fields' in read ? read.fields : []);
   const command = skillCommand(posted['requestId'], jdArea, read);

@@ -135,7 +135,7 @@ async function observedCitesAReadableRecord(db: Database): Promise<void> {
   ];
   for (const source of unreadable) {
     const entries = [{ id: 'seen', label: 'observed', source }];
-    expect(await create(db, person, entries, crypto.randomUUID())).toMatchObject({
+    expect(await create(db, person, entries)).toMatchObject({
       ok: false,
       reason: 'ledger_source_not_found',
       detail: { entries: ['seen'] },

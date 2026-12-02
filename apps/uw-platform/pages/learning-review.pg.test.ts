@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { principalSchema, type Principal } from '@uw/contracts';
 import type { Database } from '@uw/db/client';
+import { createDrizzleStore } from '@uw/db/store';
 import { seedGrant, seedPage, seedPerson } from '@uw/db/test-seed';
 import type { Clock } from '@uw/harness';
 import { createApp } from '../app.tsx';
@@ -14,7 +15,8 @@ import {
 import { personOn } from '../testing/kernel.ts';
 import { postgresDeps, testServer, withAppDatabase } from '../testing/postgres.ts';
 import { learningLinks } from './learning-links.ts';
-import { reviewLearning } from './learning-review.ts';
+import { reviewLearning, staleLearning } from './learning-review.ts';
+import { readPage } from './store.ts';
 
 const at = new Date('2026-12-01T12:00:00.000Z');
 const clock: Clock = { now: () => at };
@@ -136,6 +138,25 @@ async function stillHolds(db: Database): Promise<void> {
   expect(await stored(db, other)).toMatchObject({ frontmatter: { confidence: 'confirmed' } });
 }
 
+async function staleIn(db: Database, today: string): Promise<readonly string[]> {
+  const store = createDrizzleStore(db);
+  const stale = await store.transaction((tx) => tx.pages.read.staleLearnings(today, 5000));
+  return stale.map((page) => page.id);
+}
+
+async function reconfirmedComesDueAgain(db: Database): Promise<void> {
+  const person = await personWith(db, EDITOR, 'editor');
+  const learning = await seeded(db, {});
+  expect(await staleIn(db, '2026-12-01')).toEqual([learning]);
+  expect(await review(db, person, 'reconfirm_learning', learning)).toMatchObject({ ok: true });
+  const page = await readPage(db, person, learning, at);
+  if (page === null) throw new Error('the learning is gone');
+  expect(staleLearning(page, at)).toBe(false);
+  expect(await staleIn(db, '2027-03-01')).toEqual([]);
+  expect(staleLearning(page, new Date('2027-03-02T12:00:00.000Z'))).toBe(true);
+  expect(await staleIn(db, '2027-03-02')).toEqual([learning]);
+}
+
 async function retires(db: Database): Promise<void> {
   const person = await personWith(db, EDITOR, 'editor');
   const learning = await seeded(db, {});
@@ -230,6 +251,9 @@ async function retiringClearsTheContradiction(db: Database): Promise<void> {
 describe.skipIf(!testServer)('a person reviews a stale learning', () => {
   it('PE-17 a person says a learning still holds: confirmed, as of today, reviewed again in 90 days, a version naming them', () =>
     withAppDatabase(stillHolds));
+
+  it('PE-17 a learning a person said still holds comes due again on its new review date', () =>
+    withAppDatabase(reconfirmedComesDueAgain));
 
   it('PE-17 a person retires an active learning at the version they read', () =>
     withAppDatabase(retires));

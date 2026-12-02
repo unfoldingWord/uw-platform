@@ -24,6 +24,9 @@ export const ledgerHoldSchema = z.enum([
   'cited_page_retired',
   'cited_page_unreadable',
   'cited_item_missing',
+  'cited_item_unreadable',
+  'ledger_unreadable',
+  'ledger_empty',
 ]);
 export const roleSchema = z.enum(['admin', 'editor', 'viewer']);
 export const scopeSchema = z.enum(['org', 'jd_area']);
