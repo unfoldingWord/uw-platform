@@ -40,6 +40,7 @@ const INDICATORS = [
   'gate_refusals_week',
   'agent_writes',
   'stale_learnings',
+  'contradictions',
   'github_sweep',
   'reviewer_refutes',
   'silence_alarm',

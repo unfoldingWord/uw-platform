@@ -45,7 +45,7 @@ export function PageStatusLine(props: { readonly page: Page }) {
 
 export function pageFacts(page: Page): readonly Fact[] {
   return [
-    { label: 'Kind', value: typeWords[page.type] ?? page.type },
+    { label: 'Kind', value: typeWords[page.type] },
     { label: 'Area', value: page.jdArea },
   ];
 }

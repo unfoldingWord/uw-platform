@@ -59,6 +59,7 @@ function harnessesGateway(harness: Harness): HarnessesGateway {
       setFreeze: unused,
       setTemplate: unused,
       setFixClaim: unused,
+      setBudget: unused,
       setTitle: unused,
     },
   };

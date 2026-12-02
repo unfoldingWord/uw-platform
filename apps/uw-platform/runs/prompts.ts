@@ -18,6 +18,8 @@ export type PromptSource = {
 export type ReviewSource = PromptSource & { readonly diff: UntrustedContent };
 
 const CONTEXT_LIMIT = 60_000;
+const CONTEXT_ORDER =
+  'Read the decisions in the context first: they bind this work. Then the policies, the learnings, the instructions and the package.';
 
 function promptLines(prompts: readonly string[]): readonly string[] {
   if (prompts.length === 0) return [];
@@ -38,6 +40,7 @@ function framed(source: PromptSource): readonly string[] {
     `Item: ${promptText(source.title)}`,
     '',
     'Context:',
+    CONTEXT_ORDER,
     renderUntrusted(source.context),
     ...relatedLines(source.related),
     ...promptLines(source.prompts),

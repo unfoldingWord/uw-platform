@@ -2,18 +2,19 @@ import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { formatInstant } from '@uw/core/dates';
 import { formatCount, formatMoney } from '@uw/core/money';
-import type { PlaneIndicator } from '@uw/harness';
+import type { PlaneIndicator, PlaneRow } from '@uw/harness';
 import { fieldLabel } from '@uw/ui/components/field.tsx';
 import { Kpi } from '@uw/ui/components/kpi.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
-import { Table } from '@uw/ui/components/table.tsx';
+import { Table, type Column } from '@uw/ui/components/table.tsx';
 import { ListShape } from '@uw/ui/shapes/list.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
 import type { AppEnv } from '../../deps.ts';
 import { sweepsBacking } from '../../health/agent-plane.ts';
 import { renderScreen, screenKernel, screenRefusal, type ScreenKernel } from '../parts/frame.tsx';
 import { indicatorText, statusOf } from '../parts/health-words.ts';
-import { healthPath } from '../parts/paths.ts';
+import { healthPath, pagePath } from '../parts/paths.ts';
+import { pageLink } from '../parts/page-shown.ts';
 import { moduleCodes } from '../parts/names.ts';
 import { notFound } from './not-found.tsx';
 import { titleCased, pageNames } from '../parts/names.ts';
@@ -26,7 +27,7 @@ type Breaker = {
 };
 
 type Listing = {
-  readonly columns: readonly { readonly key: string; readonly label: string }[];
+  readonly columns: readonly Column[];
   readonly rows: readonly Readonly<Record<string, Child>>[];
   readonly breaker?: Breaker;
 };
@@ -38,11 +39,14 @@ const planeIndicators: ReadonlySet<string> = new Set<PlaneIndicator>([
   'gate_refusals_week',
   'agent_writes',
   'stale_learnings',
+  'contradictions',
   'reviewer_refutes',
   'silence_alarm',
   'held_by_person',
   'held_by_agent',
 ]);
+
+const dateKeys: ReadonlySet<string> = new Set(['as of', 'review by', 'at', 'since']);
 
 function isPlane(name: string): name is PlaneIndicator {
   return planeIndicators.has(name);
@@ -53,13 +57,28 @@ function cellText(value: string | number | null): string {
   return typeof value === 'number' ? formatCount(value) : value;
 }
 
+function cellOf(row: PlaneRow, key: string, value: string | number | null): Child {
+  if (key !== 'title' || row.pageId === undefined) return cellText(value);
+  return (
+    <a href={pagePath(row.pageId)} class={pageLink}>
+      {cellText(value)}
+    </a>
+  );
+}
+
 async function planeListing(screen: ScreenKernel, indicator: PlaneIndicator): Promise<Listing> {
   const rows = await screen.kernel.views.planeList(screen.caller, indicator, { at: screen.at });
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row.cells)))];
   return {
-    columns: keys.map((key) => ({ key, label: reasonText(key) })),
+    columns: keys.map((key) => ({
+      key,
+      label: reasonText(key.replaceAll(' ', '_')),
+      date: dateKeys.has(key),
+    })),
     rows: rows.map((row) =>
-      Object.fromEntries(Object.entries(row.cells).map(([key, value]) => [key, cellText(value)])),
+      Object.fromEntries(
+        Object.entries(row.cells).map(([key, value]) => [key, cellOf(row, key, value)]),
+      ),
     ),
   };
 }
@@ -71,7 +90,7 @@ async function breakerListing(screen: ScreenKernel): Promise<Listing> {
     { key: 'spent', label: 'Spent' },
     { key: 'cap', label: 'Cap' },
     { key: 'percent', label: 'Percent' },
-    { key: 'at', label: 'Read at' },
+    { key: 'at', label: 'Read at', date: true },
   ];
   if (reading === null) return { columns, rows: [] };
   const money = (amountMinor: number) => formatMoney({ amountMinor, currency: reading.currency });
@@ -100,8 +119,8 @@ async function sweepListing(c: Context<AppEnv>, screen: ScreenKernel): Promise<L
     columns: [
       { key: 'repository', label: 'Repository' },
       { key: 'outcome', label: 'Last sweep' },
-      { key: 'at', label: 'Swept at' },
-      { key: 'through', label: 'Swept through' },
+      { key: 'at', label: 'Swept at', date: true },
+      { key: 'through', label: 'Swept through', date: true },
     ],
     rows: repos.map((repo) => ({
       repository: repo.fullName,

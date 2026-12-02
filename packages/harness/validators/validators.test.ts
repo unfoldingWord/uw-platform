@@ -74,7 +74,7 @@ function failures(events: readonly HarnessEvent[], pages: readonly PageFacts[] =
 }
 
 describe('KN-6 validators are a registry and an unknown key fails closed', () => {
-  it('names the unknown key, passes an empty list, and registers learning_attached and the two fix validators', () => {
+  it('names the unknown key, passes an empty list, and registers learning_attached, the two fix validators and evidence_settled', () => {
     const context = contextOf([created()]);
     expect(runValidators(['nope'], context)).toEqual(['unknown_validator: nope']);
     expect(runValidators([], context)).toEqual([]);
@@ -82,6 +82,7 @@ describe('KN-6 validators are a registry and an unknown key fails closed', () =>
       'learning_attached',
       'fix_size_cap',
       'fix_keeps_purpose',
+      'evidence_settled',
     ]);
   });
 

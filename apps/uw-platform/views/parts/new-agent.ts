@@ -1,5 +1,5 @@
 import { personaSlugSchema, templateKeySchema, type Identity, type JdArea } from '@uw/contracts';
-import { personaPageDraft, personasOf } from '@uw/harness';
+import { personaPageDraft, personasOf, standalonePersonas } from '@uw/harness';
 
 type Fixture = ReturnType<typeof personasOf>[number];
 type Draft = ReturnType<typeof personaPageDraft>;
@@ -22,6 +22,9 @@ export function templateChoices(): readonly Fixture[] {
     for (const fixture of personasOf(key)) {
       if (!seen.has(fixture.slug)) seen.set(fixture.slug, fixture);
     }
+  }
+  for (const fixture of standalonePersonas) {
+    if (!seen.has(fixture.slug)) seen.set(fixture.slug, fixture);
   }
   return [...seen.values()];
 }

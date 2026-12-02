@@ -88,6 +88,15 @@ describe('the synced harness skill', () => {
     expect(warning).toContain('`wip: <item>`');
     expect(warning).toContain('push it to `harness/<item>` with your own git credentials');
   });
+
+  it('PE-16 the skill tells a session to read the decisions of resolve_context first', () => {
+    const body = readFileSync(repoCopy, 'utf8');
+    const context = body.slice(body.indexOf('## Context'), body.indexOf('## Work and record'));
+    expect(context).toContain('Read the decisions first: they bind the work.');
+    expect(context.indexOf('the decisions that apply')).toBeLessThan(
+      context.indexOf('the policies'),
+    );
+  });
 });
 
 describe('the synced harness skill as a page', () => {

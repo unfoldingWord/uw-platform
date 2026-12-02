@@ -120,6 +120,18 @@ export function pageConfirmPath(pageId: string): string {
   return `${pagePath(pageId)}/confirm`;
 }
 
+export function pageLearningPath(pageId: string): string {
+  return `${pagePath(pageId)}/learning`;
+}
+
+export function pageSkillFilePath(pageId: string): string {
+  return `/api/pages/${segment(pageId)}/skill`;
+}
+
+export function newSkillPath(): string {
+  return '/wiki/skills/new';
+}
+
 export function pagePolicyPath(pageId: string): string {
   return `${pagePath(pageId)}/policy`;
 }

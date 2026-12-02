@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testServer } from '@uw/db/test-database';
 import { seedPage } from '@uw/db/test-seed';
-import { VIEWER_80, openRig, page, summary, viewer, type Rig } from '../testing/context-rig.ts';
+import {
+  VIEWER_80,
+  entryFor,
+  openRig,
+  page,
+  summary,
+  viewer,
+  type Rig,
+} from '../testing/context-rig.ts';
 
 async function readablePoliciesInForce(rig: Rig): Promise<void> {
   const frontmatter = { enforcement: 'required', effective_from: '2026-01-01' };
@@ -46,11 +54,66 @@ async function decisionsNewestFirst(rig: Rig): Promise<void> {
     page: { ...summary(id, 'decision'), slug },
     level: 'organization',
     decidedOn,
+    learnings: [],
   });
   expect(context['decisions']).toEqual([
     decision(newer, 'decision-newer', '2026-06-01'),
     decision(other, 'decision-other', '2026-03-01'),
   ]);
+}
+
+const learned = (asOf: string, change: Record<string, unknown>) => ({
+  confidence: 'confirmed',
+  as_of: asOf,
+  review_by: null,
+  supersedes: [],
+  ...change,
+});
+
+async function decisionsFirstWithTheirLearnings(rig: Rig): Promise<void> {
+  const ids = (): string => crypto.randomUUID();
+  const [modified, kept, waiting, replaced, replacing, hidden] = [
+    ids(),
+    ids(),
+    ids(),
+    ids(),
+    ids(),
+    ids(),
+  ];
+  const modifies = [modified];
+  await seedPage(
+    rig.db,
+    page(modified, {
+      type: 'decision',
+      slug: 'decision-modified',
+      frontmatter: decided('2026-07-01'),
+    }),
+  );
+  const seeds: readonly [string, Record<string, unknown>, Record<string, unknown>][] = [
+    [kept, {}, learned('2026-10-02', { kind: 'post_mortem', modifies })],
+    [waiting, { status: 'suggested' }, learned('2026-10-03', { modifies })],
+    [replaced, {}, learned('2026-10-04', { kind: 'pivot', modifies })],
+    [replacing, {}, learned('2026-10-05', { supersedes: [replaced] })],
+    [hidden, { jdArea: '30-39' }, learned('2026-10-06', { kind: 'audit_finding', modifies })],
+  ];
+  for (const [id, change, frontmatter] of seeds) {
+    const slug = `learning-${id.slice(0, 8)}`;
+    await seedPage(rig.db, page(id, { type: 'learning', slug, frontmatter, ...change }));
+  }
+  const reader = await viewer(rig, VIEWER_80);
+  const context = await reader('resolve_context', { itemId: rig.packageItems.bare });
+  expect(Object.keys(context)[0]).toBe('decisions');
+  expect(entryFor(context['decisions'], modified)).toMatchObject({
+    decidedOn: '2026-07-01',
+    learnings: [kept],
+  });
+  expect(entryFor(context['learnings'], replaced)).toBeUndefined();
+  expect(entryFor(context['learnings'], kept)).toMatchObject({
+    kind: 'post_mortem',
+    modifies: [modified],
+    tier: 'area',
+    contradicts: false,
+  });
 }
 
 describe.skipIf(!testServer)('PO-3 resolve_context carries the policies and decisions', () => {
@@ -71,4 +134,7 @@ describe.skipIf(!testServer)('PO-3 resolve_context carries the policies and deci
 
   it('answers the decisions that apply, newest first, leaving out one a later decision supersedes', () =>
     decisionsNewestFirst(open()));
+
+  it('PE-16 answers decisions first, each with the active readable learnings that modify it', () =>
+    decisionsFirstWithTheirLearnings(open()));
 });

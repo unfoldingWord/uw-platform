@@ -4,6 +4,7 @@ import {
   capabilityWordSchema,
   engineSchema,
   evidenceLabelSchema,
+  learningKindSchema,
   learningSourceSchema,
   runShapeSchema,
   type Classification,
@@ -12,6 +13,7 @@ import {
 import { jdCategorySchema, jdIdSchema } from './areas.ts';
 import { pullRequestRefSchema, repositorySchema } from './harness.ts';
 import { dashboardFrontmatterSchema } from './dashboards.ts';
+import { evidenceLedgerFrontmatterSchema } from './evidence-ledger.ts';
 import { identitySchema, isPersonaIdentity } from './identity.ts';
 import { measureFrontmatterSchema } from './measures.ts';
 import { providerIdSchema } from './runs.ts';
@@ -51,6 +53,8 @@ export const learningFrontmatterSchema = z.strictObject({
   contradicts: z.boolean().default(false),
   source: learningSourceSchema.default('platform'),
   pull_request: pullRequestRefSchema.nullable().default(null),
+  kind: learningKindSchema.default('lesson'),
+  modifies: z.array(z.uuid()).max(20).refine(distinct, 'each decision once').default([]),
 });
 
 export const personaFrontmatterSchema = z.strictObject({
@@ -197,6 +201,7 @@ export const pageTypeRegistry = {
     offlineEligibility: 'never',
     agentSuggests: true,
   },
+  evidence_ledger: { frontmatter: evidenceLedgerFrontmatterSchema, ...internalSync },
   meeting: { frontmatter: meetingFrontmatterSchema, ...internalSync },
   transcript: {
     frontmatter: transcriptFrontmatterSchema,

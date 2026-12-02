@@ -13,6 +13,7 @@ import {
   repositorySchema,
   stageKeySchema,
   stageSchema,
+  workflowBudgetMinorSchema,
 } from './harness.ts';
 import { slugSchema } from './pages.ts';
 import { dataSourceKindSchema } from './page-types.ts';
@@ -57,6 +58,7 @@ export const commandNames = [
   'set_title',
   'enqueue_epic',
   'change_template',
+  'set_workflow_budget',
 ] as const;
 
 export const commandNameSchema = z.enum(commandNames);
@@ -186,6 +188,9 @@ export const harnessCommandSchemas = {
   publish_workflow_draft: body('publish_workflow_draft', { revision }),
   set_hosted_builder: body('set_hosted_builder', { enabled: z.boolean() }),
   set_fix_claim: body('set_fix_claim', { enabled: z.boolean() }),
+  set_workflow_budget: body('set_workflow_budget', {
+    monthlyMinor: workflowBudgetMinorSchema.nullable(),
+  }),
   set_title: body('set_title', { title: harnessTitleSchema }),
   change_template: body('change_template', { template: templateKeySchema }),
   activate_persona: body('activate_persona', {
@@ -266,6 +271,7 @@ export const commandSchema = z.discriminatedUnion('command', [
   harnessCommandSchemas.set_title,
   harnessCommandSchemas.enqueue_epic,
   harnessCommandSchemas.change_template,
+  harnessCommandSchemas.set_workflow_budget,
 ]);
 
 export type Command = z.infer<typeof commandSchema>;

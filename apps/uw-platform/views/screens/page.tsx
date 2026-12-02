@@ -25,7 +25,8 @@ import {
   type PolicyReading,
   type PolicyTarget,
 } from '../../pages/policy-reading.ts';
-import { ConfirmControl, confirmable } from '../parts/confirm-control.tsx';
+import { confirmable } from '../parts/confirm-control.tsx';
+import { PageControls, type PageControlsShown } from '../parts/page-controls.tsx';
 import { PolicyFormsSection } from '../parts/policy-forms.tsx';
 import { pendingSuggestions, type PendingSuggestion } from '../../pages/suggestions.ts';
 import { pendingReviewSets, type PendingReviewSet } from '../../pages/review-sets.ts';
@@ -77,8 +78,7 @@ import {
 import { notFound } from './not-found.tsx';
 import { withViews } from '../parts/view-embed.tsx';
 import { withPanels } from '../parts/dashboard-panels.tsx';
-import { measureParts } from '../parts/measure-section.tsx';
-import { storyParts } from '../parts/story-section.tsx';
+import { typedParts } from '../parts/page-typed.tsx';
 import { noComms, pageComms, type PageComms } from '../parts/page-comms.tsx';
 import { TranscriptBody } from '../parts/transcript-body.tsx';
 import type { Principal } from '@uw/core/principal';
@@ -282,6 +282,17 @@ function dashboardBody(shown: ShownPage, extras: Extras) {
   );
 }
 
+function controlsOf(shown: ShownPage, extras: Extras): PageControlsShown {
+  const isPerson = extras.reader.kind === 'person';
+  return {
+    page: shown.page,
+    canEdit: shown.canEdit,
+    isPerson,
+    at: extras.at,
+    refused: extras.refused,
+  };
+}
+
 function transcriptBody(shown: ShownPage, extras: Extras) {
   if (extras.transcript === null) return body(shown, extras);
   const { page } = shown;
@@ -327,11 +338,7 @@ function body(shown: ShownPage, extras: Extras) {
       </div>
       {extras.typed}
       {category === null ? null : <Pager category={category} previous={previous} next={next} />}
-      <ConfirmControl
-        page={page}
-        shown={confirmable(page, shown.canEdit, extras.reader.kind === 'person')}
-        refused={extras.refused}
-      />
+      <PageControls shown={controlsOf(shown, extras)} />
       <PolicyFormsSection
         forms={
           extras.policy === null
@@ -423,13 +430,7 @@ async function storedExtras(
   const comms = await pageComms(c, database.db, screen, shown);
   return {
     rendered: await withPanels(database.db, screen, page, rendered),
-    typed: (
-      <>
-        {await measureParts(database.db, screen, page)}
-        {await storyParts(database.db, screen, page)}
-        {comms.commsSections}
-      </>
-    ),
+    typed: await typedParts(database.db, screen, page, comms.commsSections),
     ...comms,
     openComments: await openComments(database.db, page.id),
     favourite: await isFavourite(database.db, actor, page.id),

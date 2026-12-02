@@ -6,6 +6,8 @@ export const platformCommandNameSchema = z.enum([
   'create_page',
   'update_page',
   'confirm_page',
+  'reconfirm_learning',
+  'retire_learning',
   'bind_service_token',
   'revoke_service_token',
   'pause_routine',

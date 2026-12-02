@@ -29,7 +29,8 @@ import { moduleCodes, pageNames } from '../parts/names.ts';
 import { BodyField, EditorStatus, TitleField } from '../parts/page-fields.tsx';
 import { JdSuggest, jdRefusalText, numberedAttrs } from '../parts/jd-suggest.tsx';
 import { idParam } from '../parts/params.ts';
-import { pagePath, wikiNewPath, wikiPath } from '../parts/paths.ts';
+import { pageLink } from '../parts/page-shown.ts';
+import { newSkillPath, pagePath, wikiNewPath, wikiPath } from '../parts/paths.ts';
 
 type Typed = {
   readonly pageId: string;
@@ -120,6 +121,13 @@ function NewRail(props: { readonly shown: Shown }) {
       />
       <Starts typed={typed} templates={templates} />
       <p class="m-0 text-sm text-text-3">{editorHint}</p>
+      <p class="m-0 text-sm text-text-3">
+        Bringing a skill from Claude Code or another runner?{' '}
+        <a href={newSkillPath()} class={pageLink}>
+          Add it from its SKILL.md
+        </a>
+        .
+      </p>
     </>
   );
 }

@@ -78,6 +78,44 @@ describe('AB-8 the tool check names the first verb a persona cannot have', () =>
   });
 });
 
+const forbiddenActions = [
+  'post_journal_entry',
+  'post_journal',
+  'send_donor_email',
+  'send_donor_mail',
+  'file_with_authority',
+  'change_collection_definition',
+  'update_collection_definition',
+];
+
+describe('AB-8 the tool check refuses the forbidden actions of PRD 4.2 instead of naming them missing', () => {
+  it.each(forbiddenActions)('refuses %s as forbidden, before any missing verb', (name) => {
+    expect(check(['summarise_measurements', name], 'admin')).toEqual({
+      verb: name,
+      reason: 'forbidden_verb',
+      message: `persona iterate names ${name}, which no agent may hold`,
+    });
+  });
+
+  it('passes every served verb an admin reaches, create_draft_journal_entry among them', () => {
+    const everyVerb = verbRegistry.map((entry) => ({ ...entry, servedInV1: true }));
+    const names = everyVerb.map((entry) => entry.name);
+    expect(names).toContain('create_draft_journal_entry');
+    const admin = principalSchema.parse({
+      ...personWith('admin', '30-39'),
+      grants: ['00-09', '20-29', '30-39', '40-49', '60-69', '80-89'].map((area, n) => ({
+        grantId: `00000000-0000-4000-8000-00000002030${String(n)}`,
+        role: 'admin',
+        scopeKind: 'jd_area',
+        scopeArea: area,
+        expiresAt: null,
+      })),
+    });
+    const input = { personaSlug: 'iterate', verbs: names, activator: admin, area: '30-39', at };
+    expect(toolCheck(input, everyVerb)).toBeNull();
+  });
+});
+
 describe("AB-8 the tool check judges a verb's reach by the activating person's grants", () => {
   it('names a resource-area verb the activating person does not reach', () => {
     expect(check(['claim_item'], 'viewer')).toEqual({

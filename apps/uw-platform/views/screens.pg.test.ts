@@ -1,7 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { describe, expect, it } from 'vitest';
-import type { Database } from '@uw/db/client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createClient, type Database } from '@uw/db/client';
+import { createMigratedDatabase, type TestDatabase } from '@uw/db/test-database';
 import { pageReviewSets, pageSuggestedChanges, pageSuggestionSets } from '@uw/db/schema';
 import { rewriteItem, seedPage } from '@uw/db/test-seed';
 import { clock } from '../github/testing/ship-rig.ts';
@@ -10,7 +11,7 @@ import { accepted, callerOf } from '../testing/commands.ts';
 import { credentialFor } from '../testing/credentials-scene.ts';
 import { gateWorld, type GateWorld } from '../testing/gate-world.ts';
 import { kernelOn, personOn } from '../testing/kernel.ts';
-import { testServer, withAppDatabase } from '../testing/postgres.ts';
+import { testServer } from '../testing/postgres.ts';
 import { screenProblems } from '../testing/screen-checks.ts';
 import { getHtml, type Html } from '../testing/views.ts';
 import { ensureBuiltIns } from '../collections/builtins/seed.ts';
@@ -202,19 +203,19 @@ function pathOf(entry: ScreenEntry, world: Seeded, email: string): string {
     .replace(':credentialId', world.credentialId);
 }
 
-async function renderAll(world: Seeded): Promise<readonly Rendered[]> {
+async function renderEntry(world: Seeded, entry: ScreenEntry): Promise<readonly Rendered[]> {
   const rendered: Rendered[] = [];
   for (const email of [world.kimEmail, world.viewerEmail]) {
-    for (const entry of screens) {
-      const page = await getHtml(world.db, email, pathOf(entry, world, email), {}, clock);
-      rendered.push({ name: entry.name, email, page });
-    }
+    const page = await getHtml(world.db, email, pathOf(entry, world, email), {}, clock);
+    rendered.push({ name: entry.name, email, page });
   }
   return rendered;
 }
 
-async function inScreens(work: (rendered: readonly Rendered[]) => Promise<void>): Promise<void> {
-  await withAppDatabase(async (db) => work(await renderAll(await seededWorld(db))));
+async function renderAll(world: Seeded): Promise<readonly Rendered[]> {
+  const rendered: Rendered[] = [];
+  for (const entry of screens) rendered.push(...(await renderEntry(world, entry)));
+  return rendered;
 }
 
 function documentOf(page: Html): Document {
@@ -275,12 +276,29 @@ async function phoneWidth(rendered: readonly Rendered[]): Promise<void> {
 }
 
 describe.skipIf(!testServer)('every screen', () => {
-  it('WB-12 every screen renders inside the shell with an accessible name on every control and visible focus', () =>
-    inScreens(inTheShell));
-  it('WB-12 every screen declares both colour schemes, carries the theme script and uses token classes only', () =>
-    inScreens(bothSchemes));
-  it('WB-12 every screen sets no fixed width and keeps wide content scrolling in its own container', () =>
-    inScreens(phoneWidth));
+  let database: TestDatabase;
+  let db: Database;
+  let world: Seeded;
+
+  beforeAll(async () => {
+    database = await createMigratedDatabase(testServer ?? '');
+    db = createClient(database.connectionString);
+    world = await seededWorld(db);
+  });
+
+  afterAll(async () => {
+    await db.$client.end();
+    await database.drop();
+  });
+
+  it.each(screens.map((entry) => [entry.name, entry] as const))(
+    'WB-12 the %s screen renders inside the shell with an accessible name on every control and visible focus',
+    async (_name, entry) => inTheShell(await renderEntry(world, entry)),
+  );
+  it('WB-12 every screen declares both colour schemes, carries the theme script and uses token classes only', async () =>
+    bothSchemes(await renderAll(world)));
+  it('WB-12 every screen sets no fixed width and keeps wide content scrolling in its own container', async () =>
+    phoneWidth(await renderAll(world)));
 });
 
 describe('the registered screens', () => {

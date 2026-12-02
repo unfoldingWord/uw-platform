@@ -5,10 +5,16 @@ import { Section } from '@uw/ui/components/section.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
 import { pageConfirmPath } from './paths.ts';
 
-const governanceTypes: ReadonlySet<string> = new Set(['policy', 'charter', 'decision']);
+const confirmableTypes: ReadonlySet<string> = new Set([
+  'learning',
+  'skill',
+  'policy',
+  'charter',
+  'decision',
+]);
 
 export function confirmable(page: Page, canEdit: boolean, isPerson: boolean): boolean {
-  return canEdit && isPerson && page.status === 'suggested' && governanceTypes.has(page.type);
+  return canEdit && isPerson && page.status === 'suggested' && confirmableTypes.has(page.type);
 }
 
 export function ConfirmControl(props: {

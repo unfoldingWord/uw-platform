@@ -76,6 +76,9 @@ export const protectedPathsSchema = z
 
 export const harnessTitleSchema = z.string().trim().min(1).max(80);
 
+export const WORKFLOW_BUDGET_MOST_MINOR = 10_000_000;
+export const workflowBudgetMinorSchema = z.number().int().min(0).max(WORKFLOW_BUDGET_MOST_MINOR);
+
 export const harnessSchema = z.strictObject({
   id: z.uuid(),
   key: slugSchema,
@@ -94,6 +97,7 @@ export const harnessSchema = z.strictObject({
   protectedPaths: protectedPathsSchema.default([]),
   fixClaim: z.boolean().default(false),
   personId: z.uuid().nullable().default(null),
+  budgetMonthlyMinor: workflowBudgetMinorSchema.nullable().default(null),
 });
 
 export const stageSchema = z.strictObject({

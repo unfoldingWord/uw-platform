@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { jdAreaSchema } from './areas.ts';
 import { assistantVerbIo } from './assistant-verb-io.ts';
 import { renderChartInputSchema, renderedChartSchema } from './chart-spec.ts';
-import { costBasisSchema, evidenceLabelSchema } from './closed-sets.ts';
+import {
+  costBasisSchema,
+  evidenceLabelSchema,
+  learningKindSchema,
+  learningTierSchema,
+  ledgerLabelSchema,
+} from './closed-sets.ts';
 import { healthReportSchema } from './health.ts';
 import { entityMeasureSchema, measureVerbIo } from './measure-verb-io.ts';
 import { fileContentTypes, fileSchema, MAX_AGENT_FILE_BASE64_LENGTH } from './page-reads.ts';
@@ -46,6 +52,34 @@ const pageSummary = pageSchema.pick({
 const lease = z.object({
   leaseExpiresAt: z.iso.datetime().nullable(),
   leaseWarning: z.boolean(),
+});
+
+const contextLearningSchema = z.object({
+  page: pageSummary,
+  confidence: evidenceLabelSchema,
+  asOf: z.iso.date(),
+  reviewBy: z.iso.date().nullable(),
+  supersedes: z.array(z.uuid()),
+  contradicts: z.boolean(),
+  kind: learningKindSchema,
+  modifies: z.array(z.uuid()),
+  tier: learningTierSchema,
+});
+
+const contextLedgerSchema = z.object({
+  page: pageSummary,
+  entries: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        statement: z.string().min(1).max(2000),
+        label: ledgerLabelSchema,
+        source: z.string().min(1).max(60),
+        confirmedBy: z.string().min(1).nullable(),
+        asOf: z.iso.date(),
+      }),
+    )
+    .max(200),
 });
 
 export const recordRunStepReplySchema = lease.extend({
@@ -102,10 +136,13 @@ export const verbIo = {
   resolve_context: {
     input: z.object({ itemId: z.uuid(), channel }),
     output: z.object({
-      instructions: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
-      package: z.array(pageSummary),
-      learnings: z.array(
-        z.object({ page: pageSummary, confidence: evidenceLabelSchema, asOf: z.iso.date() }),
+      decisions: z.array(
+        z.object({
+          page: pageSummary,
+          level: policyLevelSchema,
+          decidedOn: z.iso.date(),
+          learnings: z.array(z.uuid()).max(20),
+        }),
       ),
       policies: z.array(
         z.object({
@@ -116,11 +153,12 @@ export const verbIo = {
           effectiveUntil: z.iso.date().nullable(),
         }),
       ),
-      decisions: z.array(
-        z.object({ page: pageSummary, level: policyLevelSchema, decidedOn: z.iso.date() }),
-      ),
+      learnings: z.array(contextLearningSchema),
+      instructions: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
+      package: z.array(pageSummary),
       measures: z.array(entityMeasureSchema).max(20),
-      formats: z.object({ declaration: z.string().min(1) }),
+      ledger: contextLedgerSchema.nullable(),
+      formats: z.object({ declaration: z.string().min(1), ledger: z.string().min(1) }),
     }),
   },
   query_entities: {

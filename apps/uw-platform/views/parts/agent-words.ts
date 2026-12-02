@@ -1,4 +1,5 @@
 import {
+  FORBIDDEN_ACTIONS,
   FORBIDDEN_VERBS,
   verbRegistry,
   type CapabilityWord,
@@ -127,7 +128,7 @@ export function otherServedActions(): readonly ActionWords[] {
     .map((verb) => action(verb.name, verb.name, verb.summary));
 }
 
-export const lockedActions: readonly string[] = FORBIDDEN_VERBS;
+export const lockedActions: readonly string[] = [...FORBIDDEN_VERBS, ...FORBIDDEN_ACTIONS];
 
 export const runShapeWords: Readonly<Record<RunShape, string>> = {
   'workflow-run': 'The platform',

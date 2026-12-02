@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { jsx } from 'hono/jsx';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { SelectField, TextAreaField, TextField } from './field.tsx';
+import { FileField, SelectField, TextAreaField, TextField } from './field.tsx';
 
 const focus = 'outline-offset-2 outline-accent-text focus-visible:outline-2';
 
@@ -28,6 +28,13 @@ async function fields(): Promise<JSDOM> {
       ],
       selected: 'x',
     }),
+    jsx(FileField, {
+      name: 'upload',
+      label: 'Or upload the file',
+      scope: 'a',
+      accept: '.md,text/markdown',
+      hint: 'A SKILL.md file',
+    }),
   ).toString();
   return new JSDOM(
     `<!DOCTYPE html><html lang="en"><head><title>t</title></head><body><main><form>${markup}</form></main></body></html>`,
@@ -46,6 +53,7 @@ async function labelledAndFocusable(): Promise<void> {
     'title',
     'findings',
     'beforeItemId',
+    'upload',
   ]);
   for (const control of controls) {
     expect(labelOf(document, control)?.textContent?.trim()).not.toBe('');
@@ -75,7 +83,19 @@ async function boundsAndHint(): Promise<void> {
   page.window.close();
 }
 
+async function fileAcceptsAndHints(): Promise<void> {
+  const page = await fields();
+  const file = page.window.document.querySelector('input[type="file"]');
+  expect(file?.getAttribute('accept')).toBe('.md,text/markdown');
+  const fileHint = page.window.document.getElementById(
+    file?.getAttribute('aria-describedby') ?? '',
+  );
+  expect(fileHint?.textContent).toBe('A SKILL.md file');
+  page.window.close();
+}
+
 describe('the form fields', () => {
   it('each field has a visible label bound to its control and visible focus', labelledAndFocusable);
   it('a field carries its bounds and hint, and the fields pass axe', boundsAndHint);
+  it('PE-18 a file field names what it accepts and carries its hint', fileAcceptsAndHints);
 });

@@ -145,3 +145,22 @@ describe('PE-14 every step prompt takes its answer format from the one definitio
     expect(fixPrompt(source)).not.toContain(declarationInstructions().join('\n'));
   });
 });
+
+describe('PE-16 every step prompt has the agent read the decisions first', () => {
+  const source = promptSourceOf(fromIssue, itemId);
+  const prompts = [
+    scoutPrompt(source),
+    workPrompt(source),
+    fixPrompt(source),
+    reviewPrompt(reviewSourceOf(fromIssue, itemId, diff)),
+  ];
+
+  it.each(prompts)(
+    'PE-16 says, outside the fences, to read the decisions before acting',
+    (prompt) => {
+      expect(scanFences(prompt).outside).toContain(
+        'Read the decisions in the context first: they bind this work. Then the policies, the learnings, the instructions and the package.',
+      );
+    },
+  );
+});
