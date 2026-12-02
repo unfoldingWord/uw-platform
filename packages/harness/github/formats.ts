@@ -70,15 +70,31 @@ export function scoutInstructions(): readonly string[] {
   ];
 }
 
-export function verdictInstructions(): readonly string[] {
+export type ReportedBy = 'tool' | 'answer';
+
+function reportLead(by: ReportedBy): string {
+  const [key] = verdictFormat.keys;
+  if (by === 'tool') {
+    return `Report your review by calling the \`${reviewReport.name}\` tool once, as your last action, with \`${key}\` and \`findings\`.`;
+  }
+  return `Report your review as your final message: one JSON object with \`${key}\` and \`findings\`, and nothing else.`;
+}
+
+export function reportReminder(by: ReportedBy): string {
+  const lead = 'You did not report your verdict.';
+  if (by === 'tool') return `${lead} Call the \`${reviewReport.name}\` tool now.`;
+  return `${lead} Send it now as your final message: one JSON object with \`${verdictFormat.keys[0]}\` and \`findings\`, and nothing else.`;
+}
+
+export function verdictInstructions(by: ReportedBy = 'tool'): readonly string[] {
   const [approve, requestChanges] = verdictFormat.verdicts;
   const [key] = verdictFormat.keys;
   return [
-    `Report your review by calling the \`${reviewReport.name}\` tool once, as your last action, with \`${key}\` and \`findings\`.`,
+    reportLead(by),
     'Give one finding per defect, each with a `weight` and a one-line `text`. The weights are:',
     ...verdictFormat.weights.map((weight) => `- \`${weight}\`: ${weightMeaning(weight)}`),
     'Send an empty `findings` when you found nothing.',
-    `Use \`${key}: ${approve}\` when the change can ship, and \`${key}: ${requestChanges}\` when it must not ship as it is.`,
+    `Set \`${key}\` to \`${approve}\` when the change can ship, and to \`${requestChanges}\` when it must not ship as it is.`,
   ];
 }
 

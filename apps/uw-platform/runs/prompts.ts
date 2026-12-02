@@ -5,6 +5,7 @@ import {
   scoutInstructions,
   verdictInstructions,
   type PromptText,
+  type ReportedBy,
   type UntrustedContent,
 } from '@uw/harness';
 
@@ -79,13 +80,13 @@ export function fixPrompt(source: PromptSource): string {
   ].join('\n');
 }
 
-export function reviewPrompt(source: ReviewSource): string {
+export function reviewPrompt(source: ReviewSource, by: ReportedBy = 'tool'): string {
   return [
     ...framed(source),
     '',
     'The change to review, as a diff of the head against its base:',
     renderUntrusted(source.diff),
     '',
-    ...verdictInstructions(),
+    ...verdictInstructions(by),
   ].join('\n');
 }

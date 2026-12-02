@@ -179,10 +179,12 @@ export { parseReviewVerdict, parseScoutVerdict } from './github/verdicts.ts';
 export {
   declarationInstructions,
   premiseReport,
+  reportReminder,
   reviewReport,
   restatedFormats,
   scoutInstructions,
   verdictInstructions,
+  type ReportedBy,
 } from './github/formats.ts';
 export { reviewBody } from './github/review-body.ts';
 export { parseReviewFindings } from './github/review-findings.ts';

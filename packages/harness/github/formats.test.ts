@@ -4,6 +4,7 @@ import {
   declarationFormat,
   declarationInstructions,
   premiseReport,
+  reportReminder,
   reviewReport,
   restatedFormatMessage,
   restatedFormats,
@@ -57,6 +58,29 @@ describe('PE-14 the formats the platform reads are defined once', () => {
     }
   });
 
+  it('PE-14 the declaration instructions show a block its parser reads and name every tier', () => {
+    const parsed = parseDeclaration(filled(exampleOf(declarationInstructions())));
+    expect(parsed).toMatchObject({ ok: true, declaration: { riskTier: 'low', closes: ['#12'] } });
+    const text = declarationInstructions().join('\n');
+    for (const word of [...declarationFormat.tiers, ...declarationFormat.domains]) {
+      expect(text).toContain(word);
+    }
+  });
+});
+
+describe('the review report', () => {
+  it('a sandbox reviewer, which has no step tool, is asked for a JSON answer instead', () => {
+    const text = verdictInstructions('answer').join('\n');
+    expect(text).not.toContain(reviewReport.name);
+    expect(text).toContain('final message: one JSON object');
+    for (const word of [...verdictFormat.verdicts, ...verdictFormat.weights]) {
+      expect(text).toContain(word);
+    }
+    expect(reportReminder('tool')).toContain(reviewReport.name);
+    expect(reportReminder('answer')).not.toContain(reviewReport.name);
+    expect(reportReminder('answer')).toContain('JSON object');
+  });
+
   it('the review tool takes a verdict and weighed findings, nothing else', () => {
     const { input } = reviewReport;
     const finding = { weight: 'real', text: 'the retry drops tokens' };
@@ -70,15 +94,6 @@ describe('PE-14 the formats the platform reads are defined once', () => {
   it('the old review block still parses until stored pages are corrected', () => {
     const block = ['```harness-verdict', 'verdict: approve', '```', '- real: a defect'].join('\n');
     expect(parseReviewVerdict(block)).toMatchObject({ ok: true, verdict: { verdict: 'approve' } });
-  });
-
-  it('PE-14 the declaration instructions show a block its parser reads and name every tier', () => {
-    const parsed = parseDeclaration(filled(exampleOf(declarationInstructions())));
-    expect(parsed).toMatchObject({ ok: true, declaration: { riskTier: 'low', closes: ['#12'] } });
-    const text = declarationInstructions().join('\n');
-    for (const word of [...declarationFormat.tiers, ...declarationFormat.domains]) {
-      expect(text).toContain(word);
-    }
   });
 });
 

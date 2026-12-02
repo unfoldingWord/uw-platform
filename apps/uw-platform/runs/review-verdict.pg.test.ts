@@ -76,6 +76,7 @@ async function byTool(db: Database): Promise<void> {
   expect(await r.run()).toBe('reviewed');
   expect(r.calls.work).toBe(1);
   expect(r.calls.works[0]?.step?.tool.name).toBe('report_review');
+  expect(r.calls.works[0]?.prompt).toContain('calling the `report_review` tool');
   expect(r.rig.reviews).toHaveLength(1);
   expect(r.rig.reviews[0]).toMatchObject({ verdict: 'request_changes' });
   expect(r.rig.reviews[0]?.body).toContain('The retry drops the first try.');
@@ -85,6 +86,7 @@ async function bySchema(db: Database): Promise<void> {
   const r = await reviewing(db, 'codex', [{ input: report }]);
   expect(await r.run()).toBe('reviewed');
   expect(r.calls.works[0]?.step?.tool.name).toBe('report_review');
+  expect(r.calls.works[0]?.prompt).not.toContain('report_review');
   expect(r.rig.reviews[0]).toMatchObject({ reviewer: 'uw-reviewer-codex' });
 }
 
@@ -115,8 +117,11 @@ async function retriedFromTheTop(db: Database): Promise<void> {
   expect(await r.run()).toBe('reviewed');
   expect(r.calls.work).toBe(2);
   const [first, second] = r.calls.works;
+  expect(first?.prompt).toContain('final message: one JSON object');
+  expect(first?.prompt).not.toContain('report_review');
   expect(second?.prompt.startsWith(first?.prompt ?? '-')).toBe(true);
-  expect(second?.prompt).toContain('report_review');
+  expect(second?.prompt).toContain('Send it now as your final message');
+  expect(second?.prompt).not.toContain('report_review');
   expect(second?.history).toBeUndefined();
 }
 

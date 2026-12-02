@@ -8,14 +8,17 @@ import {
 } from '@uw/contracts';
 import { errorFields } from '@uw/core/log';
 import {
+  engineDescriptor,
   parseReviewVerdict,
   parseScoutVerdict,
   PortNotWiredError,
   premiseReport,
   ProviderMismatchError,
+  reportReminder,
   reviewReport,
   SCOUT_ENGINE,
   type LoopStep,
+  type ReportedBy,
   type TurnMessage,
 } from '@uw/harness';
 import { engineAdapter } from '../engines/registry.ts';
@@ -291,13 +294,13 @@ function scoutRead(text: string | null, reported: Ran['reported']): ScoutDone | 
   return { kind: 'scout', holds: read.premise === 'holds', reason: read.reason };
 }
 
-function retryOf(first: EngineWorkResult, tool: string): Retry {
-  return { prompt: nudge(tool), history: first.history ?? null, turnLimit: RETRY_TURNS };
+function retryOf(first: EngineWorkResult, prompt: string): Retry {
+  return { prompt, history: first.history ?? null, turnLimit: RETRY_TURNS };
 }
 
 function scoutAgain(first: EngineWorkResult): Retry | null {
   if (scoutRead(first.text, first.reported ?? null) !== null) return null;
-  return retryOf(first, premiseReport.name);
+  return retryOf(first, nudge(premiseReport.name));
 }
 
 function reviewRead(text: string | null, reported: Ran['reported']): ReviewRead | null {
@@ -307,10 +310,16 @@ function reviewRead(text: string | null, reported: Ran['reported']): ReviewRead 
   return block.ok ? block.verdict : null;
 }
 
-function reviewAgain(first: EngineWorkResult): Retry | null {
-  if (first.outcome !== 'ended') return null;
-  if (reviewRead(first.text, first.reported ?? null) !== null) return null;
-  return retryOf(first, reviewReport.name);
+function reviewAgain(by: ReportedBy): (first: EngineWorkResult) => Retry | null {
+  return (first) => {
+    if (first.outcome !== 'ended') return null;
+    if (reviewRead(first.text, first.reported ?? null) !== null) return null;
+    return retryOf(first, reportReminder(by));
+  };
+}
+
+function reportedBy(engine: Engine): ReportedBy {
+  return engineDescriptor(engine).kind === 'sandbox' ? 'answer' : 'tool';
 }
 
 function scoutPlan(deps: RunDeps, open: OpenStep, prompt: string): ModelPlan {
@@ -343,8 +352,12 @@ export function scoutBody(
   });
 }
 
-function promptOf(read: ReadDone & { readonly diff: string | null }, itemId: string): string {
-  if (read.diff !== null) return reviewPrompt(reviewSourceOf(read, itemId, read.diff));
+function promptOf(
+  read: ReadDone & { readonly diff: string | null },
+  itemId: string,
+  by: ReportedBy,
+): string {
+  if (read.diff !== null) return reviewPrompt(reviewSourceOf(read, itemId, read.diff), by);
   const source = promptSourceOf(read, itemId);
   return read.fix ? fixPrompt(source) : workPrompt(source);
 }
@@ -358,7 +371,8 @@ function workPlan(open: OpenStep, prompt: string, reviewing: boolean): ModelPlan
     provider: persona.provider,
     prompt,
   };
-  return reviewing ? { ...plan, stepTool: reviewStep, again: reviewAgain } : plan;
+  const again = reviewAgain(reportedBy(persona.engine));
+  return reviewing ? { ...plan, stepTool: reviewStep, again } : plan;
 }
 
 export function workBody(
@@ -368,7 +382,8 @@ export function workBody(
 ): Promise<ModelDone | Mismatch | Halted> {
   return within(deps, runId, null, async (open) => {
     const reviewing = read.diff !== null;
-    const prompt = promptOf(read, open.scene.item.itemId);
+    const by = reportedBy(open.scene.persona.engine);
+    const prompt = promptOf(read, open.scene.item.itemId, by);
     const done = await guardedModelRun(deps, open, workPlan(open, prompt, reviewing));
     if (done.kind === 'mismatch') return done;
     const { kind, text, outcome, resolvedProvider, resolvedModel, reported } = done;
