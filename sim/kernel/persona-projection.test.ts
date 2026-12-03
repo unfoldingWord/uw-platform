@@ -74,7 +74,7 @@ async function beatOnlyForProjected(scene: RunWorld): Promise<void> {
   await unprojectedShadow(scene);
   await itemInScope(scene, 'A second item');
   const db = scene.world.database.db;
-  await rewritePageStatus(db, scene.pageId, 'suggested');
+  await rewritePageStatus(db, scene.pageId, 'retired');
   expect(value(await beat(scene))).toEqual({ started: [], skipped: [] });
   await rewritePageStatus(db, scene.pageId, 'active');
   const started = value(await beat(scene)).started;
@@ -83,7 +83,7 @@ async function beatOnlyForProjected(scene: RunWorld): Promise<void> {
 
 async function pollAndClaimOnlyWhereActive(scene: RunWorld): Promise<void> {
   expect(await polledIds(scene)).toContain(scene.itemId);
-  await rewritePageStatus(scene.world.database.db, scene.pageId, 'suggested');
+  await rewritePageStatus(scene.world.database.db, scene.pageId, 'retired');
   expect(await polledIds(scene)).toEqual([]);
   const before = await itemLog(scene);
   const claimed = await scene.world.kernel.items.claim(delegatedRunner(scene), {

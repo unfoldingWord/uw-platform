@@ -1,7 +1,8 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { platformFrontmatterSchema, platformPageSlug } from '@uw/contracts';
 import type { CapabilityWord, PageStatus, PageType, Role, Scope } from '@uw/contracts';
 import type { AnyExecutor } from './any-database.ts';
+import { snapshotSeededPage, upsertProjection } from './test-seed-pages.ts';
 import {
   delegations,
   grantAudit,
@@ -102,14 +103,6 @@ export async function rewriteDelegation(
   change: { readonly capability?: CapabilityWord; readonly harnessId?: string },
 ): Promise<void> {
   await db.update(delegations).set(change).where(eq(delegations.id, delegationId));
-}
-
-export async function rewritePageFrontmatter(
-  db: AnyExecutor,
-  pageId: string,
-  frontmatter: Readonly<Record<string, unknown>>,
-): Promise<void> {
-  await db.update(pages).set({ frontmatter }).where(eq(pages.id, pageId));
 }
 
 export async function rewriteRunDelegation(
@@ -472,21 +465,12 @@ export async function seedHandOffs(db: AnyExecutor, seed: HandOffs): Promise<voi
     FROM generate_series(1, ${seed.count})`);
 }
 
-async function upsertProjection(
-  db: AnyExecutor,
-  row: { readonly identity: string; readonly harnessId: string; readonly pageId: string },
-): Promise<void> {
-  await db
-    .delete(personas)
-    .where(and(eq(personas.pageId, row.pageId), ne(personas.identity, row.identity)));
-  await db
-    .insert(personas)
-    .values(row)
-    .onConflictDoUpdate({
-      target: personas.identity,
-      set: { harnessId: row.harnessId, pageId: row.pageId },
-    });
-}
+export {
+  rewritePageFrontmatter,
+  rewritePageOf,
+  snapshotPageOf,
+  type PageRewrite,
+} from './test-seed-pages.ts';
 
 export async function projectSeededPersona(db: AnyExecutor, pageId: string): Promise<void> {
   const [page] = await db.select().from(pages).where(eq(pages.id, pageId));
@@ -496,7 +480,13 @@ export async function projectSeededPersona(db: AnyExecutor, pageId: string): Pro
   if (typeof identity !== 'string' || typeof harness !== 'string') return;
   const [known] = await db.select().from(harnesses).where(eq(harnesses.id, harness));
   if (known === undefined) return;
-  await upsertProjection(db, { identity, harnessId: harness, pageId });
+  await snapshotSeededPage(db, page);
+  await upsertProjection(db, {
+    identity,
+    harnessId: harness,
+    pageId,
+    activatedVersion: page.version,
+  });
 }
 
 export type SeedActivePersona = {
@@ -531,17 +521,27 @@ export async function seedActivePersona(db: AnyExecutor, seed: SeedActivePersona
   if (harness === undefined) throw new Error(`no harness ${seed.harnessId} to seed a persona on`);
   const pageId = seed.pageId ?? crypto.randomUUID();
   const slug = seed.identity.slice('agent:'.length);
-  await db.insert(pages).values({
-    id: pageId,
-    type: 'persona',
-    jdArea: harness.jdArea,
-    slug: `persona-${slug}-${pageId.slice(0, 8)}`,
-    title: `Persona ${slug}`,
-    parentId: null,
-    frontmatter: seededPersonaFrontmatter(seed),
-    bodyMd: `---\nname: ${slug}\ndescription: A seeded persona.\n---\nWork the item.`,
-    version: 1,
-    status: 'active',
+  const [page] = await db
+    .insert(pages)
+    .values({
+      id: pageId,
+      type: 'persona',
+      jdArea: harness.jdArea,
+      slug: `persona-${slug}-${pageId.slice(0, 8)}`,
+      title: `Persona ${slug}`,
+      parentId: null,
+      frontmatter: seededPersonaFrontmatter(seed),
+      bodyMd: `---\nname: ${slug}\ndescription: A seeded persona.\n---\nWork the item.`,
+      version: 1,
+      status: 'active',
+    })
+    .returning();
+  if (page === undefined) throw new Error(`the seeded persona page ${pageId} was not written`);
+  await snapshotSeededPage(db, page);
+  await upsertProjection(db, {
+    identity: seed.identity,
+    harnessId: seed.harnessId,
+    pageId,
+    activatedVersion: page.version,
   });
-  await upsertProjection(db, { identity: seed.identity, harnessId: seed.harnessId, pageId });
 }

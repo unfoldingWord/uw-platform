@@ -272,6 +272,19 @@ function CheckRow(props: { readonly check: ActivationCheck }) {
   );
 }
 
+function WaitingVersion(props: { readonly dashboard: PersonaDashboard }) {
+  const { page, activatedVersion } = props.dashboard;
+  if (activatedVersion === null || page.version <= activatedVersion || page.status === 'retired') {
+    return null;
+  }
+  return (
+    <p class="m-0 text-sm text-text-3">
+      Runs use version {activatedVersion}, the one a person activated. Version {page.version} is
+      waiting for activation.
+    </p>
+  );
+}
+
 export function Checks(props: { readonly dashboard: PersonaDashboard }) {
   const { dashboard } = props;
   return (
@@ -281,6 +294,7 @@ export function Checks(props: { readonly dashboard: PersonaDashboard }) {
           <CheckRow check={check} />
         ))}
       </ul>
+      <WaitingVersion dashboard={dashboard} />
       {dashboard.canActivate ? <ActivateForm dashboard={dashboard} /> : null}
     </Section>
   );

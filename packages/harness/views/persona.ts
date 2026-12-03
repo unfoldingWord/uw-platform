@@ -44,6 +44,7 @@ export type PersonaDashboard = {
     readonly version: number;
     readonly jdArea: string;
   };
+  readonly activatedVersion: number | null;
   readonly persona: Identity;
   readonly toolset: readonly string[];
   readonly harness: Harness;
@@ -97,6 +98,7 @@ type Scene = {
   readonly frontmatter: PersonaFrontmatter;
   readonly harness: Harness;
   readonly principal: Principal;
+  readonly activatedVersion: number | null;
 };
 
 const LAST_RUNS = 5;
@@ -132,7 +134,9 @@ async function sceneOf(
   const parsed = personaFrontmatterSchema.safeParse(page.frontmatter);
   if (!parsed.success) return null;
   const harness = await readableHarness(ports, tx, caller, parsed.data.harness, at);
-  return harness === null ? null : { page, frontmatter: parsed.data, harness, principal };
+  if (harness === null) return null;
+  const activatedVersion = await tx.personas.read.activatedVersion(page.id);
+  return { page, frontmatter: parsed.data, harness, principal, activatedVersion };
 }
 
 function runsToday(day: PersonaDay): PersonaDashboard['runsToday'] {
@@ -181,13 +185,22 @@ async function delegationsOf(tx: StoreTransaction, scene: Scene, at: Date) {
   return { count, live: shown };
 }
 
+function newerThanActivated({ page, activatedVersion }: Scene): boolean {
+  return activatedVersion !== null && page.version > activatedVersion;
+}
+
+function awaitingActivation(scene: Scene): boolean {
+  const { status } = scene.page;
+  return status === 'suggested' || (status === 'active' && newerThanActivated(scene));
+}
+
 function abilities(scene: Scene, at: Date) {
   const { principal, page, harness } = scene;
   const person = !isAgent(principal);
   const writes = person && allowed(principal, 'write', page, at);
   const admin = person && allowed(principal, 'admin', harness, at);
   return {
-    canActivate: page.status === 'suggested' && writes && admin,
+    canActivate: awaitingActivation(scene) && writes && admin,
     canEdit: writes && admin,
     toolsetOptions: writes ? toolsetOptions(principal, page.jdArea, at) : null,
   };
@@ -279,6 +292,7 @@ export async function personaView(
       version: page.version,
       jdArea: page.jdArea,
     },
+    activatedVersion: scene.activatedVersion,
     persona: frontmatter.identity,
     toolset: frontmatter.toolset,
     harness: scene.harness,

@@ -12,7 +12,7 @@ import {
   type RecordContext,
 } from '../items/record.ts';
 import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.ts';
-import type { Ports, RunRow, StoreTransaction } from '../ports.ts';
+import type { PageFacts, Ports, RunRow, StoreTransaction } from '../ports.ts';
 import { hiddenPersona, pinnedPersonaOf } from './persona.ts';
 import { ended, heldByRun } from './rows.ts';
 import type { RunScene } from './types.ts';
@@ -140,6 +140,11 @@ export async function standingOf(
   return { ...locked, principal, harness, capability: liveness.delegation.capability };
 }
 
+async function activatedPage(tx: StoreTransaction, run: RunRow): Promise<PageFacts | undefined> {
+  if (run.personaPageId === null) return undefined;
+  return (await tx.personas.read.activatedPage(run.personaPageId)) ?? undefined;
+}
+
 export async function sceneWithin(
   ports: ScenePorts,
   tx: StoreTransaction,
@@ -149,9 +154,7 @@ export async function sceneWithin(
   const held = await heldItem(tx, runId);
   if ('status' in held) return held;
   const { seen } = held;
-  const [facts] = await tx.pages.read.facts(
-    seen.personaPageId === null ? [] : [seen.personaPageId],
-  );
+  const facts = await activatedPage(tx, seen);
   const persona = pinnedPersonaOf(seen, facts);
   if ('status' in persona) return persona;
   const context = { ...caller, traceId: seen.traceId };
