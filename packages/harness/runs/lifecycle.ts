@@ -21,6 +21,7 @@ import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.
 import type { Ports, RunRow, StoreTransaction } from '../ports.ts';
 import { isFailureDetail, isPremiseReason } from './evidence-rules.ts';
 import { ended, heldByRun } from './rows.ts';
+import { scoutRefusal } from './stage-step.ts';
 import { heldItem, lockedRun, sceneWithin, standingOf, type Locked } from './scene.ts';
 
 type HostPorts = Pick<Ports, 'clock' | 'grants' | 'ids' | 'store'>;
@@ -223,6 +224,8 @@ export async function holdPremise(
     const scene = await sceneWithin(ports, tx, base, runId);
     if (scene.status !== 'accepted') return scene;
     const { run, item } = scene.value;
+    const outside = scoutRefusal('scout', item);
+    if (outside !== null) return outside;
     const context = runContext(base, run);
     const next = ended(run, { outcome: 'completed' }, context.at);
     await tx.harnessRuns.write.update(next);

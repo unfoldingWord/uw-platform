@@ -56,7 +56,7 @@ export function scoutPrompt(source: PromptSource): string {
   return [
     ...framed(source),
     '',
-    'Before any work starts, decide whether the premise of this item still holds.',
+    'Decide whether the premise of this item still holds. This run only judges the premise: change nothing.',
     ...scoutInstructions(),
   ].join('\n');
 }

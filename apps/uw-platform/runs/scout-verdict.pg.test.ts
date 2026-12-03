@@ -13,14 +13,16 @@ const running = runningAs(host);
 const report = (premise: string, reason: string) => ({ input: { premise, reason } });
 
 async function toolVerdictHolds(db: Database): Promise<void> {
-  const r = await running(db, {}, done, [report('holds', 'the plan still stands')]);
+  const r = await running(db, { stage: 'scope' }, done, [report('holds', 'the plan still stands')]);
   expect(await r.run()).toBe('submitted');
   expect(r.calls.scout).toBe(1);
   expect(r.calls.scouts[0]?.step?.tool.name).toBe('report_premise');
 }
 
 async function toolVerdictHeld(db: Database): Promise<void> {
-  const r = await running(db, {}, done, [report('held', 'the issue was closed upstream')]);
+  const r = await running(db, { stage: 'scope' }, done, [
+    report('held', 'the issue was closed upstream'),
+  ]);
   expect(await r.run()).toBe('premise_held');
   expect(r.calls).toMatchObject({ scout: 1, work: 0 });
   const held = (await allEvents(db, r.rig.harnessId)).find((e) => e.name === 'premise_held');
@@ -28,7 +30,10 @@ async function toolVerdictHeld(db: Database): Promise<void> {
 }
 
 async function retriedOnce(db: Database): Promise<void> {
-  const r = await running(db, {}, done, ['I think it holds.', report('holds', 'still needed')]);
+  const r = await running(db, { stage: 'scope' }, done, [
+    'I think it holds.',
+    report('holds', 'still needed'),
+  ]);
   expect(await r.run()).toBe('submitted');
   expect(r.calls.scout).toBe(2);
   expect(r.calls.scouts[1]?.prompt).toContain('report_premise');
@@ -39,7 +44,7 @@ async function retriedOnce(db: Database): Promise<void> {
 }
 
 async function unreadableTwice(db: Database): Promise<void> {
-  const r = await running(db, {}, done, ['no verdict', report('maybe', 'unsure')]);
+  const r = await running(db, { stage: 'scope' }, done, ['no verdict', report('maybe', 'unsure')]);
   expect(await r.run()).toBe('failed');
   expect(r.calls).toMatchObject({ scout: 2, work: 0 });
   expect(await runRow(r.rig, r.runId)).toMatchObject({
