@@ -25,13 +25,13 @@ Call `claim_item` with the item's `itemId`. Pass `delegationId` when a scheduled
 
 ## Worktree
 
-Make a git worktree for the item on its branch, starting from the commit the claim named:
+Only at Commits to PR: make a git worktree for the item on its branch, starting from the commit the claim named:
 
 ```
 git worktree add ../<item> -b harness/<item> <expected head>
 ```
 
-If the claim adopted an existing branch, check out `harness/<item>` in the worktree instead.
+If the claim adopted an existing branch, check out `harness/<item>` in the worktree instead. At Premise verified and Plan approved you change no code and need no worktree.
 
 ## Context
 
@@ -39,7 +39,7 @@ Call `resolve_context` with the `itemId`. It answers, in this order, the decisio
 
 ## Work and record
 
-Each claim works the one stage the item is in. At Premise verified you scout and change nothing; `scout` is recorded there and nowhere else. At Commits to PR you work in the worktree. After every step (`read`, `scout`, `work`, `submit`), call `record_run_step` with the `itemId`, a `runId` you choose for this item (a UUID, the same one for every step of the item), the `step`, `tokensIn` and `tokensOut` from your session, and `costBasis: subscription`. Send no cost: your subscription is not counted against the platform's spend. Read `prompts` in every reply; a person may have sent you a message.
+Each claim works the one stage the item is in, and nothing ahead of it. At Premise verified you check that the item's premise still holds against the current code and data, and change nothing; `scout` is recorded there and nowhere else. At Plan approved you read the item and submit. At Commits to PR you work in the worktree. After every step (`read`, `scout`, `work`, `submit`), call `record_run_step` with the `itemId`, a `runId` you choose for this claim (a UUID, the same one for every step of this claim and a new one for each claim), the `step`, `tokensIn` and `tokensOut` from your session, and `costBasis: subscription`. Send no cost: your subscription is not counted against the platform's spend. Read `prompts` in every reply; a person may have sent you a message.
 
 ## The lease warning
 
@@ -47,11 +47,11 @@ When a reply carries `leaseWarning: true`, your lease is about to expire. Commit
 
 ## Pull request
 
-Open a pull request from `harness/<item>` into the default branch. Its body opens with the declaration, before anything else, written exactly as the `formats.declaration` field of the `resolve_context` reply describes. The platform reads that declaration; this page does not repeat its form, so the two can never disagree.
+Only at Commits to PR: open a pull request from `harness/<item>` into the default branch. Its body opens with the declaration, before anything else, written exactly as the `formats.declaration` field of the `resolve_context` reply describes. The platform reads that declaration; this page does not repeat its form, so the two can never disagree.
 
 ## Submit
 
-Call `submit_to_gate` with the `itemId`, your `evidence`, `to: null`, the `pullRequest` (`repo` and `number`) and the `head` commit you pushed. The item moves on, or parks for a person to decide.
+Call `submit_to_gate` with the `itemId`, your `evidence` and `to: null`. At Commits to PR, also send the `pullRequest` (`repo` and `number`) and the `head` commit you pushed. At Premise verified and Plan approved there is no pull request yet: send `pullRequest: null` and `head: null`. The item moves on, or parks for a person to decide; your claim ends there, and the next stage is a new claim.
 
 ## What you never do
 
