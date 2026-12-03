@@ -4,7 +4,6 @@ import { JSDOM } from 'jsdom';
 import { reasonText } from '@uw/ui/components/text.ts';
 import { describe, expect, it } from 'vitest';
 import { identitySchema, principalSchema, type Principal } from '@uw/contracts';
-import { systemPrincipal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
 import { seedBreakerReading, seedPage } from '@uw/db/test-seed';
 import { platformRuns } from '../ports/runs.ts';
@@ -227,14 +226,37 @@ async function workingPersona(db: Database) {
   };
 }
 
-async function editorSaveStopsTheRuns(db: Database): Promise<void> {
+async function showsTheWaitingVersion(db: Database, editor: string, pageId: string) {
+  const view = documentOf((await getHtml(db, ROWAN, `/personas/${pageId}`)).text);
+  expect(view.body.textContent).toContain(
+    'Runs use version 2, the one a person activated. Version 3 is waiting for activation.',
+  );
+  expect(view.querySelector('form[data-command="activate_persona"]')).not.toBeNull();
+  expect(view.body.textContent).toContain('Ticks show version 3, which is waiting for activation.');
+  expect(view.body.textContent).toContain(
+    'Saving a change keeps it running on version 2 until a person activates the new version.',
+  );
+  expect(view.body.textContent).not.toContain('out of service');
+  const asEditor = documentOf((await getHtml(db, editor, `/personas/${pageId}`)).text);
+  for (const document of [view, asEditor]) {
+    expect(document.querySelector('[data-change="search_pages"]')?.textContent).toBe(
+      "Added in version 3. Runs can't use it until that version is activated.",
+    );
+    expect(document.querySelector('[data-change="claim_item"]')?.textContent).toBe(
+      'Removed in version 3. Runs can still use it until that version is activated.',
+    );
+    expect(document.querySelector('[data-change="read_page"]')).toBeNull();
+  }
+}
+
+async function editorSaveKeepsTheActivatedVersion(db: Database): Promise<void> {
   const { made, pageId, kernel, itemId, delegationId, runner } = await workingPersona(db);
   const { harnessId } = made;
   expect(await pageRow(db, pageId)).toMatchObject({ status: 'active', version: 2 });
   expect((await projected(db, harnessId))?.id).toBe(pageId);
   const polled = accepted(await kernel.reads.poll(runner, { harnessId, limit: 50 }));
   expect(polled.map((item) => item.itemId)).toContain(itemId);
-  const form = toolsetForm(['read_page', 'claim_item', 'search_pages'], 2);
+  const form = toolsetForm(['read_page', 'search_pages'], 2);
   const refused = await postForm(
     db,
     made.editor.email,
@@ -250,18 +272,12 @@ async function editorSaveStopsTheRuns(db: Database): Promise<void> {
   const row = await pageRow(db, pageId);
   expect(row).toMatchObject({ status: 'suggested', version: 3 });
   expect(row?.toolset).toContain('search_pages');
-  expect(await projected(db, harnessId)).toBeNull();
-  const system = callerOf(systemPrincipal());
-  expect(accepted(await kernel.runs.beat(system, { limit: 10 }))).toEqual({
-    started: [],
-    skipped: [],
-  });
+  const running = await projected(db, harnessId);
+  expect(running).toMatchObject({ id: pageId, version: 2 });
+  expect(running?.frontmatter['toolset']).toEqual(['read_page', 'claim_item']);
+  await showsTheWaitingVersion(db, made.editor.email, pageId);
   const claimed = await kernel.items.claim(runner, { itemId, delegationId });
-  expect(claimed).toEqual({
-    status: 'error',
-    reason: 'not_permitted',
-    detail: { why: 'persona_not_active' },
-  });
+  expect(claimed.status).toBe('accepted');
 }
 
 async function delegationsCapped(db: Database): Promise<void> {
@@ -358,8 +374,8 @@ describe.skipIf(!testServer)('the persona view', () => {
     withAppDatabase(activates));
   it('PE-2 the toolset form saves only offered verbs and requires_tools follows', () =>
     withAppDatabase(savesToolset));
-  it("an editor can't change an agent; an admin's save on an active agent lands it suggested, and neither the beat nor a claim works for it", () =>
-    withAppDatabase(editorSaveStopsTheRuns));
+  it("an editor can't change an agent; an admin's save on an active agent lands it suggested, and it keeps running the version a person activated until the new one is activated", () =>
+    withAppDatabase(editorSaveKeepsTheActivatedVersion));
   it('the persona view lists 50 live delegations and names how many more there are', () =>
     withAppDatabase(delegationsCapped));
   it('a toolset save keeps the stored entries the admin is not offered, in their stored order', () =>

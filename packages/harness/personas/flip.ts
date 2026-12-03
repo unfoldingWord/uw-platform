@@ -39,12 +39,8 @@ async function identityInUse(tx: StoreTransaction, persona: Persona): Promise<bo
   await tx.lock(lockKeys.personaIdentity(identity));
   const row = await tx.personas.read.byIdentity(identity);
   if (row === null || row.pageId === persona.page.id) return false;
-  const [holder] = await tx.pages.read.facts([row.pageId]);
-  return (
-    holder?.type === 'persona' &&
-    holder.status === 'active' &&
-    holder.frontmatter['identity'] === identity
-  );
+  const holder = await tx.personas.read.active(identity, row.harnessId);
+  return holder?.id === row.pageId;
 }
 
 async function flip(
@@ -62,7 +58,12 @@ async function flip(
     traceId: activation.caller.traceId,
   });
   if (flipped === null) return refused('stale_version', { pageId: page.id, version: page.version });
-  await tx.personas.write.upsert({ identity, harnessId: harness.id, pageId: page.id });
+  await tx.personas.write.upsert({
+    identity,
+    harnessId: harness.id,
+    pageId: page.id,
+    activatedVersion: flipped.version,
+  });
   await tx.lock(lockKeys.harnessEvents(harness.id));
   const context = recordContext(ports, activation.caller, activation.at);
   await recordHarnessEvents(tx, context, harness.id, [

@@ -61,6 +61,10 @@ async function sceneOn(connections: Connections): Promise<Scene> {
     UPDATE pages SET frontmatter = jsonb_set(frontmatter, '{budget,monthly_minor}',
       to_jsonb(${HOSTED_RUN_CEILING_MINOR}::int))
     WHERE type = 'persona'`;
+  await connections.observer.$client`
+    UPDATE page_versions SET frontmatter = jsonb_set(frontmatter, '{budget,monthly_minor}',
+      to_jsonb(${HOSTED_RUN_CEILING_MINOR}::int))
+    WHERE type = 'persona'`;
   return { connections, rig, other: await inScope(rig) };
 }
 

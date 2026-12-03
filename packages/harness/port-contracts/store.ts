@@ -16,7 +16,7 @@ import { describeStoreJoining } from './store-joining.ts';
 import { describeStoreObservability } from './store-observability.ts';
 import { describeStoreItemsEpic } from './store-items-epic.ts';
 import { describeStoreNotReady } from './store-not-ready.ts';
-import { describeStorePersonas, type PageVersionRow } from './store-personas.ts';
+import { describeStorePersonas, type PageRewrite, type PageVersionRow } from './store-personas.ts';
 import { describeStoreAssistants } from './store-assistants.ts';
 
 export type StoreShape = { readonly concurrentConnections: boolean };
@@ -26,6 +26,8 @@ export type StoreSubject = {
   readonly expectedMigrations: readonly number[];
   seedPage(page: SeededPage): Promise<void>;
   pageVersions(pageId: string): Promise<readonly PageVersionRow[]>;
+  snapshotPage(pageId: string): Promise<void>;
+  rewritePage(pageId: string, change: PageRewrite): Promise<void>;
   advisoryLocksHeld(tx: StoreTransaction): Promise<number>;
   readonly lockWaiters?: LockWaiters;
   close(): Promise<void>;

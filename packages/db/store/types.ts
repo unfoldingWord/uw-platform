@@ -178,11 +178,14 @@ export type PersonaRow = {
   readonly identity: Identity;
   readonly harnessId: string;
   readonly pageId: string;
+  readonly activatedVersion: number;
 };
 export type PersonasGateway = {
   readonly read: {
     byIdentity(identity: Identity): Promise<PersonaRow | null>;
     active(identity: Identity, harnessId: string): Promise<PageFacts | null>;
+    activatedPage(pageId: string): Promise<PageFacts | null>;
+    activatedVersion(pageId: string): Promise<number | null>;
   };
   readonly write: { upsert(row: PersonaRow): Promise<void> };
 };

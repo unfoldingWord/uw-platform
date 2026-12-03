@@ -23,12 +23,22 @@ import { ActivateForm, type SavedToolset } from './persona-controls.tsx';
 const box = 'mt-1 outline-offset-2 outline-accent-text focus-visible:outline-2';
 const groupTitle = `m-0 mb-1 ${fieldLabel}`;
 
+function changeWords(held: boolean, running: boolean | null, waiting: number): string | null {
+  if (running === null || running === held) return null;
+  return held
+    ? `Added in version ${String(waiting)}. Runs can't use it until that version is activated.`
+    : `Removed in version ${String(waiting)}. Runs can still use it until that version is activated.`;
+}
+
 function Action(props: {
   readonly words: ActionWords;
   readonly held: boolean;
   readonly offered: boolean;
+  readonly running: boolean | null;
+  readonly waiting: number;
 }) {
   const { words } = props;
+  const change = changeWords(props.held, props.running, props.waiting);
   return (
     <label class="flex items-start gap-2 py-1 text-sm">
       <input
@@ -42,9 +52,22 @@ function Action(props: {
       <span class="flex min-w-0 flex-col">
         <span class="font-semibold text-text">{words.label}</span>
         {words.detail === '' ? null : <span class="text-xs text-text-3">{words.detail}</span>}
+        {change === null ? null : (
+          <span class="text-xs text-text-2" data-change={words.name}>
+            {change}
+          </span>
+        )}
       </span>
     </label>
   );
+}
+
+function keyringWords(dashboard: PersonaDashboard): string {
+  const { runningToolset, activatedVersion, page } = dashboard;
+  if (runningToolset === null || activatedVersion === null) {
+    return 'Its keyring. An action not ticked here is impossible for it, whatever its instructions say.';
+  }
+  return `Ticks show version ${String(page.version)}, which is waiting for activation. Runs use version ${String(activatedVersion)} until a person activates it; an action not allowed in version ${String(activatedVersion)} is impossible for it, whatever its instructions say. Actions that differ are marked.`;
 }
 
 function Unavailable(props: {
@@ -68,21 +91,26 @@ function Unavailable(props: {
 function Actions(props: { readonly dashboard: PersonaDashboard }) {
   const { dashboard } = props;
   const held = new Set(dashboard.toolset);
+  const running = dashboard.runningToolset === null ? null : new Set(dashboard.runningToolset);
   const offered = new Set<string>(dashboard.canEdit ? (dashboard.toolsetOptions ?? []) : []);
   const groups = [...actionGroups, { title: 'Other', actions: otherServedActions() }];
   return (
     <fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <legend class="mb-1 p-0 text-base font-semibold text-text">Actions it may take</legend>
-      <p class="m-0 text-sm text-text-3">
-        Its keyring. An action not ticked here is impossible for it, whatever its instructions say.
-      </p>
+      <p class="m-0 text-sm text-text-3">{keyringWords(dashboard)}</p>
       {groups
         .filter((group) => group.actions.length > 0)
         .map((group) => (
           <div>
             <p class={groupTitle}>{group.title}</p>
             {group.actions.map((words) => (
-              <Action words={words} held={held.has(words.name)} offered={offered.has(words.name)} />
+              <Action
+                words={words}
+                held={held.has(words.name)}
+                offered={offered.has(words.name)}
+                running={running === null ? null : running.has(words.name)}
+                waiting={dashboard.page.version}
+              />
             ))}
           </div>
         ))}
@@ -235,9 +263,9 @@ export function JobCard(props: {
           <Actions dashboard={dashboard} />
           <Settings dashboard={dashboard} />
         </fieldset>
-        {page.status === 'active' && dashboard.canEdit ? (
+        {dashboard.activatedVersion !== null && page.status !== 'retired' && dashboard.canEdit ? (
           <p class="m-0 text-sm text-text-3">
-            Saving a change takes it out of service until it's put live again.
+            {`Saving a change keeps it running on version ${String(dashboard.activatedVersion)} until a person activates the new version.`}
           </p>
         ) : null}
         <Buttons dashboard={dashboard} saved={props.saved} />
@@ -272,6 +300,19 @@ function CheckRow(props: { readonly check: ActivationCheck }) {
   );
 }
 
+function WaitingVersion(props: { readonly dashboard: PersonaDashboard }) {
+  const { page, activatedVersion } = props.dashboard;
+  if (activatedVersion === null || page.version <= activatedVersion || page.status === 'retired') {
+    return null;
+  }
+  return (
+    <p class="m-0 text-sm text-text-3">
+      Runs use version {activatedVersion}, the one a person activated. Version {page.version} is
+      waiting for activation.
+    </p>
+  );
+}
+
 export function Checks(props: { readonly dashboard: PersonaDashboard }) {
   const { dashboard } = props;
   return (
@@ -281,6 +322,7 @@ export function Checks(props: { readonly dashboard: PersonaDashboard }) {
           <CheckRow check={check} />
         ))}
       </ul>
+      <WaitingVersion dashboard={dashboard} />
       {dashboard.canActivate ? <ActivateForm dashboard={dashboard} /> : null}
     </Section>
   );

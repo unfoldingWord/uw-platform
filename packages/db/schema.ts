@@ -459,9 +459,13 @@ export const personas = declareTable(
       .notNull()
       .unique()
       .references(() => pages.id),
+    activatedVersion: integer('activated_version').notNull(),
   },
   internalSync,
-  (t) => [check('personas_identity_form', matches(t.identity, PERSONA_IDENTITY_PATTERN))],
+  (t) => [
+    check('personas_identity_form', matches(t.identity, PERSONA_IDENTITY_PATTERN)),
+    check('personas_activated_version_positive', sql`${t.activatedVersion} >= 1`),
+  ],
 );
 
 export const harnessEvents = declareTable(

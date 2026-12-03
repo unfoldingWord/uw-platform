@@ -7,10 +7,10 @@ import {
 } from '@uw/contracts';
 import { isoDateSchema } from '@uw/core/dates';
 import type { AnyExecutor } from '../any-database.ts';
-import { pages, pageVersions } from '../schema.ts';
+import { pages, pageVersions, personas } from '../schema.ts';
 import type { PageFacts, PageTitle, PagesGateway, PersonaActivation } from './types.ts';
 
-export const factColumns = {
+const factColumns = {
   id: pages.id,
   type: pages.type,
   status: pages.status,
@@ -103,6 +103,11 @@ async function contradictions(executor: AnyExecutor, limit: number): Promise<rea
   return rows.map(toFacts);
 }
 
+const newerThanActivated = and(
+  eq(pages.status, 'active'),
+  sql`${pages.version} > (SELECT ${personas.activatedVersion} FROM ${personas} WHERE ${personas.pageId} = ${pages.id})`,
+);
+
 async function activatePersona(
   executor: AnyExecutor,
   activation: PersonaActivation,
@@ -119,7 +124,7 @@ async function activatePersona(
       and(
         eq(pages.id, activation.pageId),
         eq(pages.type, 'persona'),
-        eq(pages.status, 'suggested'),
+        or(eq(pages.status, 'suggested'), newerThanActivated),
         eq(pages.version, activation.expectedVersion),
       ),
     )

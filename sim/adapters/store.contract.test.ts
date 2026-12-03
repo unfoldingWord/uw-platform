@@ -2,7 +2,7 @@ import { afterAll } from 'vitest';
 import { describeStoreContract } from '@uw/harness/port-contracts/store';
 import { closeEmbeddedTemplate, createEmbeddedDatabase } from '@uw/db/embedded';
 import { migrationTimestamps } from '@uw/db/journal';
-import { pageVersionsOf, seedPage } from '@uw/db/test-seed';
+import { pageVersionsOf, rewritePageOf, seedPage, snapshotPageOf } from '@uw/db/test-seed';
 import { advisoryLocksHeld } from '@uw/db/store';
 import { createSimStore } from './store.ts';
 
@@ -17,6 +17,8 @@ describeStoreContract(
       expectedMigrations: migrationTimestamps,
       seedPage: (page) => seedPage(database.db, page),
       pageVersions: (pageId) => pageVersionsOf(database.db, pageId),
+      snapshotPage: (pageId) => snapshotPageOf(database.db, pageId),
+      rewritePage: (pageId, change) => rewritePageOf(database.db, pageId, change),
       advisoryLocksHeld,
       close: () => database.close(),
     };
