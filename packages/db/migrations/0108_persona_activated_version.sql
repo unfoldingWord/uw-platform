@@ -1,4 +1,11 @@
 ALTER TABLE "personas" ADD COLUMN "activated_version" integer;--> statement-breakpoint
+UPDATE "pages" SET "version" = "pages"."version" + 1, "updated_at" = now()
+FROM "personas", "page_versions"
+WHERE "personas"."page_id" = "pages"."id"
+	AND "pages"."type" = 'persona' AND "pages"."status" = 'active'
+	AND "page_versions"."page_id" = "pages"."id" AND "page_versions"."version" = "pages"."version"
+	AND ("page_versions"."type", "page_versions"."jd_area", "page_versions"."slug", "page_versions"."title", "page_versions"."parent_id", "page_versions"."frontmatter", "page_versions"."body_md", "page_versions"."status")
+		IS DISTINCT FROM ("pages"."type", "pages"."jd_area", "pages"."slug", "pages"."title", "pages"."parent_id", "pages"."frontmatter", "pages"."body_md", "pages"."status");--> statement-breakpoint
 UPDATE "personas" SET "activated_version" = "pages"."version"
 FROM "pages"
 WHERE "pages"."id" = "personas"."page_id" AND "pages"."type" = 'persona' AND "pages"."status" = 'active';--> statement-breakpoint

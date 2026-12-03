@@ -45,6 +45,7 @@ export type PersonaDashboard = {
     readonly jdArea: string;
   };
   readonly activatedVersion: number | null;
+  readonly runningToolset: readonly string[] | null;
   readonly persona: Identity;
   readonly toolset: readonly string[];
   readonly harness: Harness;
@@ -99,6 +100,7 @@ type Scene = {
   readonly harness: Harness;
   readonly principal: Principal;
   readonly activatedVersion: number | null;
+  readonly running: PageFacts | null;
 };
 
 const LAST_RUNS = 5;
@@ -136,7 +138,8 @@ async function sceneOf(
   const harness = await readableHarness(ports, tx, caller, parsed.data.harness, at);
   if (harness === null) return null;
   const activatedVersion = await tx.personas.read.activatedVersion(page.id);
-  return { page, frontmatter: parsed.data, harness, principal, activatedVersion };
+  const running = await tx.personas.read.activatedPage(page.id);
+  return { page, frontmatter: parsed.data, harness, principal, activatedVersion, running };
 }
 
 function runsToday(day: PersonaDay): PersonaDashboard['runsToday'] {
@@ -192,6 +195,12 @@ function newerThanActivated({ page, activatedVersion }: Scene): boolean {
 function awaitingActivation(scene: Scene): boolean {
   const { status } = scene.page;
   return status === 'suggested' || (status === 'active' && newerThanActivated(scene));
+}
+
+function runningToolset(scene: Scene): readonly string[] | null {
+  if (scene.running === null || !newerThanActivated(scene)) return null;
+  const parsed = personaFrontmatterSchema.safeParse(scene.running.frontmatter);
+  return parsed.success ? parsed.data.toolset : null;
 }
 
 function abilities(scene: Scene, at: Date) {
@@ -269,6 +278,11 @@ async function refutesOf(
   };
 }
 
+function pageSummary(page: PageFacts): PersonaDashboard['page'] {
+  const { id, title, status, version, jdArea } = page;
+  return { id, title, status, version, jdArea };
+}
+
 export async function personaView(
   ports: ScenePorts,
   tx: StoreTransaction,
@@ -285,14 +299,9 @@ export async function personaView(
   const { page, frontmatter } = scene;
   const able = abilities(scene, at);
   return accepted({
-    page: {
-      id: page.id,
-      title: page.title,
-      status: page.status,
-      version: page.version,
-      jdArea: page.jdArea,
-    },
+    page: pageSummary(page),
     activatedVersion: scene.activatedVersion,
+    runningToolset: runningToolset(scene),
     persona: frontmatter.identity,
     toolset: frontmatter.toolset,
     harness: scene.harness,

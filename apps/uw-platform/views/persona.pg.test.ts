@@ -226,6 +226,29 @@ async function workingPersona(db: Database) {
   };
 }
 
+async function showsTheWaitingVersion(db: Database, editor: string, pageId: string) {
+  const view = documentOf((await getHtml(db, ROWAN, `/personas/${pageId}`)).text);
+  expect(view.body.textContent).toContain(
+    'Runs use version 2, the one a person activated. Version 3 is waiting for activation.',
+  );
+  expect(view.querySelector('form[data-command="activate_persona"]')).not.toBeNull();
+  expect(view.body.textContent).toContain('Ticks show version 3, which is waiting for activation.');
+  expect(view.body.textContent).toContain(
+    'Saving a change keeps it running on version 2 until a person activates the new version.',
+  );
+  expect(view.body.textContent).not.toContain('out of service');
+  const asEditor = documentOf((await getHtml(db, editor, `/personas/${pageId}`)).text);
+  for (const document of [view, asEditor]) {
+    expect(document.querySelector('[data-change="search_pages"]')?.textContent).toBe(
+      "Added in version 3. Runs can't use it until that version is activated.",
+    );
+    expect(document.querySelector('[data-change="claim_item"]')?.textContent).toBe(
+      'Removed in version 3. Runs can still use it until that version is activated.',
+    );
+    expect(document.querySelector('[data-change="read_page"]')).toBeNull();
+  }
+}
+
 async function editorSaveKeepsTheActivatedVersion(db: Database): Promise<void> {
   const { made, pageId, kernel, itemId, delegationId, runner } = await workingPersona(db);
   const { harnessId } = made;
@@ -233,7 +256,7 @@ async function editorSaveKeepsTheActivatedVersion(db: Database): Promise<void> {
   expect((await projected(db, harnessId))?.id).toBe(pageId);
   const polled = accepted(await kernel.reads.poll(runner, { harnessId, limit: 50 }));
   expect(polled.map((item) => item.itemId)).toContain(itemId);
-  const form = toolsetForm(['read_page', 'claim_item', 'search_pages'], 2);
+  const form = toolsetForm(['read_page', 'search_pages'], 2);
   const refused = await postForm(
     db,
     made.editor.email,
@@ -252,11 +275,7 @@ async function editorSaveKeepsTheActivatedVersion(db: Database): Promise<void> {
   const running = await projected(db, harnessId);
   expect(running).toMatchObject({ id: pageId, version: 2 });
   expect(running?.frontmatter['toolset']).toEqual(['read_page', 'claim_item']);
-  const view = documentOf((await getHtml(db, ROWAN, `/personas/${pageId}`)).text);
-  expect(view.body.textContent).toContain(
-    'Runs use version 2, the one a person activated. Version 3 is waiting for activation.',
-  );
-  expect(view.querySelector('form[data-command="activate_persona"]')).not.toBeNull();
+  await showsTheWaitingVersion(db, made.editor.email, pageId);
   const claimed = await kernel.items.claim(runner, { itemId, delegationId });
   expect(claimed.status).toBe('accepted');
 }

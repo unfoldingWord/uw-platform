@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Identity } from '@uw/contracts';
 import { closeEmbeddedTemplate } from './embedded.ts';
-import { pageVersions, personas } from './schema.ts';
+import { pages, pageVersions, personas } from './schema.ts';
+import { bindPersonas } from './store/personas.ts';
 import { seedHarness } from './test-seed.ts';
 import { databaseTargets, type DatabaseTarget, type OpenedDatabase } from './test-targets.ts';
 
@@ -16,9 +18,10 @@ const migration = readFileSync(
 );
 
 const harnessId = '00000000-0000-4000-8000-0000000000f0';
-const active = '00000000-0000-4000-8000-0000000000f1';
-const snapshotted = '00000000-0000-4000-8000-0000000000f2';
+const unsnapshotted = '00000000-0000-4000-8000-0000000000f1';
+const matching = '00000000-0000-4000-8000-0000000000f2';
 const suggested = '00000000-0000-4000-8000-0000000000f3';
+const stale = '00000000-0000-4000-8000-0000000000f4';
 
 function openDatabase(target: DatabaseTarget): () => Db {
   let opened: OpenedDatabase | undefined;
@@ -32,13 +35,61 @@ function openDatabase(target: DatabaseTarget): () => Db {
   };
 }
 
-async function persona(db: Db, id: string, identity: string, status: string, version: number) {
-  const frontmatter = JSON.stringify({ identity, harness: harnessId });
+function frontmatterOf(identity: string, toolset: readonly string[]) {
+  return {
+    identity,
+    owner: 'human:00000000-0000-4000-8000-000000000001',
+    harness: harnessId,
+    toolset,
+    run_shape: 'workflow-run',
+    engine: 'openrouter-messages',
+    model: 'z-ai/glm-5.3',
+    provider: 'z-ai',
+    budget: { monthly_minor: 5000, currency: 'USD' },
+    capability: 'build',
+    requires_tools: toolset,
+    status: 'active',
+  };
+}
+
+type Seeded = { readonly id: string; readonly identity: string; readonly status: string };
+
+async function persona(db: Db, page: Seeded, version: number): Promise<void> {
+  const frontmatter = JSON.stringify(frontmatterOf(page.identity, ['read_page']));
+  const slug = `persona-${page.id.slice(-2)}`;
+  const body = `live body of ${page.id.slice(-2)}`;
   await db.execute(sql`INSERT INTO pages (id, type, jd_area, slug, title, frontmatter, body_md, version, status)
-    VALUES (${id}, 'persona', '80-89', ${`persona-${id.slice(-2)}`}, 'A persona', ${frontmatter}::jsonb, ${`body of ${id.slice(-2)}`}, ${version}, ${status})`);
+    VALUES (${page.id}, 'persona', '80-89', ${slug}, 'A persona', ${frontmatter}::jsonb, ${body}, ${version}, ${page.status})`);
   await db.execute(
-    sql`INSERT INTO personas (identity, harness_id, page_id) VALUES (${identity}, ${harnessId}, ${id})`,
+    sql`INSERT INTO personas (identity, harness_id, page_id) VALUES (${page.identity}, ${harnessId}, ${page.id})`,
   );
+}
+
+async function snapshotAt(
+  db: Db,
+  pageId: string,
+  body: string,
+  toolset: readonly string[],
+): Promise<void> {
+  const [page] = await db.select().from(pages).where(eq(pages.id, pageId));
+  if (page === undefined) throw new Error(`no page ${pageId}`);
+  const frontmatter =
+    body === page.bodyMd
+      ? page.frontmatter
+      : frontmatterOf(String(page.frontmatter['identity']), toolset);
+  await db.insert(pageVersions).values({
+    pageId,
+    version: page.version,
+    type: page.type,
+    jdArea: page.jdArea,
+    slug: page.slug,
+    title: page.title,
+    parentId: page.parentId,
+    frontmatter,
+    bodyMd: body,
+    status: page.status,
+    editSource: 'agent:seed',
+  });
 }
 
 async function beforeTheMigration(db: Db): Promise<void> {
@@ -47,19 +98,32 @@ async function beforeTheMigration(db: Db): Promise<void> {
   );
   await db.execute(sql.raw('ALTER TABLE "personas" DROP COLUMN "activated_version"'));
   await seedHarness(db, { id: harnessId, key: 'activated-version', jdArea: '80-89' });
-  await persona(db, active, 'agent:direct', 'active', 3);
-  await persona(db, snapshotted, 'agent:kept', 'active', 2);
-  await db.execute(sql`INSERT INTO page_versions (page_id, version, type, jd_area, slug, title, frontmatter, body_md, status, edit_source)
-    VALUES (${snapshotted}, 2, 'persona', '80-89', 'persona-f2', 'A persona', '{}'::jsonb, 'the activated body', 'active', 'agent:seed')`);
-  await persona(db, suggested, 'agent:waiting', 'suggested', 1);
+  await persona(db, { id: unsnapshotted, identity: 'agent:direct', status: 'active' }, 3);
+  await persona(db, { id: matching, identity: 'agent:kept', status: 'active' }, 2);
+  await snapshotAt(db, matching, 'live body of f2', ['read_page']);
+  await persona(db, { id: suggested, identity: 'agent:waiting', status: 'suggested' }, 1);
+  await persona(db, { id: stale, identity: 'agent:rewritten', status: 'active' }, 2);
+  await snapshotAt(db, stale, 'the old body', ['read_page', 'write_page']);
+}
+
+async function migrate(db: Db): Promise<void> {
+  for (const statement of migration.split('--> statement-breakpoint')) {
+    await db.execute(sql.raw(statement));
+  }
+}
+
+function snapshots(db: Db, pageId: string) {
+  return db
+    .select({ version: pageVersions.version, body: pageVersions.bodyMd })
+    .from(pageVersions)
+    .where(eq(pageVersions.pageId, pageId))
+    .orderBy(asc(pageVersions.version));
 }
 
 function backfills(db: () => Db): void {
-  it('PE-13 counts the current version of each active persona as activated, and drops the rows no persona runs from', async () => {
+  it('PE-13 counts the live version of each active persona as activated, and drops the rows no persona runs from', async () => {
     await beforeTheMigration(db());
-    for (const statement of migration.split('--> statement-breakpoint')) {
-      await db().execute(sql.raw(statement));
-    }
+    await migrate(db());
     const rows = await db()
       .select({ identity: personas.identity, version: personas.activatedVersion })
       .from(personas)
@@ -67,18 +131,24 @@ function backfills(db: () => Db): void {
     expect(rows).toEqual([
       { identity: 'agent:direct', version: 3 },
       { identity: 'agent:kept', version: 2 },
+      { identity: 'agent:rewritten', version: 3 },
     ]);
   });
 
-  it('PE-13 snapshots a current version that has none, and keeps a snapshot already there', async () => {
-    const snapshot = (pageId: string) =>
-      db()
-        .select({ version: pageVersions.version, body: pageVersions.bodyMd })
-        .from(pageVersions)
-        .where(eq(pageVersions.pageId, pageId));
-    expect(await snapshot(active)).toEqual([{ version: 3, body: 'body of f1' }]);
-    expect(await snapshot(snapshotted)).toEqual([{ version: 2, body: 'the activated body' }]);
-    expect(await snapshot(suggested)).toEqual([]);
+  it('PE-13 snapshots a live version that has none, and keeps a matching snapshot as it is', async () => {
+    expect(await snapshots(db(), unsnapshotted)).toEqual([{ version: 3, body: 'live body of f1' }]);
+    expect(await snapshots(db(), matching)).toEqual([{ version: 2, body: 'live body of f2' }]);
+    expect(await snapshots(db(), suggested)).toEqual([]);
+  });
+
+  it('PE-13 a live page that differs from its snapshot at the same version keeps running its live text, as a new version', async () => {
+    expect(await snapshots(db(), stale)).toEqual([
+      { version: 2, body: 'the old body' },
+      { version: 3, body: 'live body of f4' },
+    ]);
+    const running = await bindPersonas(db()).read.active('agent:rewritten' as Identity, harnessId);
+    expect(running).toMatchObject({ id: stale, version: 3, bodyMd: 'live body of f4' });
+    expect(running?.frontmatter['toolset']).toEqual(['read_page']);
   });
 }
 
