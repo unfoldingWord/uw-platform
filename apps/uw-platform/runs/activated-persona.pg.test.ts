@@ -37,8 +37,8 @@ async function directWriteChangesNothing(db: Database): Promise<void> {
   const r = await running(db, {});
   await writeStraightToThePage(db, r.rig.harnessId);
   expect(await r.run()).toBe('submitted');
-  const told = [...r.calls.scouts, ...r.calls.works].map((work) => work.instructions);
-  expect(told.length).toBeGreaterThan(1);
+  const told = r.calls.works.map((work) => work.instructions);
+  expect(told.length).toBeGreaterThan(0);
   for (const instructions of told) {
     expect(instructions).toContain(activatedText);
     expect(instructions).not.toContain(writtenText);

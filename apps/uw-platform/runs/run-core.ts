@@ -224,11 +224,8 @@ async function prepared(flow: Flow, plain: ReadDone): Promise<Prepared | string>
   return { read, diff: diff?.diff ?? null };
 }
 
-async function afterRead(flow: Flow, plain: ReadDone): Promise<string> {
+async function afterScout(flow: Flow, read: ReadDone): Promise<string> {
   const { deps, runId } = flow;
-  const ready = await prepared(flow, plain);
-  if (typeof ready === 'string') return ready;
-  const { read, diff } = ready;
   const scout = await stepped(flow, 'scout', STEP, () => scoutBody(deps, runId, read));
   if (scout.kind === 'unreadable') return failRun(flow, 'scout', 'scout_unreadable', null);
   if (scout.kind !== 'scout') return settled(flow, 'scout', scout);
@@ -238,7 +235,15 @@ async function afterRead(flow: Flow, plain: ReadDone): Promise<string> {
     );
     return halted ?? 'premise_held';
   }
-  return afterWork(flow, read, diff);
+  return closeAfterSubmit(flow);
+}
+
+async function afterRead(flow: Flow, plain: ReadDone): Promise<string> {
+  if (plain.step === 'scout') return afterScout(flow, plain);
+  if (plain.step === 'plan') return closeAfterSubmit(flow);
+  const ready = await prepared(flow, plain);
+  if (typeof ready === 'string') return ready;
+  return afterWork(flow, ready.read, ready.diff);
 }
 
 export async function runWorkflow(

@@ -39,7 +39,7 @@ Call `resolve_context` with the `itemId`. It answers, in this order, the decisio
 
 ## Work and record
 
-Work in the worktree. After every step (`read`, `scout`, `work`, `submit`), call `record_run_step` with the `itemId`, a `runId` you choose for this item (a UUID, the same one for every step of the item), the `step`, `tokensIn` and `tokensOut` from your session, and `costBasis: subscription`. Send no cost: your subscription is not counted against the platform's spend. Read `prompts` in every reply; a person may have sent you a message.
+Each claim works the one stage the item is in. At Premise verified you scout and change nothing; `scout` is recorded there and nowhere else. At Commits to PR you work in the worktree. After every step (`read`, `scout`, `work`, `submit`), call `record_run_step` with the `itemId`, a `runId` you choose for this item (a UUID, the same one for every step of the item), the `step`, `tokensIn` and `tokensOut` from your session, and `costBasis: subscription`. Send no cost: your subscription is not counted against the platform's spend. Read `prompts` in every reply; a person may have sent you a message.
 
 ## The lease warning
 

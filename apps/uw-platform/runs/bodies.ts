@@ -17,7 +17,9 @@ import {
   reportReminder,
   reviewReport,
   SCOUT_ENGINE,
+  stageStepOf,
   type LoopStep,
+  type StageWork,
   type ReportedBy,
   type TurnMessage,
 } from '@uw/harness';
@@ -45,6 +47,7 @@ import {
 
 export type ReadDone = ReadText & {
   readonly kind: 'read';
+  readonly step: StageWork;
   readonly review: boolean;
   readonly fix: boolean;
 };
@@ -138,6 +141,7 @@ export function readBody(deps: RunDeps, runId: string): Promise<ReadDone | Halte
     const { item, capability } = open.scene;
     const context = await readContext(open);
     const prompts = await recordStep(open, { step: 'read', tokensIn: 0, tokensOut: 0 });
+    const step = stageStepOf(capability, item.stageKey);
     return {
       kind: 'read',
       title: item.title,
@@ -145,8 +149,9 @@ export function readBody(deps: RunDeps, runId: string): Promise<ReadDone | Halte
       context,
       prompts: [...prompts],
       comments: [],
-      review: capability === 'review',
-      fix: capability === 'fix',
+      step,
+      review: step === 'review',
+      fix: step === 'fix',
     };
   });
 }

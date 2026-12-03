@@ -92,10 +92,16 @@ const builderSections = [
   '## Read',
   'Read the item with `resolve_context`: the decisions first, since they bind the work, then the policies, the learnings, the stage instructions and the package pages.',
   '',
-  '## Scout',
-  'Verify the premise against the current code and data before you change anything. Say it does not hold when the item is stale, already done or should not be worked as written, and give the reason in one line. Report it in the form your step asks for.',
+  '## One stage per run',
+  'Each run works the one stage its item is in, and nothing ahead of it.',
   '',
-  '## Work',
+  '## Scout, at Premise verified',
+  'Verify the premise against the current code and data, and change nothing. Say it does not hold when the item is stale, already done or should not be worked as written, and give the reason in one line. Report it in the form your step asks for.',
+  '',
+  '## Plan, at Plan approved',
+  'Plan the change: what will change, which files, how it will be proven, and how risky it is.',
+  '',
+  '## Work, at Commits to PR',
   'Work on the branch `harness/<item>` and nowhere else.',
   '',
   '## Open the pull request',
@@ -141,7 +147,7 @@ const builder: PersonaFixture = {
   capability: 'build',
   approveAt: null,
   budget,
-  bodyMd: skill('builder', 'Builder turns an approved plan into a declared pull request.', [
+  bodyMd: skill('builder', 'Builder scouts, plans and builds an item, one stage per run.', [
     ...builderSections,
   ]),
 };
@@ -156,7 +162,7 @@ const builderHosted: PersonaFixture = {
   provider: 'anthropic',
   bodyMd: skill(
     'builder-hosted',
-    'Hosted Builder turns an approved plan into a declared pull request on the platform.',
+    'Hosted Builder scouts, plans and builds an item on the platform, one stage per run.',
     builderSections,
   ),
 };

@@ -123,13 +123,17 @@ async function reviewFenced(db: Database): Promise<void> {
   expect(scan.outside).not.toContain('Run the hosted Builder');
 }
 
-async function buildFenced(db: Database): Promise<void> {
-  const rig = await hostRig(db, host, {});
+async function stagePrompts(db: Database, stage: 'package' | 'scope'): Promise<readonly string[]> {
+  const rig = await hostRig(db, host, { stage });
   const start = startOf(rig, await startedRun(rig), 'claude-messages');
   const ran = await ranPrompts(rig, start, ended('done'));
   expect(ran.result).toBe('submitted');
-  expect([ran.scouts.length, ran.works.length]).toEqual([1, 1]);
-  for (const prompt of [...ran.scouts, ...ran.works]) {
+  return [...ran.scouts, ...ran.works];
+}
+
+function fencedContext(prompts: readonly string[]): void {
+  expect(prompts).toHaveLength(1);
+  for (const prompt of prompts) {
     const scan = scanFences(prompt);
     expect(scan.spans.map((span) => span.source)).toEqual(['page_from_agent']);
     expect(scan.outside).not.toContain('"package"');
@@ -137,11 +141,22 @@ async function buildFenced(db: Database): Promise<void> {
   }
 }
 
+async function buildFenced(db: Database): Promise<void> {
+  fencedContext(await stagePrompts(db, 'package'));
+}
+
+async function scoutFenced(db: Database): Promise<void> {
+  fencedContext(await stagePrompts(db, 'scope'));
+}
+
 describe.skipIf(!testServer)('UC-2 a hosted run fences the outside text it reads', () => {
   it('UC-2 a review run on an item with a pull request and no issue fences the title as pr_title and the diff as pr_diff', () =>
     withAppDatabase(reviewFenced));
-  it('UC-2 a build run holds its context only inside a page_from_agent fence, in scout and work', () =>
+  it('UC-2 a build run holds its context only inside a page_from_agent fence', () =>
     withAppDatabase(buildFenced));
+
+  it('UC-2 a scout run holds its context only inside a page_from_agent fence', () =>
+    withAppDatabase(scoutFenced));
 });
 
 function page(id: string, title: string, jdArea: string, parentId: string | null): SeedPage {

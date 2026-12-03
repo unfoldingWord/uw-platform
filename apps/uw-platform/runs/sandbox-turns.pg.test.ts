@@ -121,7 +121,7 @@ async function stoppedMidSession(db: Database): Promise<void> {
   expect(r.outcome).toBe('ended');
   const run = await runRow(r.rig, r.runId);
   expect(run?.outcome).toBe('stopped');
-  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout']);
+  expect(run?.steps.map((step) => step.step)).toEqual(['read']);
 }
 
 describe.skipIf(!testServer)('a sandbox step checks the run at every model request', () => {

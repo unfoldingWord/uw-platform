@@ -192,6 +192,23 @@ async function firstSubscriptionStep(scene: Started): Promise<void> {
   });
 }
 
+async function externalScoutOnlyAtScope(scene: Started): Promise<void> {
+  const laptop = deviceOf(scene, scene.owner);
+  const itemId = await heldBy(scene, laptop, 'Scout it on a laptop');
+  const scouted = scene.world.adapters.ids.next();
+  value(await stepAs(scene, laptop, stepOf(itemId, scouted, { step: 'scout' })));
+  const input = { itemId, to: null, evidence: {}, change: null };
+  value(await scene.world.kernel.items.submit(laptop, input));
+  value(await scene.world.kernel.items.claim(laptop, { itemId, delegationId: null }));
+  const before = await countOf(scene, itemId);
+  const runId = scene.world.adapters.ids.next();
+  const outcome = await stepAs(scene, laptop, stepOf(itemId, runId, { step: 'scout' }));
+  expect(reasonOf(outcome)).toBe('not_permitted');
+  expect(detailOf(outcome)).toEqual({ why: 'scout_outside_scope' });
+  expect(await countOf(scene, itemId)).toBe(before);
+  expect(await runOf(scene.world, runId)).toBeNull();
+}
+
 async function subscriptionWithCost(scene: Started): Promise<void> {
   const laptop = deviceOf(scene, scene.owner);
   const itemId = await heldBy(scene, laptop, 'Build it on a laptop');
@@ -287,6 +304,11 @@ describe('record_run_step on a hosted run', () => {
   startedIt('HE-1 a metered step for an unknown run id is run_not_found', meteredUnknownRun);
 
   startedIt('HE-1 the 201st step is refused run_step_limit', refusesStepLimit);
+
+  startedIt(
+    "PE-9 a person's own agent records a scout at Premise verified and is refused one at any other stage",
+    externalScoutOnlyAtScope,
+  );
 
   startedIt(
     "a laptop that claims the item after the hosted run's lease lapsed cannot step on the hosted run",

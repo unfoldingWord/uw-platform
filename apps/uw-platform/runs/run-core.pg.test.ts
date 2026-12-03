@@ -39,11 +39,31 @@ const running = runningAs(host);
 async function namedSteps(db: Database): Promise<void> {
   const r = await running(db, {});
   expect(await r.run()).toBe('submitted');
-  expect(r.steps.names).toEqual(['read', 'scout', 'work', 'submit', 'close']);
+  expect(r.steps.names).toEqual(['read', 'work', 'submit', 'close']);
   const run = await runRow(r.rig, r.runId);
-  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout', 'work', 'submit']);
-  expect(run?.steps.map((step) => step.costMinor)).toEqual([null, 3, 3, null]);
+  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'work', 'submit']);
+  expect(run?.steps.map((step) => step.costMinor)).toEqual([null, 3, null]);
   expect(run).toMatchObject({ outcome: 'completed', costBasis: 'metered' });
+  expect(r.calls.scout).toBe(0);
+}
+
+async function scoutsOnlyAtScope(db: Database): Promise<void> {
+  const r = await running(db, { stage: 'scope' });
+  expect(await r.run()).toBe('submitted');
+  expect(r.steps.names).toEqual(['read', 'scout', 'submit', 'close']);
+  const run = await runRow(r.rig, r.runId);
+  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout', 'submit']);
+  expect(r.calls).toMatchObject({ scout: 1, work: 0 });
+  expect(r.calls.scouts[0]?.checkout).toBeNull();
+  expect((await itemRow(r.rig))?.stageKey).toBe('plan');
+}
+
+async function plansWithoutAModel(db: Database): Promise<void> {
+  const r = await running(db, { stage: 'plan' });
+  expect(await r.run()).toBe('submitted');
+  expect(r.steps.names).toEqual(['read', 'submit', 'close']);
+  expect(r.calls).toMatchObject({ scout: 0, work: 0 });
+  expect((await itemRow(r.rig))?.stageKey).toBe('build');
 }
 
 async function retriedStep(db: Database): Promise<void> {
@@ -52,18 +72,18 @@ async function retriedStep(db: Database): Promise<void> {
     return ended('done');
   });
   expect(await r.run()).toBe('submitted');
-  expect(r.calls).toMatchObject({ scout: 1, work: 2 });
+  expect(r.calls).toMatchObject({ scout: 0, work: 2 });
   expect(r.steps.names.filter((name) => name === 'read')).toHaveLength(1);
 }
 
 async function replayedAfterCrash(db: Database): Promise<void> {
   const r = await running(db, {});
-  r.steps.crashAfter = 'scout';
+  r.steps.crashAfter = 'work';
   void r.run();
   await r.steps.crashed;
-  expect(r.steps.names).toEqual(['read', 'scout']);
+  expect(r.steps.names).toEqual(['read', 'work']);
   expect(await r.run()).toBe('submitted');
-  expect(r.calls).toMatchObject({ scout: 1, work: 1 });
+  expect(r.calls).toMatchObject({ scout: 0, work: 1 });
 }
 
 async function exhausted(db: Database): Promise<void> {
@@ -144,7 +164,7 @@ async function runRecord(db: Database): Promise<void> {
   });
   expect(run).toMatchObject({
     model: 'claude-sonnet-5',
-    costMinor: 6,
+    costMinor: 3,
     gates: ['package'],
     outcome: 'completed',
   });
@@ -161,6 +181,12 @@ async function personaTools(db: Database): Promise<void> {
   const r = await running(db, { toolset });
   await r.run();
   expect(r.calls.works[0]?.toolset).toEqual(['read_page', 'submit_to_gate', 'write_page']);
+}
+
+async function scoutTools(db: Database): Promise<void> {
+  const toolset: VerbName[] = ['read_page', 'record_run_step', 'submit_to_gate', 'write_page'];
+  const r = await running(db, { toolset, stage: 'scope' });
+  await r.run();
   expect(r.calls.scouts[0]?.toolset).toEqual(['read_page']);
 }
 
@@ -241,7 +267,7 @@ async function codexReview(db: Database): Promise<void> {
 }
 
 async function heldPremise(db: Database): Promise<void> {
-  const r = await running(db, {}, done, held);
+  const r = await running(db, { stage: 'scope' }, done, held);
   expect(await r.run()).toBe('premise_held');
   expect(r.calls.work).toBe(0);
   expect(r.steps.names).not.toContain('work');
@@ -316,7 +342,7 @@ async function breakerAt(r: Ran, percent: number): Promise<void> {
 }
 
 async function pausedBeforeHold(db: Database): Promise<void> {
-  const r = await running(db, {}, done, held);
+  const r = await running(db, { stage: 'scope' }, done, held);
   pauseBefore(r, 'hold premise');
   r.steps.onWait = () => resumeHarness(r);
   expect(await r.run()).toBe('premise_held');
@@ -398,7 +424,7 @@ async function retriedSubmit(db: Database): Promise<void> {
   expect(await runWorkflow(start, steps, { ...deps, verbKernel })).toBe('submitted');
   expect(steps.names).toContain('submit again 1');
   const run = await runRow(rig, runId);
-  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout', 'work', 'submit']);
+  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'work', 'submit']);
 }
 
 describe.skipIf(!testServer)('the run core when a pause or the breaker lands between steps', () => {
@@ -416,8 +442,14 @@ describe.skipIf(!testServer)('the run core when a pause or the breaker lands bet
 });
 
 describe.skipIf(!testServer)('the run core', () => {
-  it('HE-1 a run records read, scout, work and submit as named steps, each through record_run_step with its cost', () =>
+  it('HE-1 a run records read, work and submit as named steps, each through record_run_step with its cost', () =>
     withAppDatabase(namedSteps));
+
+  it('PE-9 a Builder run at Premise verified scouts and submits, and does no work', () =>
+    withAppDatabase(scoutsOnlyAtScope));
+
+  it('PE-9 a Builder run at Plan approved reads and submits, calling no model', () =>
+    withAppDatabase(plansWithoutAModel));
 
   it('HE-1 a step that fails is retried from that step without re-running the steps before it', () =>
     withAppDatabase(retriedStep));
@@ -439,6 +471,9 @@ describe.skipIf(!testServer)('the run core', () => {
 
   it("HE-3 the tools offered to the model are exactly the persona's toolset", () =>
     withAppDatabase(personaTools));
+
+  it('HE-3 the scout is offered only the read-only verbs of the toolset', () =>
+    withAppDatabase(scoutTools));
 
   it('HE-4 a provider mismatch fails the run provider_mismatch and posts no review', () =>
     withAppDatabase(mismatch));
