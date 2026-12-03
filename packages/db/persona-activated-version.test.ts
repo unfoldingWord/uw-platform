@@ -65,18 +65,17 @@ async function persona(db: Db, page: Seeded, version: number): Promise<void> {
   );
 }
 
-async function snapshotAt(
-  db: Db,
-  pageId: string,
-  body: string,
-  toolset: readonly string[],
-): Promise<void> {
+type Snapshot = {
+  readonly identity: string;
+  readonly body: string;
+  readonly toolset: readonly string[];
+};
+
+async function snapshotAt(db: Db, pageId: string, snapshot: Snapshot): Promise<void> {
+  const { identity, body, toolset } = snapshot;
   const [page] = await db.select().from(pages).where(eq(pages.id, pageId));
   if (page === undefined) throw new Error(`no page ${pageId}`);
-  const frontmatter =
-    body === page.bodyMd
-      ? page.frontmatter
-      : frontmatterOf(String(page.frontmatter['identity']), toolset);
+  const frontmatter = body === page.bodyMd ? page.frontmatter : frontmatterOf(identity, toolset);
   await db.insert(pageVersions).values({
     pageId,
     version: page.version,
@@ -100,10 +99,18 @@ async function beforeTheMigration(db: Db): Promise<void> {
   await seedHarness(db, { id: harnessId, key: 'activated-version', jdArea: '80-89' });
   await persona(db, { id: unsnapshotted, identity: 'agent:direct', status: 'active' }, 3);
   await persona(db, { id: matching, identity: 'agent:kept', status: 'active' }, 2);
-  await snapshotAt(db, matching, 'live body of f2', ['read_page']);
+  await snapshotAt(db, matching, {
+    identity: 'agent:kept',
+    body: 'live body of f2',
+    toolset: ['read_page'],
+  });
   await persona(db, { id: suggested, identity: 'agent:waiting', status: 'suggested' }, 1);
   await persona(db, { id: stale, identity: 'agent:rewritten', status: 'active' }, 2);
-  await snapshotAt(db, stale, 'the old body', ['read_page', 'write_page']);
+  await snapshotAt(db, stale, {
+    identity: 'agent:rewritten',
+    body: 'the old body',
+    toolset: ['read_page', 'write_page'],
+  });
 }
 
 async function migrate(db: Db): Promise<void> {
