@@ -296,6 +296,18 @@ export const verbRegistry: readonly VerbDefinition[] = [
     'Record one step of your run with its tokens; it renews your lease and warns when the lease is near expiry.',
   ),
   verb(
+    'record_premise',
+    'harness',
+    onResource('editor'),
+    "At Premise verified, record that the item's premise holds, with a one-line reason, before you submit.",
+  ),
+  verb(
+    'attach_plan',
+    'harness',
+    onResource('editor'),
+    "At Plan approved, write the item's plan: what will change, the files, how it will be proven and the risk, before you submit.",
+  ),
+  verb(
     'get_health',
     'harness',
     onResource('viewer'),

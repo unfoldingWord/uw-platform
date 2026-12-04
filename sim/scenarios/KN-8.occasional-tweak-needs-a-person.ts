@@ -26,7 +26,7 @@ type Cast = {
 };
 
 async function parkedTweak(world: World): Promise<Cast> {
-  const { harness, admin } = await createSimHarness(world, software);
+  const { harness, admin } = await createSimHarness(world, software, { exitChecks: 'none' });
   const max = await simPerson(world, 2, [
     { role: 'editor', scopeKind: 'jd_area', scopeArea: '80-89' },
   ]);

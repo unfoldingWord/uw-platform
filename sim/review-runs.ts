@@ -56,7 +56,7 @@ async function itemAtCheck(scene: Omit<RunWorld, 'itemId' | 'pageId' | 'persona'
 }
 
 async function delegatedReviewer(world: World, capability: 'review' | 'build') {
-  const { harness, admin } = await createSimHarness(world, software);
+  const { harness, admin } = await createSimHarness(world, software, { exitChecks: 'none' });
   await readSpend(world);
   const owner = await simPerson(world, 4, [
     { role: 'admin', scopeKind: 'jd_area', scopeArea: '80-89' },

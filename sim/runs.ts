@@ -149,7 +149,7 @@ async function delegated(
   template: Template,
   options: WorldOptions,
 ): Promise<Delegated> {
-  const { harness, admin } = await createSimHarness(world, template);
+  const { harness, admin } = await createSimHarness(world, template, { exitChecks: 'none' });
   if (options.spendReading !== false) await readSpend(world);
   const owner = await simPerson(world, 4, [
     { role: 'admin', scopeKind: 'jd_area', scopeArea: '80-89' },

@@ -15,4 +15,10 @@ export const software: Template = eightStages(
     'Issue closed and learning',
   ],
   'merge',
+  {
+    scope: ['premise_holds'],
+    plan: ['plan_attached'],
+    build: ['pull_request_declared'],
+    check: ['checks_green', 'reviewer_approved_head'],
+  },
 );

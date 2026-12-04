@@ -21,15 +21,13 @@ import {
 } from '../items/record.ts';
 import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.ts';
 import type { Ports, RunRow, StoreTransaction } from '../ports.ts';
-import { planBodyMd } from '../github/formats.ts';
 import { isFailureDetail, isPremiseReason } from './evidence-rules.ts';
 import { ended, heldByRun } from './rows.ts';
+import { writeItemPlan } from './plan-write.ts';
 import { stepStageRefusal } from './stage-step.ts';
 import { heldItem, lockedRun, sceneWithin, standingOf, type Locked } from './scene.ts';
 
 type HostPorts = Pick<Ports, 'clock' | 'grants' | 'ids' | 'store'>;
-
-const TITLE_LIMIT = 200;
 
 type Held = Locked & { readonly context: RecordContext };
 
@@ -272,17 +270,6 @@ export async function verifyPremise(
   });
 }
 
-async function attachedBy(tx: StoreTransaction, item: ItemState, runId: string) {
-  const events = await readAllEvents(tx, item.harnessId, item.itemId);
-  return events.some(
-    (event) => event.name === 'plan_attached' && event.evidence['runId'] === runId,
-  );
-}
-
-function planTitle(itemTitle: string): string {
-  return `Plan for ${itemTitle}`.slice(0, TITLE_LIMIT).trimEnd();
-}
-
 export async function attachPlan(
   ports: HostPorts,
   caller: Caller,
@@ -299,27 +286,7 @@ export async function attachPlan(
     const { run, item, harness } = scene.value;
     const outside = stepStageRefusal('plan', item);
     if (outside !== null) return outside;
-    if (await attachedBy(tx, item, runId)) return accepted(run);
-    const bodyMd = planBodyMd(report);
-    const page = await tx.pages.write.writePlan({
-      pageId: ports.ids.next(),
-      itemId: item.itemId,
-      jdArea: harness.jdArea,
-      slug: `plan-${item.itemId}`,
-      title: planTitle(item.title),
-      frontmatter: {
-        item: item.itemId,
-        risk_tier: report.riskTier,
-        risk_domains: [...report.riskDomains],
-        files: [...report.files],
-      },
-      bodyMd,
-      editSource: run.persona,
-      traceId: run.traceId,
-    });
-    await recordItemEvents(tx, runContext(base, run), item.itemId, [
-      draft('plan_attached', { pageId: page.id, runId }),
-    ]);
+    await writeItemPlan(tx, ports, runContext(base, run), { item, harness, run }, report);
     return accepted(run);
   });
 }

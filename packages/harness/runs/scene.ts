@@ -4,8 +4,10 @@ import type { Caller } from '../caller.ts';
 import { beatPrincipal } from '../delegations/beat.ts';
 import { assertDelegationLive, markLapse, type Liveness } from '../delegations/live.ts';
 import { lapseDrafts, leaseLapsed } from '../items/leases.ts';
+import { approvedAtHead } from './backoff.ts';
 import {
   draft,
+  readAllEvents,
   recordContext,
   recordHarnessEvents,
   recordItemEvents,
@@ -164,7 +166,9 @@ export async function sceneWithin(
   const hidden = hiddenPersona(principal, facts, seen.personaPageId, context.at);
   if (hidden !== null) return hidden;
   if (!leaseLive(item, run, context.at)) return stopForLease(tx, context, standing);
-  return accepted({ run, item, persona, principal, harness, capability });
+  const events = await readAllEvents(tx, item.harnessId, item.itemId);
+  const approved = approvedAtHead(events, run.persona);
+  return accepted({ run, item, persona, principal, harness, capability, approvedAtHead: approved });
 }
 
 export async function runScene(

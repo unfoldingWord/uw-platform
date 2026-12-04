@@ -4,7 +4,6 @@ import type { Database } from '@uw/db/client';
 import { seedGrant, seedPerson } from '@uw/db/test-seed';
 import {
   readAllEvents,
-  software,
   type Caller,
   type Clock,
   type Kernel,
@@ -14,6 +13,7 @@ import { platformGitHubFacts } from '../../ports/github-facts.ts';
 import { platformStore } from '../../ports/store.ts';
 import { listForDispatch } from '../../testing/dispatch.ts';
 import { agentOf, kernelOn, personOn } from '../../testing/kernel.ts';
+import { rigSoftware } from '../../testing/stage-results.ts';
 import type { GitHubAppConfig } from '../app-config.ts';
 import { createGitHubReads } from '../client.ts';
 import { factsFromPull, repoFromRest } from '../facts/normalise.ts';
@@ -53,7 +53,10 @@ async function passStage(kernel: Kernel, worker: Principal, itemId: string, chan
     evidence: {},
     change: change ? { pullRequest, head } : null,
   });
-  return accepted(submitted, 'submit').item;
+  const value = accepted(submitted, 'submit');
+  if (value.result === 'checks_failed')
+    throw new Error(`checks failed: ${value.failures.join('; ')}`);
+  return value.item;
 }
 
 async function enqueued(db: Database, kernel: Kernel, rowan: Principal): Promise<string> {
@@ -63,7 +66,7 @@ async function enqueued(db: Database, kernel: Kernel, rowan: Principal): Promise
     harnessId,
     harnessKey: 'software',
     jdArea: '80-89',
-    template: software,
+    template: rigSoftware,
     requiredChecks: defaultCiChecks,
   };
   accepted(await kernel.stages.activate(caller(rowan), { ...harness, repository }), 'activate');

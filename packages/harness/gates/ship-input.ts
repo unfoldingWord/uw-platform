@@ -23,7 +23,7 @@ import { applyDeclaration, carryForward, floorFromPaths } from '../risk/derive.t
 import { protectedAmong } from '../risk/protected-paths.ts';
 import { carriedCommits } from './carry.ts';
 
-type ShipHarness = Pick<
+export type ShipHarness = Pick<
   Harness,
   | 'jdArea'
   | 'repository'
@@ -45,6 +45,8 @@ export type ShipInputSource = {
   readonly override: boolean;
   readonly delegation?: ShipDelegation | null;
 };
+
+export type FactsSource = Pick<ShipInputSource, 'facts' | 'item' | 'harness'>;
 
 type RiskDerived = EventEvidence['risk_derived'];
 
@@ -177,11 +179,7 @@ function decidedBaseOf(facts: PullRequestFacts): RiskDerived['base'] {
   return sha === null ? null : { sha, ref: facts.baseRef };
 }
 
-function derivedAt(
-  facts: PullRequestFacts,
-  source: ShipInputSource,
-  head: string,
-): RiskDerived | null {
+function derivedAt(facts: PullRequestFacts, source: FactsSource, head: string): RiskDerived | null {
   const { item } = source;
   const compared = pathsComparedAt(facts, head);
   if (compared === null) return null;
@@ -205,7 +203,7 @@ function derivedAt(
 
 function riskAtHead(
   facts: PullRequestFacts,
-  source: ShipInputSource,
+  source: FactsSource,
   head: string,
 ): Pick<ShipRuleInput, 'riskTier' | 'riskDomains'> {
   const derived = derivedAt(facts, source, head);
@@ -245,7 +243,7 @@ type FromFacts = Pick<
   'pullRequest' | 'carries' | 'checks' | 'approvals' | 'closes' | 'riskTier' | 'riskDomains'
 >;
 
-function fromUsableHead(source: ShipInputSource, facts: PullRequestFacts, head: string): FromFacts {
+function fromUsableHead(source: FactsSource, facts: PullRequestFacts, head: string): FromFacts {
   const compared = comparisonAt(facts, head);
   const carries = compared === null ? [] : [...carriedCommits(compared, head)];
   const external = source.harness.externalReviewerIdentities;
@@ -265,7 +263,7 @@ function fromUsableHead(source: ShipInputSource, facts: PullRequestFacts, head: 
   };
 }
 
-function fromFacts(source: ShipInputSource): FromFacts {
+function fromFacts(source: FactsSource): FromFacts {
   const { facts, item } = source;
   const head = usableHead(facts, item, source.harness);
   if (facts === null || head === null) {
@@ -293,12 +291,21 @@ function delegationAt(source: ShipInputSource): ShipRuleInput['delegation'] {
   return { ...lent, protectedTouched };
 }
 
-export function assembleShipInput(source: ShipInputSource): ShipRuleInput {
+export type PullRequestInput = FromFacts & Pick<ShipRuleInput, 'expectedHead' | 'requiredChecks'>;
+
+export function pullRequestInput(source: FactsSource): PullRequestInput {
   const { item, harness } = source;
   return {
     ...fromFacts(source),
     expectedHead: item.expectedHead === null ? null : fullSha(item.expectedHead),
     requiredChecks: [...harness.requiredChecks],
+  };
+}
+
+export function assembleShipInput(source: ShipInputSource): ShipRuleInput {
+  const { item, harness } = source;
+  return {
+    ...pullRequestInput(source),
     wraps: item.issue === null ? null : { repo: item.issue.repo, number: item.issue.number },
     area: harness.jdArea,
     approver: source.approver,

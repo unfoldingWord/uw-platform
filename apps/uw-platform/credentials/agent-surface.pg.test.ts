@@ -187,6 +187,8 @@ function argumentsOf(): Readonly<Record<VerbName, readonly unknown[]>> {
       { itemId: credentialId, evidence: ids, to: null, pullRequest: null, head: null },
     ],
     record_run_step: [ids],
+    record_premise: [ids],
+    attach_plan: [ids],
     get_health: [{ harnessId }],
     ...measureArguments(),
     set_reminder: [{ text: name, dueAt: '2027-01-01T09:00:00Z' }],

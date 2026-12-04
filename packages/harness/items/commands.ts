@@ -27,6 +27,13 @@ import { reorder, type ReorderInput } from './reorder.ts';
 import { release, type ReleaseInput } from './release.ts';
 import { submit, type Submitted, type SubmitInput } from './submit.ts';
 import {
+  attachPlan,
+  recordPremise,
+  type PlanInput,
+  type PremiseInput,
+  type StageResult,
+} from './stage-results.ts';
+import {
   expireLeases,
   recordRunStep,
   renewLease,
@@ -49,6 +56,8 @@ export type ItemCommands = {
   reorder(caller: Caller, input: ReorderInput): Promise<KernelOutcome<readonly ItemState[]>>;
   renewLease(caller: Caller, input: RenewInput): Promise<KernelOutcome<LeaseOutcome>>;
   recordRunStep(caller: Caller, input: RunStepInput): Promise<KernelOutcome<StepOutcome>>;
+  recordPremise(caller: Caller, input: PremiseInput): Promise<KernelOutcome<StageResult>>;
+  attachPlan(caller: Caller, input: PlanInput): Promise<KernelOutcome<StageResult>>;
   expireLeases(caller: Caller, input: SweepInput): Promise<KernelOutcome<Swept>>;
   submit(caller: Caller, input: SubmitInput): Promise<KernelOutcome<Submitted>>;
   attachLearning(caller: Caller, input: AttachLearningInput): Promise<KernelOutcome<ItemState>>;
@@ -69,6 +78,8 @@ export function createItemCommands(ports: ItemPorts): ItemCommands {
     reorder: (caller, input) => reorder(ports, caller, input),
     renewLease: (caller, input) => renewLease(ports, caller, input),
     recordRunStep: (caller, input) => recordRunStep(ports, caller, input),
+    recordPremise: (caller, input) => recordPremise(ports, caller, input),
+    attachPlan: (caller, input) => attachPlan(ports, caller, input),
     expireLeases: (caller, input) => expireLeases(ports, caller, input),
     submit: (caller, input) => submit(ports, caller, input),
     attachLearning: (caller, input) => attachLearning(ports, caller, input),

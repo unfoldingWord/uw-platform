@@ -55,7 +55,7 @@ export type RigOptions = {
   readonly provider?: string | null;
   readonly capability?: 'build' | 'review';
   readonly gate?: boolean;
-  readonly stage?: 'package' | 'scope' | 'plan';
+  readonly stage?: 'package' | 'scope' | 'plan' | 'build';
   readonly notifier?: Notifier;
   readonly itemPageId?: string;
 };
@@ -148,7 +148,12 @@ async function seedPersona(db: Database, harnessId: string, owner: Principal, op
 
 const pickup = { agentPickup: 'allowed' as const, bracket: 'build_package' as const };
 
-const stagesBefore = { package: [], scope: ['package'], plan: ['package', 'scope'] } as const;
+const stagesBefore = {
+  package: [],
+  scope: ['package'],
+  plan: ['package', 'scope'],
+  build: ['package', 'scope', 'plan'],
+} as const;
 
 type StageAt = { readonly harnessId: string; readonly stage: keyof typeof stagesBefore };
 

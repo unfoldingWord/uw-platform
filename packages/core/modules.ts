@@ -164,6 +164,8 @@ export const modules = [
       'claim_item',
       'submit_to_gate',
       'record_run_step',
+      'record_premise',
+      'attach_plan',
       'get_health',
       'set_reminder',
       'cancel_reminder',
