@@ -8,7 +8,7 @@ import {
 import { isoDateSchema } from '@uw/core/dates';
 import type { AnyExecutor } from '../any-database.ts';
 import { pages, pageVersions, personas } from '../schema.ts';
-import type { PageFacts, PageTitle, PagesGateway, PersonaActivation } from './types.ts';
+import type { PageFacts, PageTitle, PagesGateway, PersonaActivation, PlanWrite } from './types.ts';
 
 const factColumns = {
   id: pages.id,
@@ -197,6 +197,74 @@ async function ledgerFor(executor: AnyExecutor, itemId: string): Promise<PageFac
   return row === undefined ? null : toFacts(row);
 }
 
+const planOf = (itemId: string) =>
+  and(
+    eq(pages.type, 'plan'),
+    ne(pages.status, 'retired'),
+    sql`${pages.frontmatter} ->> 'item' = ${itemId}`,
+  );
+
+async function planFor(executor: AnyExecutor, itemId: string): Promise<PageFacts | null> {
+  const [row] = await executor
+    .select(factColumns)
+    .from(pages)
+    .where(planOf(itemId))
+    .orderBy(asc(pages.id))
+    .limit(1);
+  return row === undefined ? null : toFacts(row);
+}
+
+async function writtenPlan(executor: AnyExecutor, plan: PlanWrite) {
+  const fields = {
+    title: plan.title,
+    frontmatter: plan.frontmatter,
+    bodyMd: plan.bodyMd,
+    updatedAt: sql`now()`,
+  };
+  const [updated] = await executor
+    .update(pages)
+    .set({ ...fields, version: sql`${pages.version} + 1` })
+    .where(planOf(plan.itemId))
+    .returning();
+  if (updated !== undefined) return updated;
+  const [inserted] = await executor
+    .insert(pages)
+    .values({
+      id: plan.pageId,
+      type: 'plan',
+      jdArea: plan.jdArea,
+      slug: plan.slug,
+      title: plan.title,
+      parentId: null,
+      frontmatter: plan.frontmatter,
+      bodyMd: plan.bodyMd,
+      version: 1,
+      status: 'active',
+    })
+    .returning();
+  if (inserted === undefined) throw new Error('the plan page was not written');
+  return inserted;
+}
+
+async function writePlan(executor: AnyExecutor, plan: PlanWrite): Promise<PageFacts> {
+  const row = await writtenPlan(executor, plan);
+  await executor.insert(pageVersions).values({
+    pageId: row.id,
+    version: row.version,
+    type: row.type,
+    jdArea: row.jdArea,
+    slug: row.slug,
+    title: row.title,
+    parentId: row.parentId,
+    frontmatter: row.frontmatter,
+    bodyMd: row.bodyMd,
+    status: row.status,
+    editSource: plan.editSource,
+    traceId: plan.traceId,
+  });
+  return toFacts(row);
+}
+
 export function bindPages(executor: AnyExecutor): PagesGateway {
   return {
     read: {
@@ -210,7 +278,11 @@ export function bindPages(executor: AnyExecutor): PagesGateway {
       skillsFor: (jdArea) => skillsFor(executor, jdArea),
       personasOf: (harnessId) => personasOf(executor, harnessId),
       ledgerFor: (itemId) => ledgerFor(executor, itemId),
+      planFor: (itemId) => planFor(executor, itemId),
     },
-    write: { activatePersona: (activation) => activatePersona(executor, activation) },
+    write: {
+      activatePersona: (activation) => activatePersona(executor, activation),
+      writePlan: (plan) => writePlan(executor, plan),
+    },
   };
 }

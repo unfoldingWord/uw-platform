@@ -78,6 +78,7 @@ import {
   premiseSchema,
 } from './event-evidence.ts';
 import { eventNameSchema, eventSchema, newEventSchema } from './events.ts';
+import { planFrontmatterSchema, planReportSchema } from './plans.ts';
 import { gateViewSchema } from './gate-view.ts';
 import { issueReferenceSchema, pullRequestDeclarationSchema } from './github.ts';
 import {
@@ -467,6 +468,8 @@ export const schemaRegistry: Record<string, ZodType> = {
   'hand-off-reason': handOffReasonSchema,
   premise: premiseSchema,
   'premise-report': premiseReportSchema,
+  'plan-report': planReportSchema,
+  'plan-frontmatter': planFrontmatterSchema,
   'service-client-id': serviceClientIdSchema,
   'bind-service-token-command': bindServiceTokenCommandSchema,
   'revoke-service-token-command': revokeServiceTokenCommandSchema,

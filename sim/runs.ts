@@ -242,7 +242,7 @@ export type ParkedRun = RunWorld & { readonly runId: string; readonly beat: Call
 export function stepOn(
   scene: Pick<RunWorld, 'world' | 'itemId'>,
   beat: Caller,
-  input: { readonly runId: string; readonly step: 'read' | 'scout' | 'work' | 'submit' },
+  input: { readonly runId: string; readonly step: 'read' | 'scout' | 'plan' | 'work' | 'submit' },
 ) {
   return scene.world.kernel.items.recordRunStep(beat, {
     itemId: scene.itemId,

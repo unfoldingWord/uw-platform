@@ -1,5 +1,6 @@
 import {
   declarationInstructions,
+  planInstructions,
   promptText,
   renderUntrusted,
   scoutInstructions,
@@ -20,7 +21,7 @@ export type ReviewSource = PromptSource & { readonly diff: UntrustedContent };
 
 const CONTEXT_LIMIT = 60_000;
 const CONTEXT_ORDER =
-  'Read the decisions in the context first: they bind this work. Then the policies, the learnings, the instructions and the package.';
+  "Read the decisions in the context first: they bind this work. Then the item's plan and the scout's reason when there are any, the policies, the learnings, the instructions and the package.";
 
 function promptLines(prompts: readonly string[]): readonly string[] {
   if (prompts.length === 0) return [];
@@ -61,11 +62,20 @@ export function scoutPrompt(source: PromptSource): string {
   ].join('\n');
 }
 
+export function planPrompt(source: PromptSource): string {
+  return [
+    ...framed(source),
+    '',
+    "Plan the work this item asks for. The scout's reason for going ahead is in the context. This run only writes the plan: change nothing.",
+    ...planInstructions(),
+  ].join('\n');
+}
+
 export function workPrompt(source: PromptSource): string {
   return [
     ...framed(source),
     '',
-    'Do the work this item asks for with the tools you hold.',
+    "Do the work this item asks for with the tools you hold, following the item's plan in the context when there is one.",
     '',
     'When you open the pull request:',
     ...declarationInstructions(),

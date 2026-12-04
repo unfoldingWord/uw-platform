@@ -50,7 +50,7 @@ async function namedSteps(db: Database): Promise<void> {
 async function scoutsOnlyAtScope(db: Database): Promise<void> {
   const r = await running(db, { stage: 'scope' });
   expect(await r.run()).toBe('submitted');
-  expect(r.steps.names).toEqual(['read', 'scout', 'submit', 'close']);
+  expect(r.steps.names).toEqual(['read', 'scout', 'verify premise', 'submit', 'close']);
   const run = await runRow(r.rig, r.runId);
   expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout', 'submit']);
   expect(r.calls).toMatchObject({ scout: 1, work: 0 });
@@ -58,11 +58,21 @@ async function scoutsOnlyAtScope(db: Database): Promise<void> {
   expect((await itemRow(r.rig))?.stageKey).toBe('plan');
 }
 
-async function plansWithoutAModel(db: Database): Promise<void> {
-  const r = await running(db, { stage: 'plan' });
+const plan = {
+  input: {
+    changes: 'Wire the run host.',
+    files: ['apps/run-host.ts'],
+    proof: 'A run starts.',
+    riskTier: 'low',
+    riskDomains: [],
+  },
+};
+
+async function plansAndDoesNoWork(db: Database): Promise<void> {
+  const r = await running(db, { stage: 'plan' }, done, plan);
   expect(await r.run()).toBe('submitted');
-  expect(r.steps.names).toEqual(['read', 'submit', 'close']);
-  expect(r.calls).toMatchObject({ scout: 0, work: 0 });
+  expect(r.steps.names).toEqual(['read', 'plan', 'attach plan', 'submit', 'close']);
+  expect(r.calls).toMatchObject({ scout: 1, work: 0 });
   expect((await itemRow(r.rig))?.stageKey).toBe('build');
 }
 
@@ -448,8 +458,8 @@ describe.skipIf(!testServer)('the run core', () => {
   it('PE-9 a Builder run at Premise verified scouts and submits, and does no work', () =>
     withAppDatabase(scoutsOnlyAtScope));
 
-  it('PE-9 a Builder run at Plan approved reads and submits, calling no model', () =>
-    withAppDatabase(plansWithoutAModel));
+  it('PE-9 a Builder run at Plan approved plans and does no work', () =>
+    withAppDatabase(plansAndDoesNoWork));
 
   it('HE-1 a step that fails is retried from that step without re-running the steps before it', () =>
     withAppDatabase(retriedStep));

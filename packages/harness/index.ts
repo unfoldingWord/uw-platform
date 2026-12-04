@@ -45,7 +45,7 @@ export {
 export { engineDescriptor, engineDescriptors, hostable, SCOUT_ENGINE } from './engines.ts';
 export type { EngineDescriptor } from './engines.ts';
 export { runShapes, workflowRunSteps } from './runs/shapes.ts';
-export { SCOUT_STAGE, stageStepOf } from './runs/stage-step.ts';
+export { PLAN_STAGE, SCOUT_STAGE, stageStepOf } from './runs/stage-step.ts';
 export type { StageWork } from './runs/stage-step.ts';
 export type { PollItem } from './reads/poll.ts';
 export { stagePageLimit, unattendedWithoutDelegation } from './reads/scene.ts';
@@ -187,6 +187,9 @@ export { fullSha, sameRepository } from './github/identifiers.ts';
 export { parseReviewVerdict, parseScoutVerdict } from './github/verdicts.ts';
 export {
   declarationInstructions,
+  planBodyMd,
+  planInstructions,
+  planReport,
   premiseReport,
   reportReminder,
   reviewReport,

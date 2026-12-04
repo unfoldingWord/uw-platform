@@ -29,6 +29,7 @@ export const pageTypes = [
   'meeting',
   'transcript',
   'intake',
+  'plan',
 ] as const;
 
 export const collectionPageTypes = [

@@ -1,6 +1,7 @@
 import {
   verbIo,
   type Engine,
+  type PlanReport,
   type ReadFinding,
   type ReviewVerdict,
   type submitToGateResultSchema,
@@ -11,6 +12,7 @@ import {
   engineDescriptor,
   parseReviewVerdict,
   parseScoutVerdict,
+  planReport,
   PortNotWiredError,
   premiseReport,
   ProviderMismatchError,
@@ -28,7 +30,14 @@ import type { EngineWork, EngineWorkResult } from '../engines/seam.ts';
 import { stepToolOf } from '../engines/tool-schemas.ts';
 import { builderAccess, pulledChange } from './builder-github.ts';
 import type { RunDeps } from './deps.ts';
-import { contextText, fixPrompt, reviewPrompt, scoutPrompt, workPrompt } from './prompts.ts';
+import {
+  contextText,
+  fixPrompt,
+  planPrompt,
+  reviewPrompt,
+  scoutPrompt,
+  workPrompt,
+} from './prompts.ts';
 import { promptSourceOf, reviewSourceOf, titleSourceOf, type ReadText } from './prompt-source.ts';
 import {
   callCore,
@@ -77,6 +86,8 @@ export type ScoutDone = {
   readonly reason: string;
 };
 
+export type PlanDone = { readonly kind: 'plan'; readonly report: PlanReport };
+
 export type Unreadable = { readonly kind: 'unreadable' };
 
 export type Submitted = {
@@ -85,7 +96,7 @@ export type Submitted = {
 };
 
 type ModelPlan = {
-  readonly step: 'scout' | 'work';
+  readonly step: 'scout' | 'plan' | 'work';
   readonly engine: Engine;
   readonly model: string;
   readonly provider: string;
@@ -112,6 +123,7 @@ const RETRY_TURNS = 2;
 const nudge = (tool: string) => `You did not report your verdict. Call the \`${tool}\` tool now.`;
 const premiseStep = stepToolOf(premiseReport);
 const reviewStep = stepToolOf(reviewReport);
+const planStep = stepToolOf(planReport);
 
 async function within<T>(
   deps: RunDeps,
@@ -327,14 +339,20 @@ function reportedBy(engine: Engine): ReportedBy {
   return engineDescriptor(engine).kind === 'sandbox' ? 'answer' : 'tool';
 }
 
-function scoutPlan(deps: RunDeps, open: OpenStep, prompt: string): ModelPlan {
+function apiStep(deps: RunDeps, open: OpenStep): Pick<ModelPlan, 'engine' | 'model' | 'provider'> {
   const { persona } = open.scene;
   const own = persona.engine === SCOUT_ENGINE;
   return {
-    step: 'scout',
     engine: SCOUT_ENGINE,
     model: own ? persona.model : deps.scout.model,
     provider: own ? persona.provider : deps.scout.provider,
+  };
+}
+
+function scoutPlan(deps: RunDeps, open: OpenStep, prompt: string): ModelPlan {
+  return {
+    ...apiStep(deps, open),
+    step: 'scout',
     prompt,
     stepTool: premiseStep,
     again: scoutAgain,
@@ -354,6 +372,34 @@ export function scoutBody(
     );
     if (done.kind === 'mismatch') return done;
     return scoutRead(done.text, done.reported) ?? { kind: 'unreadable' };
+  });
+}
+
+function planRead(reported: Ran['reported']): PlanReport | null {
+  const tool = planReport.input.safeParse(reported?.input);
+  return tool.success ? tool.data : null;
+}
+
+function planAgain(first: EngineWorkResult): Retry | null {
+  if (planRead(first.reported ?? null) !== null) return null;
+  return retryOf(first, nudge(planReport.name));
+}
+
+function planPlan(deps: RunDeps, open: OpenStep, prompt: string): ModelPlan {
+  return { ...apiStep(deps, open), step: 'plan', prompt, stepTool: planStep, again: planAgain };
+}
+
+export function planBody(
+  deps: RunDeps,
+  runId: string,
+  read: ReadText,
+): Promise<PlanDone | Unreadable | Mismatch | Halted> {
+  return within(deps, runId, readOnly, async (open) => {
+    const source = promptSourceOf(read, open.scene.item.itemId);
+    const done = await guardedModelRun(deps, open, planPlan(deps, open, planPrompt(source)));
+    if (done.kind === 'mismatch') return done;
+    const report = planRead(done.reported);
+    return report === null ? { kind: 'unreadable' } : { kind: 'plan', report };
   });
 }
 

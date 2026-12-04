@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { capabilityWordSchema } from '@uw/contracts';
-import { SCOUT_STAGE, stageStepOf } from './stage-step.ts';
+import { PLAN_STAGE, SCOUT_STAGE, stageStepOf, stepStageRefusal } from './stage-step.ts';
 
 const stages = ['scope', 'plan', 'build', 'check', 'validate', 'close'];
 
@@ -30,5 +30,23 @@ describe('PE-9 the step a hosted run takes at its stage', () => {
       .filter(({ capability, stage }) => stageStepOf(capability, stage) === 'scout')
       .map(({ capability, stage }) => `${capability}@${stage}`);
     expect(scouting).toEqual([`build@${SCOUT_STAGE}`]);
+  });
+
+  it('a scout step is recorded only at Premise verified and a plan step only at Plan approved', () => {
+    const at = (stageKey: string) => ({ stageKey });
+    expect(stepStageRefusal('scout', at(SCOUT_STAGE))).toBeNull();
+    expect(stepStageRefusal('plan', at(PLAN_STAGE))).toBeNull();
+    expect(stepStageRefusal('work', at('build'))).toBeNull();
+    expect(stepStageRefusal('scout', at(PLAN_STAGE))).toMatchObject({
+      status: 'error',
+      reason: 'not_permitted',
+      detail: { why: 'scout_outside_scope' },
+    });
+    for (const stage of [SCOUT_STAGE, 'build', 'check']) {
+      expect(stepStageRefusal('plan', at(stage))).toMatchObject({
+        reason: 'not_permitted',
+        detail: { why: 'plan_outside_plan' },
+      });
+    }
   });
 });

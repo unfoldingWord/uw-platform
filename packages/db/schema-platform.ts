@@ -174,6 +174,9 @@ export const pages = declareTable(
     uniqueIndex('pages_ledger_subject_live')
       .on(sql`(${t.frontmatter} -> 'subject' ->> 'item')`)
       .where(sql`${t.type} = 'evidence_ledger' AND ${t.status} <> 'retired'`),
+    uniqueIndex('pages_plan_item_live')
+      .on(sql`(${t.frontmatter} ->> 'item')`)
+      .where(sql`${t.type} = 'plan' AND ${t.status} <> 'retired'`),
     index('pages_parent').on(t.parentId),
     index('pages_search').using('gin', searchDocument(t)),
     index('pages_title_trgm').using('gin', t.title.op('gin_trgm_ops')),

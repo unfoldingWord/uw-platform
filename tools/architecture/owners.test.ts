@@ -51,6 +51,11 @@ const narrowWrites: readonly NarrowWrite[] = [
     table: 'pages',
     call: /\btx\.pages\.write\.activatePersona\(/g,
   },
+  {
+    dir: 'packages/harness/runs/',
+    table: 'pages',
+    call: /\btx\.pages\.write\.writePlan\(/g,
+  },
 ];
 
 const owners: Owner[] = [

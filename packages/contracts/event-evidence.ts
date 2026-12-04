@@ -64,6 +64,7 @@ export const handOffReasonSchema = z.enum([
   'review_rounds_exhausted',
   'engine_refused',
   'review_unreadable',
+  'plan_unreadable',
 ]);
 export type HandOffReason = z.infer<typeof handOffReasonSchema>;
 
@@ -144,6 +145,8 @@ const runEvidence = {
   }),
   run_prompted: z.strictObject({ runId: id, message: z.string().min(1).max(4000) }),
   premise_held: z.strictObject({ runId: id.nullable(), reason: oneLine }),
+  premise_verified: z.strictObject({ runId: id.nullable(), reason: oneLine }),
+  plan_attached: z.strictObject({ pageId: id, runId: id.nullable() }),
 };
 
 export const delegatedMergeSchema = z.strictObject({

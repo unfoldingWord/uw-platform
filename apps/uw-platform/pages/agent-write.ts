@@ -13,6 +13,7 @@ import {
   type PageRefusal,
   type PageResult,
 } from './store.ts';
+import { isPlan, planFixed } from './plan-fixed.ts';
 import { agentSuggests } from './validate.ts';
 
 type AgentPage = z.infer<(typeof verbIo)['write_page']['input']>;
@@ -44,9 +45,15 @@ function divertFor(actor: Principal, at: Date): Divert {
     heldAsSuggestion(stored) ? holdAsReviewSet(tx, actor, stored, full, at) : null;
 }
 
+function fixedType(type: string): PageRefusal | null {
+  if (type === ISSUE_MIRROR) return issueMirror();
+  return isPlan(type) ? planFixed : null;
+}
+
 function statusFor(input: AgentPage, expectedVersion: number, instructions: boolean) {
   return (stored: Page): PageStatus | PageRefusal => {
-    if (stored.type === ISSUE_MIRROR) return issueMirror();
+    const fixed = fixedType(stored.type);
+    if (fixed !== null) return fixed;
     if (stored.version !== expectedVersion) return refusedWith('stale_version', {});
     const moved = [
       ...(stored.type === input.type ? [] : ['type']),

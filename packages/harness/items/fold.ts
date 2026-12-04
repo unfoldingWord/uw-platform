@@ -207,6 +207,8 @@ export const unchangedNames: ReadonlySet<EventName> = new Set<EventName>([
   'workflow_draft_discarded',
   'workflow_published',
   'premise_held',
+  'premise_verified',
+  'plan_attached',
   'label_removed',
   'run_started',
   'run_failed',

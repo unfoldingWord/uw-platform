@@ -30,6 +30,7 @@ const gatingByType = {
   meeting: 'open',
   transcript: 'gated',
   intake: 'open',
+  plan: 'open',
 } as const satisfies Record<PageType, Gating>;
 
 const gating: ReadonlyMap<string, Gating> = new Map(Object.entries(gatingByType));

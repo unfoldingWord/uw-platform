@@ -1,6 +1,7 @@
 import type { RunFailure } from '@uw/contracts';
 import type { KernelOutcome, RunStart } from '@uw/harness';
 import {
+  planBody,
   readBody,
   scoutBody,
   submitBody,
@@ -28,7 +29,7 @@ type Flow = {
   waits: number;
 };
 
-type FailStep = 'read' | 'scout' | 'work' | 'submit';
+type FailStep = 'read' | 'scout' | 'plan' | 'work' | 'submit';
 type Hibernated = Extract<Halted, { readonly kind: 'hibernated' }>;
 type Awake = Exclude<Halted, Hibernated>;
 type Ended = Extract<Halted, { readonly kind: 'ended' }>;
@@ -235,12 +236,26 @@ async function afterScout(flow: Flow, read: ReadDone): Promise<string> {
     );
     return halted ?? 'premise_held';
   }
-  return closeAfterSubmit(flow);
+  const verified = await hostStep(flow, 'scout', 'verify premise', (d) =>
+    d.runKernel.runs.verifyPremise(deps.host, runId, { reason: scout.reason }),
+  );
+  return verified ?? closeAfterSubmit(flow);
+}
+
+async function afterPlan(flow: Flow, read: ReadDone): Promise<string> {
+  const { deps, runId } = flow;
+  const plan = await stepped(flow, 'plan', STEP, () => planBody(deps, runId, read));
+  if (plan.kind === 'unreadable') return failRun(flow, 'plan', 'plan_unreadable', null);
+  if (plan.kind !== 'plan') return settled(flow, 'plan', plan);
+  const attached = await hostStep(flow, 'plan', 'attach plan', (d) =>
+    d.runKernel.runs.attachPlan(deps.host, runId, { report: plan.report }),
+  );
+  return attached ?? closeAfterSubmit(flow);
 }
 
 async function afterRead(flow: Flow, plain: ReadDone): Promise<string> {
   if (plain.step === 'scout') return afterScout(flow, plain);
-  if (plain.step === 'plan') return closeAfterSubmit(flow);
+  if (plain.step === 'plan') return afterPlan(flow, plain);
   const ready = await prepared(flow, plain);
   if (typeof ready === 'string') return ready;
   return afterWork(flow, ready.read, ready.diff);

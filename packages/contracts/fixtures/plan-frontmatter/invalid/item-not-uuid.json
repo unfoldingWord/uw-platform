@@ -1,0 +1,6 @@
+{
+  "item": "276",
+  "risk_tier": "standard",
+  "risk_domains": ["acl"],
+  "files": ["packages/core/acl.ts"]
+}
