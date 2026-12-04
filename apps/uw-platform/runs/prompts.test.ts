@@ -160,7 +160,7 @@ describe('PE-16 every step prompt has the agent read the decisions first', () =>
     'PE-16 says, outside the fences, to read the decisions before acting',
     (prompt) => {
       expect(scanFences(prompt).outside).toContain(
-        "Read the decisions in the context first: they bind this work. Then the item's plan and the scout's reason when there are any, the policies, the learnings, the instructions and the package.",
+        'Read the decisions in the context first: they bind this work. Then the policies, the learnings, the instructions and the package.',
       );
     },
   );

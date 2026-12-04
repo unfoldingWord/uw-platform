@@ -3,6 +3,7 @@ import type { Caller } from '@uw/harness';
 import { simCaller, simSeenHead } from '../fixtures.ts';
 import {
   beatOf,
+  itemEvents,
   itemOf,
   runWorld,
   startOn,
@@ -88,29 +89,53 @@ async function toPersonApproval(scene: RunWorld): Promise<void> {
   );
 }
 
-async function personApproves(scene: RunWorld) {
-  await toPersonApproval(scene);
-  await scoped(scene);
-  const { result } = await planned(scene);
-  assert.equal(result, 'parked');
-  assert.equal(await stageOf(scene), 'plan');
-  const page = await planOf(scene);
-  assert.ok(page, 'the parked item has no plan to show');
+async function decide(scene: RunWorld, decision: 'approve' | 'reject'): Promise<void> {
   const decided = await scene.world.kernel.gates.decide(simCaller(scene.world, scene.admin), {
     itemId: scene.itemId,
-    decision: 'approve',
+    decision,
     reason: null,
-    findings: [],
+    findings: decision === 'reject' ? ['the plan leaves out the retry limit'] : [],
     seenHead: await simSeenHead(scene.world, scene.itemId),
   });
   value(decided);
+}
+
+async function rejectedOnce(scene: RunWorld): Promise<string> {
+  const { runId, result } = await planned(scene);
+  assert.equal(result, 'parked');
+  await decide(scene, 'reject');
+  const host = systemCaller(scene);
+  value(await scene.world.kernel.runs.complete(host, runId, { result: 'decided', review: null }));
+  assert.equal(await stageOf(scene), 'plan');
+  return runId;
+}
+
+async function attachments(scene: RunWorld): Promise<readonly unknown[]> {
+  const events = await itemEvents(scene, scene.itemId);
+  return events
+    .filter((event) => event.name === 'plan_attached')
+    .map((event) => event.evidence['runId']);
+}
+
+async function personApproves(scene: RunWorld) {
+  await toPersonApproval(scene);
+  await scoped(scene);
+  const first = await rejectedOnce(scene);
+  const { runId, result } = await planned(scene);
+  assert.equal(result, 'parked');
+  assert.equal(await stageOf(scene), 'plan');
+  assert.deepEqual(await attachments(scene), [first, runId]);
+  const page = await planOf(scene);
+  assert.ok(page, 'the parked item has no plan to show');
+  assert.equal(page.version, 2);
+  await decide(scene, 'approve');
   assert.equal(await stageOf(scene), 'build');
-  return { parkedWithPlan: page.type === 'plan' };
+  return { parkedWithPlan: page.type === 'plan', planVersions: page.version };
 }
 
 export const scenario = defineScenario({
   id: 'PE-11',
   title:
-    "switched to a person's approval, the item parks at Plan approved with its plan page until a person approves it, then moves to Commits to PR",
+    "switched to a person's approval, the item parks at Plan approved with its plan page until a person decides; after a rejection a new run's plan is attached again as a new version, and on approval the item moves to Commits to PR",
   run: async (world) => ({ state: await personApproves(await runWorld(world)) }),
 });

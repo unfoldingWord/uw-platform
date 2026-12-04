@@ -13,6 +13,8 @@ import {
 export type PromptSource = {
   readonly title: PromptText;
   readonly context: UntrustedContent;
+  readonly plan: UntrustedContent | null;
+  readonly premise: UntrustedContent | null;
   readonly prompts: readonly string[];
   readonly related: readonly UntrustedContent[];
 };
@@ -21,7 +23,7 @@ export type ReviewSource = PromptSource & { readonly diff: UntrustedContent };
 
 const CONTEXT_LIMIT = 60_000;
 const CONTEXT_ORDER =
-  "Read the decisions in the context first: they bind this work. Then the item's plan and the scout's reason when there are any, the policies, the learnings, the instructions and the package.";
+  'Read the decisions in the context first: they bind this work. Then the policies, the learnings, the instructions and the package.';
 
 function promptLines(prompts: readonly string[]): readonly string[] {
   if (prompts.length === 0) return [];
@@ -37,6 +39,10 @@ function relatedLines(related: readonly UntrustedContent[]): readonly string[] {
   ];
 }
 
+function itemLines(heading: string, content: UntrustedContent | null): readonly string[] {
+  return content === null ? [] : ['', heading, renderUntrusted(content)];
+}
+
 function framed(source: PromptSource): readonly string[] {
   return [
     `Item: ${promptText(source.title)}`,
@@ -44,6 +50,8 @@ function framed(source: PromptSource): readonly string[] {
     'Context:',
     CONTEXT_ORDER,
     renderUntrusted(source.context),
+    ...itemLines("The scout's reason for going ahead with this item:", source.premise),
+    ...itemLines("The item's plan, written at Plan approved:", source.plan),
     ...relatedLines(source.related),
     ...promptLines(source.prompts),
   ];
@@ -66,7 +74,7 @@ export function planPrompt(source: PromptSource): string {
   return [
     ...framed(source),
     '',
-    "Plan the work this item asks for. The scout's reason for going ahead is in the context. This run only writes the plan: change nothing.",
+    'Plan the work this item asks for. This run only writes the plan: change nothing.',
     ...planInstructions(),
   ].join('\n');
 }
@@ -75,7 +83,7 @@ export function workPrompt(source: PromptSource): string {
   return [
     ...framed(source),
     '',
-    "Do the work this item asks for with the tools you hold, following the item's plan in the context when there is one.",
+    "Do the work this item asks for with the tools you hold, following the item's plan when there is one.",
     '',
     'When you open the pull request:',
     ...declarationInstructions(),

@@ -272,6 +272,13 @@ export async function verifyPremise(
   });
 }
 
+async function attachedBy(tx: StoreTransaction, item: ItemState, runId: string) {
+  const events = await readAllEvents(tx, item.harnessId, item.itemId);
+  return events.some(
+    (event) => event.name === 'plan_attached' && event.evidence['runId'] === runId,
+  );
+}
+
 function planTitle(itemTitle: string): string {
   return `Plan for ${itemTitle}`.slice(0, TITLE_LIMIT).trimEnd();
 }
@@ -292,9 +299,8 @@ export async function attachPlan(
     const { run, item, harness } = scene.value;
     const outside = stepStageRefusal('plan', item);
     if (outside !== null) return outside;
+    if (await attachedBy(tx, item, runId)) return accepted(run);
     const bodyMd = planBodyMd(report);
-    const kept = await tx.pages.read.planFor(item.itemId);
-    if (kept?.bodyMd === bodyMd) return accepted(run);
     const page = await tx.pages.write.writePlan({
       pageId: ports.ids.next(),
       itemId: item.itemId,

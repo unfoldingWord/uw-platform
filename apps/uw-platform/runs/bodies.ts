@@ -143,15 +143,46 @@ async function within<T>(
   }
 }
 
-export async function readContext(open: OpenStep): Promise<string> {
+type ItemContext = {
+  readonly context: string;
+  readonly plan: string | null;
+  readonly premise: string | null;
+};
+
+function planText(plan: unknown): string | null {
+  const read = verbIo.resolve_context.output.shape.plan.safeParse(plan);
+  if (!read.success || read.data === null) return null;
+  return `${read.data.title}\n\n${read.data.bodyMd}`;
+}
+
+function premiseText(premise: unknown): string | null {
+  const read = verbIo.resolve_context.output.shape.premise.safeParse(premise);
+  return read.success && read.data !== null ? read.data.reason : null;
+}
+
+export function contextParts(reply: Readonly<Record<string, unknown>>): ItemContext {
+  const { plan, premise, ...rest } = reply;
+  return {
+    context: contextText(JSON.stringify(rest)),
+    plan: planText(plan),
+    premise: premiseText(premise),
+  };
+}
+
+async function itemContext(open: OpenStep): Promise<ItemContext> {
   const reply = await callCore(open.core, 'resolve_context', { itemId: open.scene.item.itemId });
-  return contextText(JSON.stringify(reply));
+  const fields = typeof reply === 'object' && reply !== null ? reply : {};
+  return contextParts(Object.fromEntries(Object.entries(fields)));
+}
+
+export async function readContext(open: OpenStep): Promise<string> {
+  return (await itemContext(open)).context;
 }
 
 export function readBody(deps: RunDeps, runId: string): Promise<ReadDone | Halted> {
   return within(deps, runId, null, async (open) => {
     const { item, capability } = open.scene;
-    const context = await readContext(open);
+    const { context, plan, premise } = await itemContext(open);
     const prompts = await recordStep(open, { step: 'read', tokensIn: 0, tokensOut: 0 });
     const step = stageStepOf(capability, item.stageKey);
     return {
@@ -159,6 +190,8 @@ export function readBody(deps: RunDeps, runId: string): Promise<ReadDone | Halte
       title: item.title,
       titleSource: titleSourceOf(item),
       context,
+      plan,
+      premise,
       prompts: [...prompts],
       comments: [],
       step,
