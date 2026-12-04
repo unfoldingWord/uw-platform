@@ -1,5 +1,7 @@
+import { planReportSchema } from '@uw/contracts';
 import type {
   EventEvidence,
+  PlanReport,
   ItemState,
   ReviewRecord,
   RunFailure,
@@ -19,12 +21,15 @@ import {
 } from '../items/record.ts';
 import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.ts';
 import type { Ports, RunRow, StoreTransaction } from '../ports.ts';
+import { planBodyMd } from '../github/formats.ts';
 import { isFailureDetail, isPremiseReason } from './evidence-rules.ts';
 import { ended, heldByRun } from './rows.ts';
-import { scoutRefusal } from './stage-step.ts';
+import { stepStageRefusal } from './stage-step.ts';
 import { heldItem, lockedRun, sceneWithin, standingOf, type Locked } from './scene.ts';
 
 type HostPorts = Pick<Ports, 'clock' | 'grants' | 'ids' | 'store'>;
+
+const TITLE_LIMIT = 200;
 
 type Held = Locked & { readonly context: RecordContext };
 
@@ -159,7 +164,9 @@ async function handOffAfterFailure(
   held: Held,
   why: RunFailure,
 ): Promise<readonly EventDraft[]> {
-  if (why !== 'engine_refused' && why !== 'review_unreadable') return [];
+  if (why !== 'engine_refused' && why !== 'review_unreadable' && why !== 'plan_unreadable') {
+    return [];
+  }
   if (held.run.delegationId === null) return [];
   const delegation = await tx.delegations.read.byId(held.run.delegationId);
   if (delegation === null) return [];
@@ -224,7 +231,7 @@ export async function holdPremise(
     const scene = await sceneWithin(ports, tx, base, runId);
     if (scene.status !== 'accepted') return scene;
     const { run, item } = scene.value;
-    const outside = scoutRefusal('scout', item);
+    const outside = stepStageRefusal('scout', item);
     if (outside !== null) return outside;
     const context = runContext(base, run);
     const next = ended(run, { outcome: 'completed' }, context.at);
@@ -240,5 +247,79 @@ export async function holdPremise(
       }),
     ]);
     return accepted(next);
+  });
+}
+
+export async function verifyPremise(
+  ports: HostPorts,
+  caller: Caller,
+  runId: string,
+  input: { readonly reason: string },
+): Promise<KernelOutcome<RunRow>> {
+  const denied = reasonRefusal(input.reason);
+  if (denied !== null) return denied;
+  const base = recordContext(ports, caller, ports.clock.now());
+  return ports.store.transaction(async (tx) => {
+    const scene = await sceneWithin(ports, tx, base, runId);
+    if (scene.status !== 'accepted') return scene;
+    const { run, item } = scene.value;
+    const outside = stepStageRefusal('scout', item);
+    if (outside !== null) return outside;
+    await recordItemEvents(tx, runContext(base, run), item.itemId, [
+      draft('premise_verified', { runId, reason: input.reason }),
+    ]);
+    return accepted(run);
+  });
+}
+
+async function attachedBy(tx: StoreTransaction, item: ItemState, runId: string) {
+  const events = await readAllEvents(tx, item.harnessId, item.itemId);
+  return events.some(
+    (event) => event.name === 'plan_attached' && event.evidence['runId'] === runId,
+  );
+}
+
+function planTitle(itemTitle: string): string {
+  return `Plan for ${itemTitle}`.slice(0, TITLE_LIMIT).trimEnd();
+}
+
+export async function attachPlan(
+  ports: HostPorts,
+  caller: Caller,
+  runId: string,
+  input: { readonly report: PlanReport },
+): Promise<KernelOutcome<RunRow>> {
+  const parsed = planReportSchema.safeParse(input.report);
+  if (!parsed.success) return refused('malformed_command', { why: 'plan' });
+  const report = parsed.data;
+  const base = recordContext(ports, caller, ports.clock.now());
+  return ports.store.transaction(async (tx) => {
+    const scene = await sceneWithin(ports, tx, base, runId);
+    if (scene.status !== 'accepted') return scene;
+    const { run, item, harness } = scene.value;
+    const outside = stepStageRefusal('plan', item);
+    if (outside !== null) return outside;
+    if (await attachedBy(tx, item, runId)) return accepted(run);
+    const bodyMd = planBodyMd(report);
+    const page = await tx.pages.write.writePlan({
+      pageId: ports.ids.next(),
+      itemId: item.itemId,
+      jdArea: harness.jdArea,
+      slug: `plan-${item.itemId}`,
+      title: planTitle(item.title),
+      frontmatter: {
+        item: item.itemId,
+        risk_tier: report.riskTier,
+        risk_domains: [...report.riskDomains],
+        files: [...report.files],
+      },
+      bodyMd,
+      editSource: run.persona,
+      traceId: run.traceId,
+    });
+    await recordItemEvents(tx, runContext(base, run), item.itemId, [
+      draft('plan_attached', { pageId: page.id, runId }),
+    ]);
+    return accepted(run);
   });
 }

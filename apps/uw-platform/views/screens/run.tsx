@@ -47,6 +47,7 @@ function afterOf(raw: string | undefined): number | null {
 const stepNames: Readonly<Record<RunStepRecord['step'], string>> = {
   read: 'Read the item and its context',
   scout: 'Scout: check the premise still holds',
+  plan: 'Plan: write the plan for the item',
   work: 'Work',
   submit: 'Submit to the gate',
 };

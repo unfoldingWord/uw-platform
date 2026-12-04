@@ -1,5 +1,6 @@
 import {
   findingWeightSchema,
+  planReportSchema,
   premiseReportSchema,
   premiseSchema,
   reviewVerdictSchema,
@@ -7,6 +8,7 @@ import {
   reviewReportSchema,
   riskTierSchema,
   type FindingWeight,
+  type PlanReport,
 } from '@uw/contracts';
 
 export const scoutFormat = {
@@ -20,6 +22,13 @@ export const premiseReport = {
   description:
     "Report whether the item's premise holds: holds when it should be worked as written, held when it should not. Call it once, as your last action.",
   input: premiseReportSchema,
+} as const;
+
+export const planReport = {
+  name: 'report_plan',
+  description:
+    'Report your plan for the item: what will change, the files you expect to touch, how the change will be proven, and the risk tier and domains you expect. Call it once, as your last action.',
+  input: planReportSchema,
 } as const;
 
 export const verdictFormat = {
@@ -70,6 +79,38 @@ export function scoutInstructions(): readonly string[] {
   ];
 }
 
+export function planInstructions(): readonly string[] {
+  return [
+    `Report your plan by calling the \`${planReport.name}\` tool once, as your last action, with \`changes\`, \`files\`, \`proof\`, \`riskTier\` and \`riskDomains\`.`,
+    `\`riskTier\` is one of ${either(riskTierSchema.options)}. \`riskDomains\` lists any of ${riskDomainSchema.options.join(', ')}, or is empty.`,
+  ];
+}
+
+const planSections = ['What will change', 'Files', 'How it will be proven', 'Risk'] as const;
+
+export function planBodyMd(report: PlanReport): string {
+  const [changes, files, proof, risk] = planSections;
+  const domains = report.riskDomains.length === 0 ? 'none' : report.riskDomains.join(', ');
+  return [
+    `## ${changes}`,
+    '',
+    report.changes.trim(),
+    '',
+    `## ${files}`,
+    '',
+    ...report.files.map((file) => `- \`${file}\``),
+    '',
+    `## ${proof}`,
+    '',
+    report.proof.trim(),
+    '',
+    `## ${risk}`,
+    '',
+    `Tier: ${report.riskTier}. Domains: ${domains}.`,
+    '',
+  ].join('\n');
+}
+
 export type ReportedBy = 'tool' | 'answer';
 
 function reportLead(by: ReportedBy): string {
@@ -116,7 +157,7 @@ export function declarationInstructions(): readonly string[] {
 const wordCharacter = /[a-z0-9_-]/u;
 const fenceOpeners = ['```', '~~~'];
 const labels = [scoutFormat.label, verdictFormat.label, declarationFormat.label];
-const toolNames = [premiseReport.name, reviewReport.name];
+const toolNames = [premiseReport.name, planReport.name, reviewReport.name];
 const lineLead = /^[-*>\s]*`?/u;
 const values: ReadonlyMap<string, readonly string[] | 'any'> = new Map<
   string,

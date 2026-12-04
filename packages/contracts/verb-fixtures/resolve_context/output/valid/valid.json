@@ -14,6 +14,19 @@
       "learnings": ["00000000-0000-4000-8000-000000000004"]
     }
   ],
+  "plan": {
+    "id": "00000000-0000-4000-8000-000000000276",
+    "type": "plan",
+    "jdArea": "10-19",
+    "slug": "plan-00000000-0000-4000-8000-000000000001",
+    "title": "Plan for Wire the run host",
+    "status": "active",
+    "bodyMd": "## What will change\n\nWire the run host.\n"
+  },
+  "premise": {
+    "reason": "still wanted",
+    "at": "2026-12-03T10:00:00.000Z"
+  },
   "policies": [
     {
       "page": {

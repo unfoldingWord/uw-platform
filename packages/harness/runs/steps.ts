@@ -4,7 +4,7 @@ import { draft, type EventDraft, type RecordContext } from '../items/record.ts';
 import { refused, type Refused } from '../outcome.ts';
 import type { RunRow, StoreTransaction } from '../ports.ts';
 import { newExternalRun, withStep } from './rows.ts';
-import { scoutRefusal } from './stage-step.ts';
+import { stepStageRefusal } from './stage-step.ts';
 import type { RunStepInput } from './types.ts';
 
 const STEP_LIMIT = 200;
@@ -91,7 +91,7 @@ export async function recordStepIn(
   context: RecordContext,
   scene: StepScene,
 ): Promise<StepRecorded | Refused> {
-  const malformed = costRefusal(scene.input) ?? scoutRefusal(scene.input.step, scene.item);
+  const malformed = costRefusal(scene.input) ?? stepStageRefusal(scene.input.step, scene.item);
   if (malformed !== null) return malformed;
   const run = await tx.harnessRuns.read.lock(scene.input.runId);
   if (run === null) return firstStep(tx, context, scene);

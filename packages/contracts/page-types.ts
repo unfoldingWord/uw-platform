@@ -16,6 +16,7 @@ import { dashboardFrontmatterSchema } from './dashboards.ts';
 import { evidenceLedgerFrontmatterSchema } from './evidence-ledger.ts';
 import { identitySchema, isPersonaIdentity } from './identity.ts';
 import { measureFrontmatterSchema } from './measures.ts';
+import { planFrontmatterSchema } from './plans.ts';
 import { providerIdSchema } from './runs.ts';
 import { pageStatusSchema, slugSchema, type PageType } from './pages.ts';
 import {
@@ -209,6 +210,7 @@ export const pageTypeRegistry = {
     offlineEligibility: 'never',
   },
   intake: { frontmatter: intakeFrontmatterSchema, ...internalSync },
+  plan: { frontmatter: planFrontmatterSchema, ...internalSync },
 } as const satisfies Record<PageType, PageTypeDefinition>;
 
 const byType = new Map<string, PageTypeDefinition>(Object.entries(pageTypeRegistry));

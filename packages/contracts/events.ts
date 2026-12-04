@@ -14,6 +14,8 @@ export const eventNames = [
   'stage_advanced',
   'loop_edge_taken',
   'premise_held',
+  'premise_verified',
+  'plan_attached',
   'risk_derived',
   'label_removed',
   'run_started',

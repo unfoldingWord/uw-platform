@@ -4,6 +4,7 @@ import { accepted, type KernelOutcome } from '../outcome.ts';
 import type { MeasurementRow, Ports } from '../ports.ts';
 import type { ImportTarget } from '../items/import.ts';
 import { pollQueue, type PollInput, type PollItem } from './poll.ts';
+import { premiseRead, type VerifiedPremise } from './premise.ts';
 import { importTarget, issueImported } from './repository.ts';
 import { zulipTarget, type ZulipTarget } from './zulip-target.ts';
 import { readOnly } from '../store-read.ts';
@@ -71,6 +72,11 @@ export type KernelReads = {
     input: { readonly itemId: string },
     options?: ReadOptions,
   ): Promise<KernelOutcome<readonly MeasurementRow[]>>;
+  premise(
+    caller: Caller,
+    input: { readonly itemId: string },
+    options?: ReadOptions,
+  ): Promise<KernelOutcome<VerifiedPremise | null>>;
   namesInstructions(input: { readonly pageId: string }): Promise<boolean>;
   harnessIdsForHealth(): Promise<readonly string[]>;
 };
@@ -118,6 +124,7 @@ export function createKernelReads(ports: ReadPorts): KernelReads {
         return accepted(await tx.measurements.read.forItem(input.itemId, MEASUREMENT_LIMIT));
       });
     },
+    premise: (caller, input, options) => premiseRead(ports, caller, input.itemId, instant(options)),
     namesInstructions: (input) =>
       ports.store.transaction((tx) => tx.harnessStages.read.namesInstructions(input.pageId)),
     harnessIdsForHealth: () =>

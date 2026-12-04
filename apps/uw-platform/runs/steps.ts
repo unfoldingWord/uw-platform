@@ -14,7 +14,7 @@ export type Halted =
   | { readonly kind: 'failed'; readonly detail: string };
 
 export type Recorded = {
-  readonly step: 'read' | 'scout' | 'work' | 'submit';
+  readonly step: 'read' | 'scout' | 'plan' | 'work' | 'submit';
   readonly tokensIn: number;
   readonly tokensOut: number;
   readonly costMinor?: number | null;

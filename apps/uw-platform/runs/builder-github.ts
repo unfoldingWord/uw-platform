@@ -37,7 +37,7 @@ function builds(scene: RunScene): string | null {
 export async function builderAccess(
   deps: RunDeps,
   scene: RunScene,
-  step: 'scout' | 'work',
+  step: 'scout' | 'plan' | 'work',
 ): Promise<BuilderAccess> {
   const repository = step === 'work' ? builds(scene) : null;
   if (repository === null) return none;

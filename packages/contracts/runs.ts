@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { findingWeightSchema, reviewVerdictSchema } from './closed-sets.ts';
 import { verbNameSchema } from './verb-names.ts';
 
-export const runStepSchema = z.enum(['read', 'scout', 'work', 'submit']);
+export const runStepSchema = z.enum(['read', 'scout', 'plan', 'work', 'submit']);
 
 export const providerIdSchema = z.string().regex(/^[a-z0-9._-]{1,64}$/);
 export type ProviderId = z.infer<typeof providerIdSchema>;

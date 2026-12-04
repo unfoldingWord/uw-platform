@@ -23,6 +23,7 @@ import { parentRefusal } from './parents.ts';
 import { embedsItself, rebuildLinks, resolveBody } from './links.ts';
 import { provenanceOf, type ExternalWriter } from './provenance.ts';
 import { REPLAY_INDEX, replayOf } from './replay.ts';
+import { isPlan, planFixed } from './plan-fixed.ts';
 import { isTranscript, refusedTranscriptChange, transcriptFixed } from './transcript-fixed.ts';
 import { checkFrontmatter } from './validate.ts';
 
@@ -198,6 +199,7 @@ export function createPage(
 function reservedType(type: string): PageRefusal | null {
   if (type === ISSUE_MIRROR) return issueMirror;
   if (isTranscript(type)) return transcriptFixed;
+  if (isPlan(type)) return planFixed;
   return writtenByItsRow(type) ? collectionRow : null;
 }
 
@@ -470,6 +472,7 @@ export function ordinaryEditStatus(
     const wanted = requested(stored);
     if (stored.type === ISSUE_MIRROR) return issueMirror;
     if (isTranscript(stored.type)) return transcriptFixed;
+    if (isPlan(stored.type)) return planFixed;
     if (actor.kind !== 'person' && isGatedType(stored.type)) return gatedForAgents;
     if (returnsToSuggested(stored.type, stored.status, wanted)) return 'suggested';
     return activates(stored.type, stored.status, wanted) ? activationRequired : wanted;

@@ -66,6 +66,7 @@ export function ItemHistory(props: {
       <Timeline
         events={ofKind(play.events, kind)}
         learnings={new Map(Object.entries(play.learnings))}
+        plans={new Map(Object.entries(play.plans))}
         personaPages={new Map(Object.entries(play.personaPages))}
         holding={props.holding}
       />

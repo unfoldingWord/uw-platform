@@ -2,7 +2,7 @@ import type { CapabilityWord, ItemState } from '@uw/contracts';
 import { refused, type Refused } from '../outcome.ts';
 
 export const SCOUT_STAGE = 'scope';
-const PLAN_STAGE = 'plan';
+export const PLAN_STAGE = 'plan';
 
 export type StageWork = 'scout' | 'plan' | 'work' | 'review' | 'fix';
 
@@ -15,7 +15,13 @@ export function stageStepOf(capability: CapabilityWord, stageKey: string): Stage
   return 'work';
 }
 
-export function scoutRefusal(step: string, item: Pick<ItemState, 'stageKey'>): Refused | null {
-  if (step !== 'scout' || item.stageKey === SCOUT_STAGE) return null;
-  return refused('not_permitted', { why: 'scout_outside_scope' });
+const stepStages: ReadonlyMap<string, { readonly stage: string; readonly why: string }> = new Map([
+  ['scout', { stage: SCOUT_STAGE, why: 'scout_outside_scope' }],
+  ['plan', { stage: PLAN_STAGE, why: 'plan_outside_plan' }],
+]);
+
+export function stepStageRefusal(step: string, item: Pick<ItemState, 'stageKey'>): Refused | null {
+  const owned = stepStages.get(step);
+  if (owned === undefined || item.stageKey === owned.stage) return null;
+  return refused('not_permitted', { why: owned.why });
 }

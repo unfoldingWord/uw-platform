@@ -20,6 +20,7 @@ const commentNames = new Set([
   'zulip_topic_linked',
   'learning_attached',
   'nothing_learned',
+  'plan_attached',
 ]);
 const leaseNames = new Set(['item_claimed', 'item_released', 'lease_renewed', 'lease_expired']);
 
@@ -79,6 +80,7 @@ function daysOf(events: readonly HarnessEvent[]): readonly Day[] {
 export function Timeline(props: {
   readonly events: readonly HarnessEvent[];
   readonly learnings: ReadonlyMap<string, Label>;
+  readonly plans: ReadonlyMap<string, string>;
   readonly personaPages: ReadonlyMap<string, string>;
   readonly holding: Holding;
 }) {
@@ -92,6 +94,7 @@ export function Timeline(props: {
               <PlayRow
                 event={event}
                 learnings={props.learnings}
+                plans={props.plans}
                 personaPages={props.personaPages}
                 holding={props.holding}
                 dot={<Dot kind={kindOf(event.name)} />}

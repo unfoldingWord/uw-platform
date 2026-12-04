@@ -56,6 +56,7 @@ export const typeWords: Readonly<Record<PageType, string>> = {
   meeting: 'Meeting',
   transcript: 'Transcript',
   intake: 'Intake item',
+  plan: 'Plan',
 };
 
 const BACK = /^\/harnesses\/[0-9a-f-]{36}\/controls$/;

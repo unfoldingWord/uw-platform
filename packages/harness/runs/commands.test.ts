@@ -17,6 +17,11 @@ const hostCalls: Readonly<Record<string, HostCall>> = {
   fail: (commands, caller) =>
     commands.fail(caller, runId, { step: 'work', why: 'retries_exhausted', detail: '\u0000' }),
   holdPremise: (commands, caller) => commands.holdPremise(caller, runId, { reason: '' }),
+  verifyPremise: (commands, caller) => commands.verifyPremise(caller, runId, { reason: 'r' }),
+  attachPlan: (commands, caller) =>
+    commands.attachPlan(caller, runId, {
+      report: { changes: 'c', files: ['f'], proof: 'p', riskTier: 'low', riskDomains: [] },
+    }),
   halt: (commands, caller) => commands.halt(caller, runId, 'lease_expired'),
   beat: (commands, caller) => commands.beat(caller, { limit: 0 }),
   reviewDiff: (commands, caller) => commands.reviewDiff(caller, runId),

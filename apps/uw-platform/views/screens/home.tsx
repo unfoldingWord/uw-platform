@@ -48,6 +48,8 @@ function handOffText(why: HandOffReason, rounds: number | null): string {
       return 'because an engine refused it';
     case 'review_unreadable':
       return 'because its review could not be read';
+    case 'plan_unreadable':
+      return 'because its plan could not be read';
   }
 }
 

@@ -162,6 +162,17 @@ export type PersonaActivation = {
   readonly traceId: string;
 };
 export type PageTitle = { readonly id: string; readonly title: string };
+export type PlanWrite = {
+  readonly pageId: string;
+  readonly itemId: string;
+  readonly jdArea: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly frontmatter: Readonly<Record<string, unknown>>;
+  readonly bodyMd: string;
+  readonly editSource: Identity;
+  readonly traceId: string;
+};
 export type PagesGateway = {
   readonly read: {
     facts(pageIds: readonly string[]): Promise<readonly PageFacts[]>;
@@ -171,8 +182,12 @@ export type PagesGateway = {
     skillsFor(jdArea: string): Promise<readonly PageTitle[]>;
     personasOf(harnessId: string): Promise<readonly PageFacts[]>;
     ledgerFor(itemId: string): Promise<PageFacts | null>;
+    planFor(itemId: string): Promise<PageFacts | null>;
   };
-  readonly write: { activatePersona(activation: PersonaActivation): Promise<PageFacts | null> };
+  readonly write: {
+    activatePersona(activation: PersonaActivation): Promise<PageFacts | null>;
+    writePlan(plan: PlanWrite): Promise<PageFacts>;
+  };
 };
 export type PersonaRow = {
   readonly identity: Identity;

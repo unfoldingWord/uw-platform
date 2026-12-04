@@ -3,7 +3,7 @@ import { deviceOwnerSegment, type EvidenceLabel as Label, type HarnessEvent } fr
 import { formatInstant } from '@uw/core/dates';
 import { EvidenceLabel } from '@uw/ui/components/evidence-label.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
-import { personaPath } from './paths.ts';
+import { pagePath, personaPath } from './paths.ts';
 import type { Holding } from './holder.tsx';
 import { evidenceOf } from './play-evidence.ts';
 import { Person, personIdOf, shownIdentity, Who } from './person.tsx';
@@ -21,6 +21,26 @@ function Learning(props: {
   const label = typeof pageId === 'string' ? props.learnings.get(pageId) : undefined;
   if (label === undefined) return <p class="m-0 text-sm text-text-3">A learning you cannot read</p>;
   return <EvidenceLabel label={label} showDefinition />;
+}
+
+const focus = 'outline-offset-2 outline-accent-text focus-visible:outline-2';
+
+function Plan(props: {
+  readonly event: HarnessEvent;
+  readonly plans: ReadonlyMap<string, string>;
+}) {
+  const pageId = props.event.evidence['pageId'];
+  const title = typeof pageId === 'string' ? props.plans.get(pageId) : undefined;
+  if (typeof pageId !== 'string' || title === undefined) {
+    return <p class="m-0 text-sm text-text-3">A plan you cannot read</p>;
+  }
+  return (
+    <p class="m-0 text-sm">
+      <a href={pagePath(pageId)} class={`text-accent-text underline ${focus}`}>
+        {title}
+      </a>
+    </p>
+  );
 }
 
 function FactValue(props: {
@@ -75,18 +95,20 @@ function Comment(props: { readonly event: HarnessEvent; readonly holding: Holdin
 function Detail(props: {
   readonly event: HarnessEvent;
   readonly learnings: ReadonlyMap<string, Label>;
+  readonly plans: ReadonlyMap<string, string>;
   readonly holding: Holding;
 }) {
   if (props.event.name === 'learning_attached') {
     return <Learning event={props.event} learnings={props.learnings} />;
+  }
+  if (props.event.name === 'plan_attached') {
+    return <Plan event={props.event} plans={props.plans} />;
   }
   if (props.event.name === 'comment_recorded') {
     return <Comment event={props.event} holding={props.holding} />;
   }
   return <Evidence event={props.event} holding={props.holding} />;
 }
-
-const focus = 'outline-offset-2 outline-accent-text focus-visible:outline-2';
 
 function Actor(props: {
   readonly actor: string;
@@ -108,6 +130,7 @@ function Actor(props: {
 export function PlayRow(props: {
   readonly event: HarnessEvent;
   readonly learnings: ReadonlyMap<string, Label>;
+  readonly plans: ReadonlyMap<string, string>;
   readonly personaPages: ReadonlyMap<string, string>;
   readonly holding: Holding;
   readonly dot?: Child | undefined;
@@ -127,7 +150,12 @@ export function PlayRow(props: {
           />
           <span class="text-sm text-text-3">{hostOf(event.actor)}</span>
         </div>
-        <Detail event={event} learnings={props.learnings} holding={props.holding} />
+        <Detail
+          event={event}
+          learnings={props.learnings}
+          plans={props.plans}
+          holding={props.holding}
+        />
       </div>
     </li>
   );

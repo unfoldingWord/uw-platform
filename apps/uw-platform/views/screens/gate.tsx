@@ -7,6 +7,7 @@ import type { AppEnv } from '../../deps.ts';
 import { showsDecisions } from '../parts/decider.ts';
 import { renderScreen, screenKernel, screenRefusal, type ScreenKernel } from '../parts/frame.tsx';
 import { GatePanel, type PanelGate } from '../parts/gate-panel.tsx';
+import { GatePlan, shownPlan, type ShownPlan } from '../parts/gate-plan.tsx';
 import { idParam } from '../parts/params.ts';
 import { gatePath, itemPath, queuePath, waitingPath } from '../parts/paths.ts';
 import { notFound } from './not-found.tsx';
@@ -60,6 +61,7 @@ function GateBody(props: {
   readonly gate: PanelGate;
   readonly notice: string | null;
   readonly rows: readonly GateRow[];
+  readonly plan: ShownPlan | null;
   readonly at: Date;
 }) {
   const { scene, gate, notice, rows } = props;
@@ -77,6 +79,7 @@ function GateBody(props: {
       railOnPhone={false}
     >
       {notice === null ? null : <Note>{notice}</Note>}
+      {props.plan === null ? null : <GatePlan plan={props.plan} />}
       <GatePanel gate={notice === null ? gate : { ...gate, decides: false }} />
       <p class="m-0">
         <a href={itemPath(harness.id, item.itemId)} class={`text-accent-text underline ${focus}`}>
@@ -85,6 +88,12 @@ function GateBody(props: {
       </p>
     </DocumentShape>
   );
+}
+
+function planOf(c: Context<AppEnv>, screen: ScreenKernel, itemId: string) {
+  const database = c.get('database');
+  if (database === null) return Promise.resolve(null);
+  return shownPlan({ db: database.db, actor: screen.caller.actor, at: screen.at }, itemId);
 }
 
 export async function gateScreen(c: Context<AppEnv>): Promise<Response> {
@@ -103,6 +112,7 @@ export async function gateScreen(c: Context<AppEnv>): Promise<Response> {
   const notice = await noticeOf(screen, scene, gate);
   const input = { harnessId: harness.id };
   const { rows } = await screen.kernel.views.workflowGates(screen.caller, input, read);
+  const plan = await planOf(c, screen, item.itemId);
   const spec = {
     title: `${item.title} ${pageNames.gate}`,
     current: gatePath(harness.id, item.itemId),
@@ -121,6 +131,6 @@ export async function gateScreen(c: Context<AppEnv>): Promise<Response> {
   return renderScreen(
     c,
     spec,
-    <GateBody scene={scene} gate={gate} notice={notice} rows={rows} at={screen.at} />,
+    <GateBody scene={scene} gate={gate} notice={notice} rows={rows} plan={plan} at={screen.at} />,
   );
 }

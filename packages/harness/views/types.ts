@@ -157,6 +157,7 @@ export type PlayByPlay = {
   readonly events: readonly HarnessEvent[];
   readonly next: number | null;
   readonly learnings: Readonly<Record<string, EvidenceLabel>>;
+  readonly plans: Readonly<Record<string, string>>;
   readonly personaPages: Readonly<Record<string, string>>;
   readonly holder: Holder | null;
 };

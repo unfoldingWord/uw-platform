@@ -1,5 +1,6 @@
 import {
   declarationInstructions,
+  planInstructions,
   promptText,
   renderUntrusted,
   scoutInstructions,
@@ -12,6 +13,8 @@ import {
 export type PromptSource = {
   readonly title: PromptText;
   readonly context: UntrustedContent;
+  readonly plan: UntrustedContent | null;
+  readonly premise: UntrustedContent | null;
   readonly prompts: readonly string[];
   readonly related: readonly UntrustedContent[];
 };
@@ -36,6 +39,10 @@ function relatedLines(related: readonly UntrustedContent[]): readonly string[] {
   ];
 }
 
+function itemLines(heading: string, content: UntrustedContent | null): readonly string[] {
+  return content === null ? [] : ['', heading, renderUntrusted(content)];
+}
+
 function framed(source: PromptSource): readonly string[] {
   return [
     `Item: ${promptText(source.title)}`,
@@ -43,6 +50,8 @@ function framed(source: PromptSource): readonly string[] {
     'Context:',
     CONTEXT_ORDER,
     renderUntrusted(source.context),
+    ...itemLines("The scout's reason for going ahead with this item:", source.premise),
+    ...itemLines("The item's plan, written at Plan approved:", source.plan),
     ...relatedLines(source.related),
     ...promptLines(source.prompts),
   ];
@@ -61,11 +70,20 @@ export function scoutPrompt(source: PromptSource): string {
   ].join('\n');
 }
 
+export function planPrompt(source: PromptSource): string {
+  return [
+    ...framed(source),
+    '',
+    'Plan the work this item asks for. This run only writes the plan: change nothing.',
+    ...planInstructions(),
+  ].join('\n');
+}
+
 export function workPrompt(source: PromptSource): string {
   return [
     ...framed(source),
     '',
-    'Do the work this item asks for with the tools you hold.',
+    "Do the work this item asks for with the tools you hold, following the item's plan when there is one.",
     '',
     'When you open the pull request:',
     ...declarationInstructions(),

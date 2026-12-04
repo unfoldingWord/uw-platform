@@ -144,6 +144,8 @@ export const verbIo = {
           learnings: z.array(z.uuid()).max(20),
         }),
       ),
+      plan: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
+      premise: z.object({ reason: z.string().min(1).max(200), at: z.iso.datetime() }).nullable(),
       policies: z.array(
         z.object({
           page: pageSummary,

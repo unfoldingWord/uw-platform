@@ -14,6 +14,7 @@ import { measureFrontmatterSchema } from './measures.ts';
 import { isCollectionPageType, pageTypes } from './pages.ts';
 import { impactStoryFrontmatterSchema } from './stories.ts';
 import { intakeFrontmatterSchema } from './comms.ts';
+import { planFrontmatterSchema } from './plans.ts';
 import { meetingFrontmatterSchema, transcriptFrontmatterSchema } from './meetings.ts';
 
 const persona = {
@@ -39,7 +40,7 @@ describe('FD-9 the page-type registry', () => {
   });
 
   it('ADR 0036 registers resource, measure and dashboard, a resource as a collection row', () => {
-    expect(pageTypes.slice(-8, -5)).toEqual(['resource', 'measure', 'dashboard']);
+    expect(pageTypes.slice(-9, -6)).toEqual(['resource', 'measure', 'dashboard']);
     expect(isCollectionPageType('resource')).toBe(true);
     expect(isCollectionPageType('measure')).toBe(false);
     expect(pageTypeDefinition('measure')?.frontmatter).toBe(measureFrontmatterSchema);
@@ -47,7 +48,7 @@ describe('FD-9 the page-type registry', () => {
   });
 
   it('#201 registers impact_story after dashboard, never offline, its edits by an agent held as suggestions', () => {
-    expect(pageTypes.at(-5)).toBe('impact_story');
+    expect(pageTypes.at(-6)).toBe('impact_story');
     expect(isCollectionPageType('impact_story')).toBe(false);
     expect(pageTypeDefinition('impact_story')).toMatchObject({
       frontmatter: impactStoryFrontmatterSchema,
@@ -74,8 +75,8 @@ describe('FD-9 the page-type registry', () => {
 });
 
 describe('#254 the comms page types', () => {
-  it('#254 registers meeting, transcript and intake last, a transcript never offline and never agent-suggested', () => {
-    expect(pageTypes.slice(-3)).toEqual(['meeting', 'transcript', 'intake']);
+  it('#254 registers meeting, transcript and intake before plan, a transcript never offline and never agent-suggested', () => {
+    expect(pageTypes.slice(-4, -1)).toEqual(['meeting', 'transcript', 'intake']);
     expect(pageTypeDefinition('meeting')).toMatchObject({
       frontmatter: meetingFrontmatterSchema,
       classification: 'internal',
@@ -92,6 +93,20 @@ describe('#254 the comms page types', () => {
       offlineEligibility: 'sync',
     });
     expect(['meeting', 'transcript', 'intake'].filter(isCollectionPageType)).toEqual([]);
+  });
+});
+
+describe('PE-11 the plan page type', () => {
+  it('registers plan last, an internal page that syncs and is never agent-suggested', () => {
+    expect(pageTypes.at(-1)).toBe('plan');
+    expect(isCollectionPageType('plan')).toBe(false);
+    const definition = pageTypeDefinition('plan');
+    expect(definition).toMatchObject({
+      frontmatter: planFrontmatterSchema,
+      classification: 'internal',
+      offlineEligibility: 'sync',
+    });
+    expect(definition?.agentSuggests).toBeUndefined();
   });
 });
 

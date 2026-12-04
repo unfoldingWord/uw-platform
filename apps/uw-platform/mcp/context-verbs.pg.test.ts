@@ -29,11 +29,14 @@ import {
 } from '../testing/context-rig.ts';
 
 const uuid = (): string => crypto.randomUUID();
+const unrecorded = { ledger: null, plan: null, premise: null };
 const formats = {
   declaration: declarationInstructions().join('\n'),
   ledger: ledgerInstructions().join('\n'),
 };
 const ledgerPage = '00000000-0000-4000-8000-0000000019e1';
+const planPage = '00000000-0000-4000-8000-0000000019f1';
+const hiddenPlan = '00000000-0000-4000-8000-0000000019f2';
 const confirmer = `human:${EDITOR.id}`;
 
 function ledgerEntry(id: string, label: string, confirmedBy: string | null = null) {
@@ -77,7 +80,7 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
-        ledger: null,
+        ...unrecorded,
         formats,
       });
     });
@@ -139,7 +142,7 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
-        ledger: null,
+        ...unrecorded,
         formats,
       });
     });
@@ -154,7 +157,7 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
-        ledger: null,
+        ...unrecorded,
         formats,
       });
     });
@@ -210,6 +213,43 @@ describe.skipIf(!testServer)('PE-19 resolve_context answers the item ledger', ()
         asOf: '2026-12-01',
       })),
     });
+  });
+});
+
+describe.skipIf(!testServer)('PE-11 resolve_context answers the item plan', () => {
+  const rig = freshRig();
+
+  it('PE-11 answers the live plan whose item is this one, only to a caller who may read it', async () => {
+    const r = rig();
+    const itemId = r.packageItems.bare;
+    const [otherItem] = r.itemIds;
+    const reader = await viewer(r, VIEWER_80);
+    expect((await reader('resolve_context', { itemId }))['plan']).toBeNull();
+    const frontmatter = (item: string) => ({
+      item,
+      risk_tier: 'low',
+      risk_domains: [],
+      files: ['apps/run-host.ts'],
+    });
+    const bodyMd = '## What will change\n\nWire the run host.\n';
+    await seedPage(
+      r.db,
+      page(planPage, { type: 'plan', frontmatter: frontmatter(itemId), bodyMd }),
+    );
+    await seedPage(
+      r.db,
+      page(hiddenPlan, {
+        type: 'plan',
+        jdArea: '30-39',
+        frontmatter: frontmatter(otherItem ?? ''),
+        bodyMd,
+      }),
+    );
+    expect((await reader('resolve_context', { itemId }))['plan']).toEqual({
+      ...summary(planPage, 'plan'),
+      bodyMd,
+    });
+    expect((await reader('resolve_context', { itemId: otherItem }))['plan']).toBeNull();
   });
 });
 

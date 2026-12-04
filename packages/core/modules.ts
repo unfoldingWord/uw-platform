@@ -143,6 +143,7 @@ export const modules = [
       'platform',
       'decision',
       'evidence_ledger',
+      'plan',
     ],
     mcp_tools: [
       'search_pages',
