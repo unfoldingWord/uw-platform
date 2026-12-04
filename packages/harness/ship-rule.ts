@@ -13,26 +13,30 @@ import { approverCovers } from './risk/domain-grants.ts';
 type Predicate = (input: ShipRuleInput) => boolean;
 type Check = ShipRuleInput['checks'][number];
 
+type HeadInput = Pick<ShipRuleInput, 'pullRequest' | 'carries'>;
+export type ChecksInput = Pick<ShipRuleInput, 'pullRequest' | 'checks' | 'requiredChecks'>;
+export type ApprovalsInput = HeadInput & Pick<ShipRuleInput, 'approvals' | 'override'>;
+
 export type CountedApproval = {
   readonly reviewer: string;
   readonly commit: string;
   readonly head: string;
 };
 
-function headOf(input: ShipRuleInput): string | null {
+function headOf(input: Pick<ShipRuleInput, 'pullRequest'>): string | null {
   return input.pullRequest === null ? null : input.pullRequest.head;
 }
 
-function countsOnHead(input: ShipRuleInput, commit: string): boolean {
+function countsOnHead(input: HeadInput, commit: string): boolean {
   const head = headOf(input);
   return head !== null && (commit === head || input.carries.includes(commit));
 }
 
-function approvalsOnHead(input: ShipRuleInput): ShipRuleInput['approvals'] {
+function approvalsOnHead(input: ApprovalsInput): ShipRuleInput['approvals'] {
   return input.approvals.filter((approval) => countsOnHead(input, approval.commit));
 }
 
-function providersByReviewer(input: ShipRuleInput): ReadonlyMap<string, ReadonlySet<string>> {
+function providersByReviewer(input: ApprovalsInput): ReadonlyMap<string, ReadonlySet<string>> {
   const byReviewer = new Map<string, Set<string>>();
   for (const approval of approvalsOnHead(input)) {
     const reviewer = normalisedIdentifier(approval.reviewer);
@@ -45,7 +49,7 @@ function providersByReviewer(input: ShipRuleInput): ReadonlyMap<string, Readonly
   return byReviewer;
 }
 
-function reviewersOnHead(input: ShipRuleInput): number {
+function reviewersOnHead(input: ApprovalsInput): number {
   return providersByReviewer(input).size;
 }
 
@@ -70,7 +74,7 @@ function headMismatch(input: ShipRuleInput): boolean {
   return input.expectedHead === null || !countsOnHead(input, input.expectedHead);
 }
 
-function checksOnHead(input: ShipRuleInput, head: string): readonly Check[] {
+function checksOnHead(input: ChecksInput, head: string): readonly Check[] {
   return input.checks.filter((check) => check.headSha === head);
 }
 
@@ -78,7 +82,7 @@ function isRequired(check: Check, required: RequiredCheck): boolean {
   return check.name === required.name && check.app === required.app;
 }
 
-function checksNotGreen(input: ShipRuleInput): boolean {
+export function checksNotGreen(input: ChecksInput): boolean {
   const head = headOf(input);
   if (head === null) return true;
   const onHead = checksOnHead(input, head);
@@ -90,7 +94,7 @@ function checksNotGreen(input: ShipRuleInput): boolean {
   );
 }
 
-function requiredCheckNeverRan(input: ShipRuleInput): boolean {
+export function requiredCheckNeverRan(input: ChecksInput): boolean {
   const head = headOf(input);
   if (head === null) return false;
   const onHead = checksOnHead(input, head);
@@ -126,7 +130,7 @@ function harnessFrozen(input: ShipRuleInput): boolean {
   return input.frozen;
 }
 
-function noReviewerApproval(input: ShipRuleInput): boolean {
+export function noReviewerApproval(input: ApprovalsInput): boolean {
   return !input.override && reviewersOnHead(input) === 0;
 }
 

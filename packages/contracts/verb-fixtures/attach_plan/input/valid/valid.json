@@ -1,0 +1,11 @@
+{
+  "itemId": "00000000-0000-4000-8000-000000000002",
+  "runId": "00000000-0000-4000-8000-000000000006",
+  "plan": {
+    "changes": "Retry the sync job when the remote answers 503.",
+    "files": ["apps/sync/job.ts"],
+    "proof": "A test that answers 503 twice and then 200 sees one synced job.",
+    "riskTier": "low",
+    "riskDomains": []
+  }
+}

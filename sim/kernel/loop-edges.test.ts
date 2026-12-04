@@ -37,7 +37,7 @@ function reasonOf(outcome: KernelOutcome<unknown>): string | null {
 async function inScene(work: (scene: Scene) => Promise<void>): Promise<void> {
   const world = await createWorld();
   try {
-    const { harness, admin } = await createSimHarness(world, software);
+    const { harness, admin } = await createSimHarness(world, software, { exitChecks: 'none' });
     await readSpend(world);
     const max = await simPerson(world, 6, [{ role: 'editor', ...area }]);
     await work({

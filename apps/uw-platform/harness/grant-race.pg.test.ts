@@ -4,7 +4,6 @@ import { createMigratedDatabase, testServer } from '@uw/db/test-database';
 import { seedGrant, seedPerson } from '@uw/db/test-seed';
 import { lockWaiters } from '@uw/db/store';
 import {
-  software,
   type Caller,
   type Clock,
   type Kernel,
@@ -15,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { revokeRole } from '../acl/grant-commands.ts';
 import { platformGrants } from '../ports/grants.ts';
 import { listForDispatch } from '../testing/dispatch.ts';
+import { rigSoftware } from '../testing/stage-results.ts';
 import { agentOf, fixedFacts, kernelOn, pausingGrants, personOn } from '../testing/kernel.ts';
 import { awaitBlocked } from '../../../packages/harness/port-contracts/lock-wait.ts';
 
@@ -119,7 +119,7 @@ async function parkAtShip(db: Database, kernel: Kernel, rowan: Principal): Promi
       harnessId,
       harnessKey: 'software',
       jdArea: '80-89',
-      template: software,
+      template: rigSoftware,
       repository: 'unfoldingWord/uw-platform',
       requiredChecks: [...defaultCiChecks],
     }),

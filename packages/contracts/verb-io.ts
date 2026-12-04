@@ -14,6 +14,8 @@ import { entityMeasureSchema, measureVerbIo } from './measure-verb-io.ts';
 import { fileContentTypes, fileSchema, MAX_AGENT_FILE_BASE64_LENGTH } from './page-reads.ts';
 import { pdfExportReplySchema, pdfTargetSchema } from './pdf-exports.ts';
 import { pullRequestRefSchema, stageKeySchema } from './harness.ts';
+import { planReportSchema } from './plans.ts';
+import { oneLineReasonSchema } from './reasons.ts';
 import { runStepCosts, runStepSchema } from './runs.ts';
 import { fullShaSchema } from './ship-rule.ts';
 import { renderChannelSchema } from './stories.ts';
@@ -262,6 +264,18 @@ export const verbIo = {
       ...runStepCosts,
     }),
     output: recordRunStepReplySchema,
+  },
+  record_premise: {
+    input: z.strictObject({
+      itemId: z.uuid(),
+      runId: z.uuid(),
+      reason: oneLineReasonSchema,
+    }),
+    output: z.object({ itemId: z.uuid() }),
+  },
+  attach_plan: {
+    input: z.strictObject({ itemId: z.uuid(), runId: z.uuid(), plan: planReportSchema }),
+    output: z.object({ itemId: z.uuid() }),
   },
   read_collection: {
     input: z.strictObject({ collection: collectionKeySchema }),

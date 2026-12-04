@@ -46,6 +46,7 @@ import {
   runStepCosts,
   runStepSchema,
 } from './runs.ts';
+import { oneLineReasonSchema } from './reasons.ts';
 import { shadowVerdictValueSchema } from './shadow.ts';
 import { fullShaSchema, riskDeclarationSchema, shipRefusalSchema } from './ship-rule.ts';
 import { submitToGateResultSchema } from './verb-io.ts';
@@ -90,10 +91,7 @@ const nonBlank = z
   .string()
   .max(2000)
   .refine((value) => value.trim().length > 0, 'a reason is not blank');
-const oneLine = z
-  .string()
-  .max(200)
-  .refine((value) => value.trim().length > 0 && !/[\r\n]/.test(value), 'one line of reason');
+const oneLine = oneLineReasonSchema;
 
 export const premiseSchema = z.enum(['holds', 'held']);
 export const premiseReportSchema = z.strictObject({ premise: premiseSchema, reason: oneLine });

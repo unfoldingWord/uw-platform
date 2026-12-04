@@ -26,7 +26,7 @@ export type RenewInput = { readonly itemId: string };
 export type SweepInput = { readonly limit: number };
 export type Swept = { readonly expired: readonly string[] };
 
-async function holderRefusal(
+export async function holderRefusal(
   tx: StoreTransaction,
   caller: Caller,
   item: ItemState,

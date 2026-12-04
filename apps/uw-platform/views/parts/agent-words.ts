@@ -70,6 +70,8 @@ export const actionGroups: readonly ActionGroup[] = [
         "The item then waits at the stage's exit rule.",
       ),
       action('record_run_step', 'Record what it did', 'Model, tokens and cost for each step.'),
+      action('record_premise', 'Confirm the premise holds', 'At Premise verified, with a reason.'),
+      action('attach_plan', 'Write the plan', 'At Plan approved, before the work starts.'),
     ],
   },
   {

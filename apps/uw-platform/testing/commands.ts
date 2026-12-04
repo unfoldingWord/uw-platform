@@ -14,13 +14,7 @@ import {
 import { createLogger } from '@uw/core/log';
 import type { Database } from '@uw/db/client';
 import { seedGrant, seedPerson, seedRevokedDefaultReading } from '@uw/db/test-seed';
-import {
-  software,
-  type Caller,
-  type EventPage,
-  type EventQuery,
-  type KernelOutcome,
-} from '@uw/harness';
+import { type Caller, type EventPage, type EventQuery, type KernelOutcome } from '@uw/harness';
 import { createApp } from '../app.tsx';
 import type { DatabaseHandle } from '../database.ts';
 import { createAccessFixture, fixtureAccessEnv, type AccessFixture } from './access-keys.ts';
@@ -34,6 +28,7 @@ import { commandRegistry } from '../commands/registry.ts';
 import { hubNotWired } from '../ports/hub.not-wired.ts';
 import { notifierNotWired } from '../ports/notifier.not-wired.ts';
 import { runsNotWired } from '../ports/runs.not-wired.ts';
+import { rigSoftware } from './stage-results.ts';
 
 const ROWAN = 'rowan.test@unfoldingword.org';
 const ROWAN_ID = '00000000-0000-4000-8000-000000000001';
@@ -204,7 +199,7 @@ async function activated(db: Database, harnessKey: string, repository: string): 
       harnessId,
       harnessKey,
       jdArea: AREA,
-      template: software,
+      template: rigSoftware,
       repository,
       requiredChecks: defaultCiChecks,
     }),

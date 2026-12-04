@@ -39,6 +39,7 @@ import { searchPagesVerb } from './search-pages.ts';
 import { listMeetingsVerb } from './list-meetings.ts';
 import { listStoriesVerb } from './list-stories.ts';
 import { addStoryExpressionVerb, readStoryVerb, updateStoryExpressionVerb } from './stories.ts';
+import { attachPlanVerb, recordPremiseVerb } from './stage-results.ts';
 import { submitToGate } from './submit-to-gate.ts';
 import { writePageVerb } from './write-page.ts';
 
@@ -47,6 +48,8 @@ const handlers: readonly VerbHandler[] = [
   claimItem,
   submitToGate,
   recordRunStep,
+  recordPremiseVerb,
+  attachPlanVerb,
   getHealth,
   searchPagesVerb,
   readPageVerb,

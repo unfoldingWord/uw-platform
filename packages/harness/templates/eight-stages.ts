@@ -50,17 +50,21 @@ function rowsFor(titles: Titles): readonly Row[] {
   ];
 }
 
+export type StageChecks = Readonly<Partial<Record<string, readonly string[]>>>;
+
 export function eightStages(
   key: string,
   title: string,
   titles: Titles,
   shipConnector: Connector,
+  checks: StageChecks = {},
 ): Template {
   return {
     key,
     title,
     stages: rowsFor(titles).map((row, index) => ({
       ...row,
+      validators: checks[row.key] ?? row.validators,
       position: (index + 1) * 10,
       connector: row.key === 'ship' ? shipConnector : 'none',
       wipLimit: 3,

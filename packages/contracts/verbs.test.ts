@@ -83,6 +83,8 @@ const firstVerbs = [
   'claim_item',
   'submit_to_gate',
   'record_run_step',
+  'record_premise',
+  'attach_plan',
   'get_health',
   'set_reminder',
   'cancel_reminder',
@@ -100,7 +102,7 @@ const firstVerbs = [
 ];
 
 describe('CT-2 the verb registry', () => {
-  it('registers the thirteen verbs of PRD section 8.2, attach_file, render_pdf, the four collection verbs, the thirteen assistant verbs, the seven measure verbs, render_chart, the four story verbs and the eight comms verbs', () => {
+  it('registers the thirteen verbs of PRD section 8.2, record_premise and attach_plan, attach_file, render_pdf, the four collection verbs, the thirteen assistant verbs, the seven measure verbs, render_chart, the four story verbs and the eight comms verbs', () => {
     expect(names()).toEqual([...firstVerbs, ...measureAndChartVerbs, ...storyVerbs, ...commsVerbs]);
     expect(names()).toEqual([...verbNames]);
   });
@@ -309,7 +311,7 @@ describe('CT-2 the verb manifest is contract data', () => {
   it('is plain JSON-serialisable contract data', () => {
     const manifest = verbManifest();
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
-    expect(manifest).toHaveLength(52);
+    expect(manifest).toHaveLength(54);
   });
 
   it('serialises the registry with its Zod schemas stripped', () => {

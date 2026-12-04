@@ -8,9 +8,10 @@ import {
   seedPerson,
   seedRunRow,
 } from '@uw/db/test-seed';
-import { software, type Clock, type Kernel, type Template } from '@uw/harness';
+import { type Clock, type Kernel, type Template } from '@uw/harness';
 import { accepted, callerOf } from './commands.ts';
 import { agentOf, kernelOn, personOn } from './kernel.ts';
+import { rigSoftware } from './stage-results.ts';
 
 const ROWAN_ID = '00000000-0000-4000-8000-000000000001';
 const ROWAN_EMAIL = 'rowan.test@unfoldingword.org';
@@ -57,7 +58,7 @@ async function seededPerson(
 export async function activatedHarness(
   kernel: Kernel,
   rowan: Principal,
-  template: Template = software,
+  template: Template = rigSoftware,
   harnessKey = 'software',
 ): Promise<string> {
   const harnessId = randomUUID();

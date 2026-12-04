@@ -21,7 +21,7 @@ type Cast = {
 const exitTo = (itemId: string, to: string) => ({ itemId, to, evidence: {}, change: null });
 
 async function cast(world: World): Promise<Cast> {
-  const { harness, admin } = await createSimHarness(world, software);
+  const { harness, admin } = await createSimHarness(world, software, { exitChecks: 'none' });
   const owner = await simPerson(world, 2, [
     { role: 'editor', scopeKind: 'jd_area', scopeArea: '80-89' },
   ]);
