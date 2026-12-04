@@ -256,6 +256,7 @@ async function afterPlan(flow: Flow, read: ReadDone): Promise<string> {
 async function afterRead(flow: Flow, plain: ReadDone): Promise<string> {
   if (plain.step === 'scout') return afterScout(flow, plain);
   if (plain.step === 'plan') return afterPlan(flow, plain);
+  if (plain.approved) return closeAfterSubmit(flow);
   const ready = await prepared(flow, plain);
   if (typeof ready === 'string') return ready;
   return afterWork(flow, ready.read, ready.diff);

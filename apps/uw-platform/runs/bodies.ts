@@ -58,6 +58,7 @@ export type ReadDone = ReadText & {
   readonly kind: 'read';
   readonly step: StageWork;
   readonly review: boolean;
+  readonly approved: boolean;
   readonly fix: boolean;
 };
 
@@ -196,6 +197,7 @@ export function readBody(deps: RunDeps, runId: string): Promise<ReadDone | Halte
       comments: [],
       step,
       review: step === 'review',
+      approved: step === 'review' && open.scene.approvedAtHead,
       fix: step === 'fix',
     };
   });
