@@ -80,7 +80,7 @@ async function checkedStage(rig: HostRig): Promise<void> {
   );
 }
 
-async function submitsAfterApproval(db: Database): Promise<void> {
+async function approvedAtCheck(db: Database): Promise<{ rig: HostRig; calls: Calls }> {
   const options = { engine: 'claude-messages', capability: 'review', stage: 'build' } as const;
   const rig = await hostRig(db, host, options);
   await onPullRequest(rig);
@@ -90,14 +90,23 @@ async function submitsAfterApproval(db: Database): Promise<void> {
   expect(await runOnce(rig, calls)).toBe('reviewed');
   expect(rig.reviews[0]).toMatchObject({ verdict: 'approve' });
   expect(calls.work).toBe(1);
+  return { rig, calls };
+}
+
+async function lastHeld(db: Database, rig: HostRig): Promise<unknown> {
+  const held = (await allEvents(db, rig.harnessId)).filter((e) => e.name === 'checks_failed');
+  return held.at(-1)?.evidence['failures'];
+}
+
+async function submitsAfterApproval(db: Database): Promise<void> {
+  const { rig, calls } = await approvedAtCheck(db);
 
   rig.facts =
     rig.facts === null ? null : { ...rig.facts, checks: ciOnHead(true), reviews: [approval] };
   expect(await runOnce(rig, calls)).toBe('submitted');
   expect(calls.work).toBe(1);
   expect(await itemRow(rig)).toMatchObject({ stageKey: 'check', gateStatus: 'checks_failed' });
-  const held = (await allEvents(db, rig.harnessId)).filter((e) => e.name === 'checks_failed');
-  expect(held.at(-1)?.evidence['failures']).toEqual(['checks_green: checks_pending']);
+  expect(await lastHeld(db, rig)).toEqual(['checks_green: checks_pending']);
 
   rig.facts = rig.facts === null ? null : { ...rig.facts, checks: ciOnHead(false) };
   expect(await runOnce(rig, calls)).toBe('submitted');
@@ -106,9 +115,31 @@ async function submitsAfterApproval(db: Database): Promise<void> {
   expect(await itemRow(rig)).toMatchObject({ stageKey: 'ship' });
 }
 
+async function reviewsAgainAfterDismissal(db: Database): Promise<void> {
+  const { rig, calls } = await approvedAtCheck(db);
+  rig.facts = rig.facts === null ? null : { ...rig.facts, checks: ciOnHead(false), reviews: [] };
+  expect(await runOnce(rig, calls)).toBe('submitted');
+  expect(calls.work).toBe(1);
+  expect(await lastHeld(db, rig)).toEqual(['reviewer_approved_head: no_reviewer_approval']);
+
+  expect(await runOnce(rig, calls)).toBe('reviewed');
+  expect(calls.work).toBe(2);
+  expect(rig.reviews).toHaveLength(2);
+
+  rig.facts = rig.facts === null ? null : { ...rig.facts, reviews: [approval] };
+  expect(await runOnce(rig, calls)).toBe('submitted');
+  expect(calls.work).toBe(2);
+  expect(await itemRow(rig)).toMatchObject({ stageKey: 'ship' });
+}
+
 describe('PE-10 the hosted Reviewer submits CI and review verdict once it has approved the head', () => {
   it.skipIf(!testServer)(
     'submits without reviewing again, is held while CI runs, and reaches Ship once CI is green',
     () => withAppDatabase(submitsAfterApproval),
+  );
+
+  it.skipIf(!testServer)(
+    'reviews again when its approval was dismissed on GitHub, then submits the new approval',
+    () => withAppDatabase(reviewsAgainAfterDismissal),
   );
 });

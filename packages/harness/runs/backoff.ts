@@ -60,8 +60,20 @@ export function backingOff(events: readonly HarnessEvent[], persona: Identity, a
 
 const reviewed: ReadonlySet<unknown> = new Set(['review_posted', 'review_withheld']);
 
+const APPROVAL_GONE = 'reviewer_approved_head: no_reviewer_approval';
+
+function approvalGone(event: HarnessEvent, persona: Identity): boolean {
+  const failures = event.evidence['failures'];
+  return (
+    event.name === 'checks_failed' &&
+    event.actor === persona &&
+    Array.isArray(failures) &&
+    failures.includes(APPROVAL_GONE)
+  );
+}
+
 function reviewedNext(done: boolean, event: HarnessEvent, persona: Identity): boolean {
-  if (setsHead(event)) return false;
+  if (setsHead(event) || approvalGone(event, persona)) return false;
   if (event.actor !== persona || event.name !== 'run_completed') return done;
   return done || reviewed.has(event.evidence['result']);
 }
@@ -78,7 +90,7 @@ function verdictOf(event: HarnessEvent): unknown {
 }
 
 function approvedNext(approved: boolean, event: HarnessEvent, persona: Identity): boolean {
-  if (setsHead(event)) return false;
+  if (setsHead(event) || approvalGone(event, persona)) return false;
   if (event.actor !== persona || event.name !== 'run_completed') return approved;
   if (event.evidence['result'] !== 'review_posted') return approved;
   return verdictOf(event) === 'approve';

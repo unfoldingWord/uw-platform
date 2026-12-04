@@ -61,6 +61,18 @@ describe('PE-10 the Reviewer comes back to submit a head it approved', () => {
     expect(reviewedAtHead([posted('approve')], reviewer)).toBe(true);
   });
 
+  it('reviews again once its own submit finds the approval gone, as after a dismissal on GitHub', () => {
+    const dismissed = event('checks_failed', reviewer, {
+      stage: 'check',
+      failures: ['reviewer_approved_head: no_reviewer_approval'],
+    });
+    expect(approvedAtHead([posted('approve'), dismissed], reviewer)).toBe(false);
+    expect(reviewedAtHead([posted('approve'), dismissed], reviewer)).toBe(false);
+    const pending = heldAtCheck[0];
+    if (pending === undefined) throw new Error('no held event');
+    expect(approvedAtHead([posted('approve'), pending], reviewer)).toBe(true);
+  });
+
   it('forgets the approval once a new head is pushed', () => {
     expect(approvedAtHead([posted('approve'), newHead], reviewer)).toBe(false);
   });
