@@ -6,7 +6,10 @@ import { platformPageSlug } from '@uw/contracts';
 import type { Database } from '@uw/db/client';
 import { pages, pageVersions } from '@uw/db/schema';
 import { seedPlatformPage } from '@uw/db/test-seed';
-import { kernelOn } from '../testing/kernel.ts';
+import { capabilitiesOn } from '../pages/capabilities.ts';
+import { confirmPage } from '../pages/confirm.ts';
+import { createPage, readPage, updatePage } from '../pages/store.ts';
+import { kernelOn, personOn } from '../testing/kernel.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import {
   accepted,
@@ -158,6 +161,70 @@ async function controlsLinkASuggestedList(db: Database): Promise<void> {
   expect(document.querySelector(`a[href="/pages/${page?.id ?? ''}"]`)).not.toBeNull();
 }
 
+type Editor = Awaited<ReturnType<typeof personOn>>;
+type PlatformRow = NonNullable<Awaited<ReturnType<typeof platformPage>>>;
+
+function editorCreates(db: Database, editor: Editor, at: Date) {
+  const command = {
+    command: 'create_page' as const,
+    requestId: randomUUID(),
+    pageId: randomUUID(),
+    type: 'platform',
+    jdArea: AREA,
+    slug: platformPageSlug,
+    title: 'Platform',
+    parentId: null,
+    frontmatter: { dispatch_allowed: [REPOSITORY] },
+    bodyMd: 'Listed by an editor.',
+    status: 'suggested' as const,
+  };
+  return createPage(db, editor, command, randomUUID(), at);
+}
+
+function editorSaves(db: Database, editor: Editor, page: PlatformRow, at: Date) {
+  const command = {
+    command: 'update_page' as const,
+    requestId: randomUUID(),
+    pageId: page.id,
+    expectedVersion: page.version,
+    slug: page.slug,
+    title: page.title,
+    parentId: null,
+    frontmatter: { dispatch_allowed: [REPOSITORY, OTHER] },
+    bodyMd: page.bodyMd,
+    status: 'active' as const,
+  };
+  return updatePage(db, editor, command, randomUUID(), at);
+}
+
+function editorConfirms(db: Database, editor: Editor, page: PlatformRow, at: Date) {
+  const command = {
+    command: 'confirm_page' as const,
+    requestId: randomUUID(),
+    pageId: page.id,
+    expectedVersion: page.version,
+  };
+  return confirmPage(db, editor, command, randomUUID(), at);
+}
+
+async function editorCannotUseThePageApi(db: Database): Promise<void> {
+  const scene = await withoutList(db);
+  const at = new Date();
+  const editor = await personOn(db, scene.editor.id, scene.editor.email, at);
+  const notPermitted = { ok: false, reason: 'not_permitted' };
+  expect(await editorCreates(db, editor, at)).toMatchObject(notPermitted);
+  await allow(db, scene.harnessId, true);
+  const page = await platformPage(db);
+  if (page === undefined) throw new Error('the switch made no platform page');
+  expect(await editorSaves(db, editor, page, at)).toMatchObject(notPermitted);
+  const shown = await readPage(db, editor, page.id, at);
+  if (shown === null) throw new Error('the editor cannot read the platform page');
+  expect(capabilitiesOn(editor, shown, at)).toMatchObject({ canEdit: false, canRetire: false });
+  await db.update(pages).set({ status: 'suggested' }).where(platformRow);
+  expect(await editorConfirms(db, editor, page, at)).toMatchObject(notPermitted);
+  expect((await platformPage(db))?.frontmatter).toEqual({ dispatch_allowed: [REPOSITORY] });
+}
+
 describe.skipIf(!testServer)(
   "#295 an admin allows agents to work on the workflow's repository",
   () => {
@@ -171,6 +238,9 @@ describe.skipIf(!testServer)(
       withAppDatabase(leavesASuggestedListAlone));
 
     it('refuses an editor not_permitted', () => withAppDatabase(refusesAnEditor));
+
+    it('refuses an editor every page path to the list: create, save, confirm, and offers no edit', () =>
+      withAppDatabase(editorCannotUseThePageApi));
 
     it('shows the switch on Stages & Controls, offers the admin the opposite, and a viewer only the state', () =>
       withAppDatabase(controlsShowTheSwitch));

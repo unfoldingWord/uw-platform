@@ -10,6 +10,7 @@ import {
   type PageRefusal,
   type PageResult,
 } from './store.ts';
+import { writeActionFor } from './write-action.ts';
 
 export type Appending = {
   readonly pageId: string;
@@ -50,7 +51,9 @@ async function appendIn(db: Database, actor: Principal, change: Appending) {
   return db.transaction(async (tx) => {
     const stored = await lockedPage(tx, actor, change.pageId, change.at);
     if (stored === null) return outcomeOf({ ok: false, reason: 'page_not_found' });
-    if (!can(actor, 'write', { kind: 'area', area: stored.jdArea }, change.at)) {
+    if (
+      !can(actor, writeActionFor(stored.type), { kind: 'area', area: stored.jdArea }, change.at)
+    ) {
       return outcomeOf({ ok: false, reason: 'not_permitted' });
     }
     const request = { traceId: change.traceId, at: change.at };
