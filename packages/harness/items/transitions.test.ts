@@ -1,6 +1,12 @@
 import { principalSchema, type Stage } from '@uw/contracts';
 import { describe, expect, it } from 'vitest';
-import { exitDrafts, isOccasionalTweak, resolveExit, unattendedLoop } from './transitions.ts';
+import {
+  exitDrafts,
+  isOccasionalTweak,
+  loopBack,
+  resolveExit,
+  unattendedLoop,
+} from './transitions.ts';
 
 function stageAt(key: string, position: number): Stage {
   return {
@@ -58,7 +64,7 @@ describe('exitDrafts', () => {
 
   it('records loop_edge_taken for a loop exit', () => {
     expect(exitDrafts({ kind: 'loop', from: third, to: first })).toEqual([
-      { name: 'loop_edge_taken', evidence: { from: 'third', to: 'first' } },
+      { name: 'loop_edge_taken', evidence: { from: 'third', to: 'first', reason: null } },
     ]);
   });
 });
@@ -102,5 +108,17 @@ describe('loop exits', () => {
     expect(unattendedLoop(loop, runner, null)).toBe(true);
     expect(unattendedLoop(loop, runner, 'd')).toBe(false);
     expect(unattendedLoop(loop, attended, null)).toBe(false);
+  });
+});
+
+describe('PE-10 loopBack names the earlier stage a stage feeds', () => {
+  it('returns the earliest earlier stage the stage feeds', () => {
+    const looping = { ...third, feeds: ['second', 'first'] };
+    expect(loopBack(stages, looping)).toEqual(first);
+  });
+
+  it('returns null for a stage with no feed, or one that feeds only itself or a later stage', () => {
+    expect(loopBack(stages, third)).toBeNull();
+    expect(loopBack(stages, { ...second, feeds: ['second', 'third'] })).toBeNull();
   });
 });

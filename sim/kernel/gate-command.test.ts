@@ -358,7 +358,7 @@ describe('KN-13 approve without a connector takes the exit the item is parked fo
     expect(approved.item).toMatchObject({ stageKey: 'scope', gateStatus: 'working' });
     const after = await written(scene);
     expect(namesAfter(before, after)).toEqual(['gate_approved', 'loop_edge_taken']);
-    expect(after.events.at(-1)?.evidence).toEqual({ from: 'check', to: 'scope' });
+    expect(after.events.at(-1)?.evidence).toEqual({ from: 'check', to: 'scope', reason: null });
   });
 
   sceneIt(

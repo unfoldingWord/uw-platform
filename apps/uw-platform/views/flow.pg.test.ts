@@ -76,7 +76,7 @@ async function feedsDrawn(world: BoardWorld): Promise<void> {
   const feeds = [...document.querySelectorAll('main svg [data-feeds]')].map((edge) =>
     edge.getAttribute('data-feeds'),
   );
-  expect(feeds).toEqual(['validate package', 'close scope']);
+  expect(feeds).toEqual(['check build', 'validate package', 'close scope']);
   const steps = document.querySelectorAll('main svg [data-next]');
   expect(steps).toHaveLength(7);
 }
@@ -267,7 +267,7 @@ async function mapShowsTheNumbers(world: BoardWorld): Promise<void> {
   );
   expect(approves).toHaveLength(1);
   const loops = [...document.querySelectorAll('main svg [data-feeds]')];
-  expect(loops.map((loop) => loop.getAttribute('stroke-dasharray'))).toEqual(['6 4', '6 4']);
+  expect(loops.map((loop) => loop.getAttribute('stroke-dasharray'))).toEqual(['6 4', '6 4', '6 4']);
   expect(
     document.querySelectorAll('main svg [data-loop-handle], main svg [data-loop]'),
   ).toHaveLength(0);
@@ -316,7 +316,7 @@ async function lookOfFlow(world: BoardWorld): Promise<void> {
 describe.skipIf(!testServer)('the Flow view', () => {
   it('WB-4 the flow view draws every stage from its rows under the four brackets, in position order', () =>
     inFlow(drawnInOrder));
-  it('WB-4 the two feeds edges are drawn from the stage rows', () => inFlow(feedsDrawn));
+  it('WB-4 the three feeds edges are drawn from the stage rows', () => inFlow(feedsDrawn));
   it('WB-4 each stage shows its item count, its WIP against its limit, its oldest item age and its cost, metered and subscription apart', () =>
     inFlow(stageFacts));
   it('WB-4 only the human-gate stage carries Kindle', () => inFlow(kindleOnlyOnShip));

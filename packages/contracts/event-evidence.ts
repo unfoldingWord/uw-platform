@@ -68,6 +68,8 @@ export const handOffReasonSchema = z.enum([
   'plan_unreadable',
 ]);
 export type HandOffReason = z.infer<typeof handOffReasonSchema>;
+export const loopReasonSchema = z.enum(['checks_not_green', 'changes_requested']);
+export type LoopReason = z.infer<typeof loopReasonSchema>;
 
 const id = z.uuid();
 const instant = z.iso.datetime();
@@ -189,7 +191,11 @@ const itemEvidence = {
   branch_abandoned: z.strictObject({ head: head.nullable() }),
   branch_adopted: z.strictObject({ head: head.nullable() }),
   stage_advanced: z.strictObject({ from: stage, to: stage.nullable() }),
-  loop_edge_taken: z.strictObject({ from: stage, to: stage }),
+  loop_edge_taken: z.strictObject({
+    from: stage,
+    to: stage,
+    reason: loopReasonSchema.nullable().default(null),
+  }),
   label_removed: z.strictObject({
     issue: issueRefSchema,
     label: z.string().min(1).max(50),

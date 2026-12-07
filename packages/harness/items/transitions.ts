@@ -18,13 +18,23 @@ export function isOccasionalTweak(exit: Exit): boolean {
 }
 
 export function unattendedLoop(exit: Exit, actor: Principal, delegationId: string | null): boolean {
-  if (exit.kind !== 'loop' || delegationId !== null) return false;
-  return !actor.interactive;
+  return exit.kind === 'loop' && !loopCovered(actor, delegationId);
 }
 
 export function exitDrafts(exit: Exit): readonly EventDraft[] {
   if (exit.kind === 'loop') {
-    return [draft('loop_edge_taken', { from: exit.from.key, to: exit.to.key })];
+    return [draft('loop_edge_taken', { from: exit.from.key, to: exit.to.key, reason: null })];
   }
   return [draft('stage_advanced', { from: exit.from.key, to: exit.to?.key ?? null })];
+}
+
+export function loopBack(stages: readonly Stage[], from: Stage): Stage | null {
+  const earlier = stages
+    .filter((stage) => from.feeds.includes(stage.key) && stage.position < from.position)
+    .sort((a, b) => a.position - b.position);
+  return earlier[0] ?? null;
+}
+
+export function loopCovered(actor: Principal, delegationId: string | null): boolean {
+  return delegationId !== null || actor.interactive;
 }

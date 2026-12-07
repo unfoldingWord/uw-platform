@@ -43,9 +43,12 @@ import {
   shipUnderDelegation,
   type DelegatedRead,
 } from '../gates/delegated-ship.ts';
+import { redRoundsAfter } from '../runs/rounds.ts';
 import {
   exitDrafts,
   isOccasionalTweak,
+  loopBack,
+  loopCovered,
   resolveExit,
   unattendedLoop,
   type Exit,
@@ -80,6 +83,7 @@ type Submission = {
   readonly item: ItemState;
   readonly harness: Harness;
   readonly facts: PullRequestFacts | null;
+  readonly stages: readonly Stage[];
   readonly stage: Stage;
   readonly exit: Exit;
   readonly tweak: boolean;
@@ -158,6 +162,7 @@ async function runChecks(tx: StoreTransaction, submission: Submission): Promise<
       drafts: [
         submittedDraft(submission, 'checks_failed'),
         draft('checks_failed', { stage: stage.key, failures: [...failures] }),
+        ...(await sentBack(tx, submission, { events, failures })),
       ],
       failures,
     };
@@ -169,6 +174,40 @@ async function runChecks(tx: StoreTransaction, submission: Submission): Promise<
     drafts: [submittedDraft(submission, 'advanced'), passed, ...exitDrafts(submission.exit)],
     failures: [],
   };
+}
+
+const redFailures: ReadonlySet<string> = new Set([
+  'checks_green: checks_not_green',
+  'checks_green: required_check_never_ran',
+]);
+
+type Failed = { readonly events: readonly HarnessEvent[]; readonly failures: readonly string[] };
+
+async function sentBack(
+  tx: StoreTransaction,
+  submission: Submission,
+  { events, failures }: Failed,
+): Promise<readonly EventDraft[]> {
+  const { item, stage, stages, reader } = submission;
+  const loopTo = loopBack(stages, stage);
+  const red = failures.some((failure) => redFailures.has(failure));
+  if (!red || loopTo === null || !loopCovered(reader.actor, item.delegationId)) return [];
+  const rounds = redRoundsAfter(events, { stageKey: stage.key, loopTo: loopTo.key });
+  if (rounds === null) {
+    return [
+      draft('loop_edge_taken', { from: stage.key, to: loopTo.key, reason: 'checks_not_green' }),
+    ];
+  }
+  const delegation =
+    item.delegationId === null ? null : await tx.delegations.read.byId(item.delegationId);
+  if (delegation === null) return [];
+  return [
+    draft('handed_to_person', {
+      personId: delegation.personId,
+      why: 'review_rounds_exhausted',
+      rounds,
+    }),
+  ];
 }
 
 function parkedTweak(submission: Submission, after: readonly EventDraft[]): Decision {
@@ -353,7 +392,18 @@ async function submitIn(
   const tweak = isOccasionalTweak(exit);
   const reader = { actor: caller.actor, at };
   const facts = command.checked;
-  const submission = { item, harness, facts, stage, exit, tweak, input, attaching, reader };
+  const submission = {
+    item,
+    harness,
+    facts,
+    stages,
+    stage,
+    exit,
+    tweak,
+    input,
+    attaching,
+    reader,
+  };
   const decision = await chosen.handler(tx, submission);
   const recording = { command, scene, context, decision, attaching };
   const recorded = await recordSubmission(tx, recording);

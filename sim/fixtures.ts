@@ -132,6 +132,7 @@ type SimHarnessOptions = {
   readonly dispatchable?: boolean;
   readonly protectedPaths?: readonly string[];
   readonly exitChecks?: ExitChecks;
+  readonly checkLoop?: boolean;
 };
 
 type ExitChecks = 'template' | 'no_pull_request' | 'none';
@@ -142,13 +143,16 @@ const checkedStages: ReadonlyMap<ExitChecks, ReadonlySet<string>> = new Map([
   ['none', new Set(['scope', 'plan', 'build', 'check'])],
 ]);
 
-function withExitChecks(template: Template, checks: ExitChecks): Template {
-  const cleared = checkedStages.get(checks) ?? new Set<string>();
+function withExitChecks(template: Template, options: SimHarnessOptions): Template {
+  const cleared = checkedStages.get(options.exitChecks ?? 'no_pull_request') ?? new Set<string>();
+  const checkLoop = options.checkLoop ?? false;
   return {
     ...template,
-    stages: template.stages.map((stage) =>
-      cleared.has(stage.key) ? { ...stage, validators: [] } : stage,
-    ),
+    stages: template.stages.map((stage) => {
+      const validators = cleared.has(stage.key) ? [] : stage.validators;
+      const feeds = stage.key === 'check' && !checkLoop ? [] : stage.feeds;
+      return { ...stage, validators, feeds };
+    }),
   };
 }
 
@@ -187,7 +191,7 @@ function activationOf(world: World, template: Template, options: SimHarnessOptio
     harnessKey,
     ...(options.title === undefined ? {} : { title: options.title }),
     jdArea: options.jdArea ?? '80-89',
-    template: withExitChecks(template, options.exitChecks ?? 'no_pull_request'),
+    template: withExitChecks(template, options),
     shadow: options.shadow ?? false,
     externalReviewerIdentities: options.externalReviewerIdentities ?? [],
     ...(options.botAuthors === undefined ? {} : { botAuthors: options.botAuthors }),

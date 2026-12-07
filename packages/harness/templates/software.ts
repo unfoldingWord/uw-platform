@@ -16,9 +16,12 @@ export const software: Template = eightStages(
   ],
   'merge',
   {
-    scope: ['premise_holds'],
-    plan: ['plan_attached'],
-    build: ['pull_request_declared'],
-    check: ['checks_green', 'reviewer_approved_head'],
+    checks: {
+      scope: ['premise_holds'],
+      plan: ['plan_attached'],
+      build: ['pull_request_declared'],
+      check: ['checks_green', 'reviewer_approved_head'],
+    },
+    loops: { check: ['build'] },
   },
 );

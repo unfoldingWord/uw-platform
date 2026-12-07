@@ -1,4 +1,5 @@
 import {
+  type ItemState,
   modelIdSchema,
   providerIdSchema,
   type ReadFinding,
@@ -13,7 +14,8 @@ import { reviewBody } from '../github/review-body.ts';
 import { reviewerOf } from '../github/reviewers.ts';
 import { recordShadowVerdicts } from '../gates/shadow.ts';
 import { OVER_REVIEW_BUDGET } from '../items/held-for-person.ts';
-import { draft, readAllEvents } from '../items/record.ts';
+import { draft, readAllEvents, type EventDraft } from '../items/record.ts';
+import { loopBack } from '../items/transitions.ts';
 import { accepted, refused, type KernelOutcome } from '../outcome.ts';
 import type {
   Ports,
@@ -22,13 +24,14 @@ import type {
   ReviewFact,
   ReviewRequest,
   RunRow,
+  StoreTransaction,
 } from '../ports.ts';
 import { isFailureDetail } from './evidence-rules.ts';
 import { complete, completeAfter, fail, type TrailingDrafts } from './lifecycle.ts';
-import { roundsAfter } from './rounds.ts';
+import { roundsAfter, type RoundCycle } from './rounds.ts';
 import { runScene } from './scene.ts';
 import type { RunScene } from './types.ts';
-import { postedVerdict, weighedFindings } from './weights.ts';
+import { countsAsRound, postedVerdict, weighedFindings } from './weights.ts';
 
 type ReviewPorts = Pick<Ports, 'clock' | 'connectors' | 'githubFacts' | 'grants' | 'ids' | 'store'>;
 
@@ -307,13 +310,45 @@ export async function postReview(
   });
 }
 
+type HandOffScene = {
+  readonly cycle: RoundCycle;
+  readonly loopTo: string | null;
+  readonly fixClaim: boolean;
+};
+
+async function handOffScene(tx: StoreTransaction, item: ItemState): Promise<HandOffScene> {
+  const stages = await tx.harnessStages.read.forHarness(item.harnessId);
+  const harness = await tx.harnesses.read.byId(item.harnessId);
+  const stage = stages.find((entry) => entry.key === item.stageKey);
+  const loopTo = stage === undefined ? null : (loopBack(stages, stage)?.key ?? null);
+  return {
+    cycle: { stageKey: item.stageKey, loopTo },
+    loopTo,
+    fixClaim: harness?.fixClaim ?? false,
+  };
+}
+
+function loopedBack(item: ItemState, scene: HandOffScene, review: ReviewRecord): EventDraft[] {
+  if (scene.loopTo === null || scene.fixClaim || !countsAsRound(review)) return [];
+  return [
+    draft('checks_failed', { stage: item.stageKey, failures: ['changes_requested'] }),
+    draft('loop_edge_taken', {
+      from: item.stageKey,
+      to: scene.loopTo,
+      reason: 'changes_requested',
+    }),
+  ];
+}
+
 function handOff(review: ReviewRecord): TrailingDrafts {
   return async (tx, { item, run }) => {
     if (run.delegationId === null) return [];
     const events = await readAllEvents(tx, item.harnessId, item.itemId);
-    const rounds = roundsAfter(events, item.stageKey, review);
-    const delegation = rounds === null ? null : await tx.delegations.read.byId(run.delegationId);
-    if (rounds === null || delegation === null) return [];
+    const scene = await handOffScene(tx, item);
+    const rounds = roundsAfter(events, scene.cycle, review);
+    if (rounds === null) return loopedBack(item, scene, review);
+    const delegation = await tx.delegations.read.byId(run.delegationId);
+    if (delegation === null) return [];
     return [
       draft('checks_failed', { stage: item.stageKey, failures: ['review_rounds_exhausted'] }),
       draft('handed_to_person', {

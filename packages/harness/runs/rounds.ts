@@ -3,6 +3,8 @@ import { countsAsRound } from './weights.ts';
 
 const REVIEW_ROUND_LIMIT = 3;
 
+export type RoundCycle = { readonly stageKey: string; readonly loopTo: string | null };
+
 function entersStage(event: HarnessEvent, stageKey: string): boolean {
   if (event.name === 'item_created') return event.evidence['stage'] === stageKey;
   if (event.name === 'stage_advanced' || event.name === 'loop_edge_taken') {
@@ -11,36 +13,60 @@ function entersStage(event: HarnessEvent, stageKey: string): boolean {
   return false;
 }
 
-function requestedChanges(event: HarnessEvent, reviewer: string): number | null {
-  if (event.name !== 'run_completed') return null;
-  const { result, review } = eventEvidenceSchemas.run_completed.parse(event.evidence);
-  if (result !== 'review_posted' || review === null) return null;
-  if (review.reviewer !== reviewer || !countsAsRound(review)) return null;
-  return review.reviewId;
+function loopsBack(event: HarnessEvent, cycle: RoundCycle): boolean {
+  return event.name === 'loop_edge_taken' && event.evidence['from'] === cycle.stageKey;
 }
 
-function roundsSinceEntry(
-  events: readonly HarnessEvent[],
-  stageKey: string,
-  reviewer: string,
-): ReadonlySet<number> {
-  const entry = events.findLastIndex((event) => entersStage(event, stageKey));
-  const rounds = new Set<number>();
-  for (const event of events.slice(entry + 1)) {
-    const reviewId = requestedChanges(event, reviewer);
-    if (reviewId !== null) rounds.add(reviewId);
+function cycleStart(events: readonly HarnessEvent[], cycle: RoundCycle): number {
+  const { loopTo } = cycle;
+  if (loopTo === null) return events.findLastIndex((event) => entersStage(event, cycle.stageKey));
+  return events.findLastIndex((event) => entersStage(event, loopTo) && !loopsBack(event, cycle));
+}
+
+function countedReview(event: HarnessEvent): ReviewRecord | null {
+  if (event.name !== 'run_completed') return null;
+  const { result, review } = eventEvidenceSchemas.run_completed.parse(event.evidence);
+  if (result !== 'review_posted' || review === null || review.reviewId === null) return null;
+  return countsAsRound(review) ? review : null;
+}
+
+type Rounds = {
+  readonly reviews: ReadonlyMap<string, ReadonlySet<number>>;
+  readonly red: number;
+};
+
+function roundsSinceStart(events: readonly HarnessEvent[], cycle: RoundCycle): Rounds {
+  const reviews = new Map<string, Set<number>>();
+  let red = 0;
+  for (const event of events.slice(cycleStart(events, cycle) + 1)) {
+    if (loopsBack(event, cycle) && event.evidence['reason'] === 'checks_not_green') red += 1;
+    const review = countedReview(event);
+    if (review === null || review.reviewId === null) continue;
+    const ids = reviews.get(review.reviewer) ?? new Set<number>();
+    ids.add(review.reviewId);
+    reviews.set(review.reviewer, ids);
   }
-  return rounds;
+  return { reviews, red };
+}
+
+function atLimit(rounds: number): number | null {
+  return rounds >= REVIEW_ROUND_LIMIT ? rounds : null;
 }
 
 export function roundsAfter(
   events: readonly HarnessEvent[],
-  stageKey: string,
+  cycle: RoundCycle,
   review: ReviewRecord,
 ): number | null {
   if (!countsAsRound(review) || review.reviewId === null) return null;
-  const earlier = roundsSinceEntry(events, stageKey, review.reviewer);
+  const { reviews, red } = roundsSinceStart(events, cycle);
+  const earlier = reviews.get(review.reviewer) ?? new Set<number>();
   if (earlier.has(review.reviewId)) return null;
-  const rounds = earlier.size + 1;
-  return rounds >= REVIEW_ROUND_LIMIT ? rounds : null;
+  return atLimit(earlier.size + red + 1);
+}
+
+export function redRoundsAfter(events: readonly HarnessEvent[], cycle: RoundCycle): number | null {
+  const { reviews, red } = roundsSinceStart(events, cycle);
+  const reviewed = Math.max(0, ...[...reviews.values()].map((ids) => ids.size));
+  return atLimit(reviewed + red + 1);
 }
