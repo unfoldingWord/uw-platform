@@ -59,6 +59,7 @@ export const commandNames = [
   'enqueue_epic',
   'change_template',
   'set_workflow_budget',
+  'set_dispatch_allowed',
 ] as const;
 
 export const commandNameSchema = z.enum(commandNames);
@@ -187,6 +188,7 @@ export const harnessCommandSchemas = {
   discard_workflow_draft: body('discard_workflow_draft', {}),
   publish_workflow_draft: body('publish_workflow_draft', { revision }),
   set_hosted_builder: body('set_hosted_builder', { enabled: z.boolean() }),
+  set_dispatch_allowed: body('set_dispatch_allowed', { allowed: z.boolean() }),
   set_fix_claim: body('set_fix_claim', { enabled: z.boolean() }),
   set_workflow_budget: body('set_workflow_budget', {
     monthlyMinor: workflowBudgetMinorSchema.nullable(),
@@ -259,6 +261,7 @@ export const commandSchema = z.discriminatedUnion('command', [
   harnessCommandSchemas.discard_workflow_draft,
   harnessCommandSchemas.publish_workflow_draft,
   harnessCommandSchemas.set_hosted_builder,
+  harnessCommandSchemas.set_dispatch_allowed,
   harnessCommandSchemas.activate_persona,
   harnessCommandSchemas.record_measurement,
   harnessCommandSchemas.set_shadow,

@@ -21,6 +21,7 @@ import {
   type PageRefusal,
   type PageResult,
 } from './store.ts';
+import { writeActionFor } from './write-action.ts';
 
 type Done = PageResult | PageRefusal;
 
@@ -60,7 +61,7 @@ async function lockedSet(
   if (set === undefined || page === null || set.pageId !== page.id) {
     return refused('suggestion_not_found');
   }
-  if (!can(actor, 'write', { kind: 'area', area: page.jdArea }, at)) {
+  if (!can(actor, writeActionFor(page.type), { kind: 'area', area: page.jdArea }, at)) {
     return refused('not_permitted');
   }
   if (set.status !== 'pending') return decidedAlready(actor, decision, { set, page });

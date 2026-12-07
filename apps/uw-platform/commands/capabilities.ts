@@ -15,6 +15,7 @@ import {
   discardUnusedInstructionsPage,
   type InstructionsCreated,
 } from '../pages/instructions.ts';
+import { setDispatchAllowed, type DispatchSet } from '../pages/platform-list.ts';
 import { createPage, readPage } from '../pages/store.ts';
 import type { LiveWiring } from '../kernel.ts';
 import type { ShipGitHub } from '../ports/connectors.ts';
@@ -37,6 +38,7 @@ export type CommandCapabilities = {
     readonly draftPersonas: DraftPersonas;
     readonly createInstructions: (harness: Harness, title: string) => Promise<InstructionsCreated>;
     readonly discardInstructions: (pageId: string) => Promise<boolean>;
+    readonly setDispatchAllowed: (harness: Harness, allowed: boolean) => Promise<DispatchSet>;
   };
   readonly githubIssues: {
     readonly byNumber: (repository: string, number: number) => Promise<StoredIssue | null>;
@@ -135,6 +137,16 @@ export function commandCapabilities(grounds: CapabilityGrounds): CommandCapabili
           at: grounds.clock.now(),
         }),
       discardInstructions: (pageId) => discardUnusedInstructionsPage(db, pageId),
+      setDispatchAllowed: async (harness, allowed) => {
+        if (harness.repository === null) return { ok: false, reason: 'malformed_command' };
+        return setDispatchAllowed(db, actor, {
+          jdArea: harness.jdArea,
+          repository: harness.repository,
+          allowed,
+          traceId: grounds.caller.traceId,
+          at: grounds.clock.now(),
+        });
+      },
     },
     githubIssues: { byNumber: (repository, number) => issueByNumber(db, repository, number) },
     importIssue: importerOf(grounds),

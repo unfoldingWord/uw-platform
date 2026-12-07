@@ -26,6 +26,7 @@ import { REPLAY_INDEX, replayOf } from './replay.ts';
 import { isPlan, planFixed } from './plan-fixed.ts';
 import { isTranscript, refusedTranscriptChange, transcriptFixed } from './transcript-fixed.ts';
 import { checkFrontmatter } from './validate.ts';
+import { writeActionFor } from './write-action.ts';
 
 export { readPage, readPageIn, toPage } from './page-row.ts';
 
@@ -253,7 +254,7 @@ export async function createPageAs(
     return refused('invalid_frontmatter');
   }
   if (activates(command.type, null, command.status)) return activationRequired;
-  if (!can(actor, 'write', { kind: 'area', area: command.jdArea }, at)) {
+  if (!can(actor, writeActionFor(command.type), { kind: 'area', area: command.jdArea }, at)) {
     return refused('not_permitted');
   }
   const unfit = await creationRefusal(db, actor, { ...command, ...check }, at);
@@ -407,7 +408,7 @@ async function updateInTransaction(tx: Transaction, save: Save): Promise<PageRes
   if (!reparents && command.parentId !== null && stored.parentId !== command.parentId) {
     return refused('stale_version');
   }
-  if (!can(actor, 'write', { kind: 'area', area: stored.jdArea }, at)) {
+  if (!can(actor, writeActionFor(stored.type), { kind: 'area', area: stored.jdArea }, at)) {
     return refused('not_permitted');
   }
   const chosen = statusOf(checked, stored);

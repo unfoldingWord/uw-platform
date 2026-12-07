@@ -162,6 +162,19 @@ describe('hosted Builder is turned on through a command', () => {
   });
 });
 
+describe("a workflow's repository is allowed for agents through a command", () => {
+  it('takes set_dispatch_allowed with a boolean allowed and nothing else', () => {
+    const base = { command: 'set_dispatch_allowed', requestId };
+    expect(commandSchema.safeParse({ ...base, allowed: true }).success).toBe(true);
+    expect(commandSchema.safeParse({ ...base, allowed: false }).success).toBe(true);
+    expect(commandSchema.safeParse(base).success).toBe(false);
+    expect(commandSchema.safeParse({ ...base, allowed: 'yes' }).success).toBe(false);
+    expect(commandSchema.safeParse({ ...base, allowed: true, repository: 'a/b' }).success).toBe(
+      false,
+    );
+  });
+});
+
 describe('activation, measurement and confirmation bodies', () => {
   const pageId = '00000000-0000-4000-8000-0000000000cc';
 
