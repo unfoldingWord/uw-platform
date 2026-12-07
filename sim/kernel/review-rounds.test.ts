@@ -4,7 +4,7 @@ import { simAgent, simCaller } from '../fixtures.ts';
 import { readWorldLog } from '../runner/log.ts';
 import { reviewHead, reviewWorld, type ReviewWorld } from '../review-runs.ts';
 import { itemEvents, itemOf, reasonOf, startOn, value } from '../runs.ts';
-import { greenFacts, shipPullRequest } from '../ship-fixtures.ts';
+import { greenFacts, shipPullRequest, simSha } from '../ship-fixtures.ts';
 import { createWorld } from '../world.ts';
 
 afterAll(closeEmbeddedTemplate);
@@ -156,24 +156,71 @@ async function reusedReviewStays(scene: ReviewWorld): Promise<void> {
   expect((await itemOf(scene.world, scene.itemId))?.stageKey).toBe('check');
 }
 
-async function lapsedInFlight(scene: ReviewWorld): Promise<void> {
-  const { connectors, clock } = scene.world.adapters;
+const week = 16 * 60 * 1000;
+
+function inFlight(scene: ReviewWorld, during: () => Promise<void>) {
+  const { connectors } = scene.world.adapters;
   const post = connectors.review;
   connectors.review = async (request) => {
-    clock.advance(7 * 24 * 60 * 60 * 1000);
+    await during();
     return post(request);
   };
-  await round(scene, scene.runId);
+  return scene.world.kernel.runs.postReview(scene.host, scene.runId, changes);
+}
+
+async function stoppedWithoutReview(scene: ReviewWorld, why: string): Promise<void> {
+  const events = await itemEvents(scene, scene.itemId);
+  expect(events.map((event) => event.name)).not.toContain('run_completed');
+  expect(events.filter((event) => event.name === 'run_stopped').at(-1)?.evidence).toEqual({
+    runId: scene.runId,
+    why,
+  });
   expect(await loopsOf(scene)).toBe(0);
-  expect(await namesOf(scene)).toContain('run_completed');
-  expect((await itemOf(scene.world, scene.itemId))?.stageKey).toBe('check');
+}
+
+async function lapsedInFlight(scene: ReviewWorld): Promise<void> {
+  const outcome = await inFlight(scene, async () => {
+    scene.world.adapters.clock.advance(week);
+  });
+  expect(reasonOf(outcome)).toBe('lease_expired');
+  await stoppedWithoutReview(scene, 'lease_expired');
+  expect(await itemOf(scene.world, scene.itemId)).toMatchObject({
+    stageKey: 'check',
+    holder: null,
+  });
+}
+
+async function movedOnInFlight(scene: ReviewWorld): Promise<void> {
+  const { world, admin, itemId } = scene;
+  const newer = simSha('b2');
+  const outcome = await inFlight(scene, async () => {
+    world.adapters.clock.advance(week);
+    const agent = simAgent(admin, `${admin.personId ?? ''}/builder`, { interactive: true });
+    const builder = simCaller(world, agent);
+    value(await world.kernel.items.claim(builder, { itemId, delegationId: null }));
+    value(
+      await world.kernel.items.submit(builder, { itemId, to: 'build', evidence: {}, change: null }),
+    );
+    value(await world.kernel.items.claim(builder, { itemId, delegationId: null }));
+    world.adapters.githubFacts.given(greenFacts(world, { itemId, head: newer, reviews: [] }));
+    const change = { pullRequest: shipPullRequest, head: newer };
+    value(await world.kernel.items.submit(builder, { itemId, to: null, evidence: {}, change }));
+  });
+  expect(reasonOf(outcome)).not.toBeNull();
+  const events = await itemEvents(scene, itemId);
+  const late = events.filter((event) => event.evidence['runId'] === scene.runId);
+  expect(late.map((event) => event.name)).toEqual(['run_started', 'run_stopped']);
+  expect(late.at(-1)?.evidence['why']).toBe('lease_expired');
+  expect(await itemOf(world, itemId)).toMatchObject({ stageKey: 'check', expectedHead: newer });
 }
 
 describe('PE-10 a failed Check that sends the item back', () => {
   it('does not send the item back again for a review it already counted', () =>
     inWorld(reusedReviewStays, true));
-  it('does not move the item when the run lost its lease while the review was posted', () =>
+  it('stops, and records no review, when the run lost its lease while the review was posted', () =>
     inWorld(lapsedInFlight, true));
+  it('stops, and records no review of the new head, when the item moved on meanwhile', () =>
+    inWorld(movedOnInFlight, true));
 });
 
 describe('review rounds', () => {

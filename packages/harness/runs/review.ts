@@ -1,4 +1,5 @@
 import {
+  type HarnessEvent,
   type ItemState,
   modelIdSchema,
   providerIdSchema,
@@ -6,6 +7,7 @@ import {
   type ReviewFinding,
   type ReviewRecord,
   type ReviewVerdict,
+  type RunStop,
 } from '@uw/contracts';
 import type { Caller } from '../caller.ts';
 import { engineDescriptor } from '../engines.ts';
@@ -17,9 +19,8 @@ import { recordShadowVerdicts } from '../gates/shadow.ts';
 import { OVER_REVIEW_BUDGET } from '../items/held-for-person.ts';
 import { draft, readAllEvents, type EventDraft } from '../items/record.ts';
 import { loopBack } from '../items/transitions.ts';
-import { accepted, refused, type KernelOutcome } from '../outcome.ts';
+import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.ts';
 import type {
-  Delegation,
   Ports,
   PullRequestFacts,
   PullRequestRef,
@@ -29,7 +30,15 @@ import type {
   StoreTransaction,
 } from '../ports.ts';
 import { isFailureDetail } from './evidence-rules.ts';
-import { complete, completeAfter, fail, type TrailingDrafts } from './lifecycle.ts';
+import {
+  complete,
+  completeAfter,
+  fail,
+  type Currency,
+  type Stale,
+  type TrailingDrafts,
+} from './lifecycle.ts';
+import { heldByRun } from './rows.ts';
 import { roundsAfter, type RoundCycle } from './rounds.ts';
 import { leaseLive, runScene } from './scene.ts';
 import type { RunScene } from './types.ts';
@@ -308,11 +317,11 @@ export async function postReview(
     result: 'review_posted',
     review: record,
     before: () => [],
-    after: handOff(
-      ports,
-      { stageKey: scene.value.item.stageKey, head: planned.planned.request.head },
-      record,
-    ),
+    current: currentReview(ports, {
+      stageKey: scene.value.item.stageKey,
+      head: planned.planned.request.head,
+    }),
+    after: handOff(record),
   });
 }
 
@@ -348,24 +357,49 @@ function loopedBack(item: ItemState, scene: HandOffScene, review: ReviewRecord):
 
 type Reviewed = { readonly stageKey: string; readonly head: string };
 
-async function stillReviewed(
-  tx: StoreTransaction,
-  ports: ReviewPorts,
-  reviewed: Reviewed,
-  held: { readonly item: ItemState; readonly run: RunRow; readonly at: Date },
-): Promise<Delegation | null> {
-  const { item, run, at } = held;
-  if (run.delegationId === null || !leaseLive(item, run, at)) return null;
-  if (item.stageKey !== reviewed.stageKey || item.expectedHead !== reviewed.head) return null;
-  const liveness = await assertDelegationLive(tx, ports, run.delegationId, at);
-  return liveness.live ? liveness.delegation : null;
+const claimEvents: ReadonlySet<string> = new Set([
+  'item_claimed',
+  'item_released',
+  'lease_expired',
+]);
+
+function claimChanged(events: readonly HarnessEvent[], runId: string): boolean {
+  const start = events.findLastIndex(
+    (event) => event.name === 'run_started' && event.evidence['runId'] === runId,
+  );
+  return events.slice(start + 1).some((event) => claimEvents.has(event.name));
 }
 
-function handOff(ports: ReviewPorts, reviewed: Reviewed, review: ReviewRecord): TrailingDrafts {
-  return async (tx, held) => {
-    const delegation = await stillReviewed(tx, ports, reviewed, held);
+function stale(why: RunStop, refusal: Refused, keepClaim = false): Stale {
+  return { why, refusal, keepClaim };
+}
+
+function currentReview(ports: ReviewPorts, reviewed: Reviewed): Currency {
+  return async (tx, { item, run, at }) => {
+    const events = await readAllEvents(tx, item.harnessId, item.itemId);
+    if (!heldByRun(item, run) || claimChanged(events, run.id)) {
+      return stale('taken_over', refused('not_permitted', { why: 'claim_changed' }), true);
+    }
+    if (!leaseLive(item, run, at)) {
+      const { itemId, leaseExpiresAt } = item;
+      return stale('lease_expired', refused('lease_expired', { itemId, leaseExpiresAt }));
+    }
+    const { delegationId } = run;
+    if (delegationId !== null && !(await assertDelegationLive(tx, ports, delegationId, at)).live) {
+      return stale('delegation_lapsed', refused('delegation_lapsed', { delegationId }));
+    }
+    if (item.stageKey !== reviewed.stageKey || item.expectedHead !== reviewed.head) {
+      return stale('released', refused('head_mismatch', { itemId: item.itemId }));
+    }
+    return null;
+  };
+}
+
+function handOff(review: ReviewRecord): TrailingDrafts {
+  return async (tx, { item, run }) => {
+    if (run.delegationId === null) return [];
+    const delegation = await tx.delegations.read.byId(run.delegationId);
     if (delegation === null) return [];
-    const { item } = held;
     const events = await readAllEvents(tx, item.harnessId, item.itemId);
     const scene = await handOffScene(tx, item);
     const round = roundsAfter(events, scene.cycle, review);
