@@ -117,7 +117,7 @@ type LeadingDrafts = (item: ItemState) => readonly EventDraft[];
 
 export type TrailingDrafts = (
   tx: StoreTransaction,
-  held: { readonly item: ItemState; readonly run: RunRow },
+  held: { readonly item: ItemState; readonly run: RunRow; readonly at: Date },
 ) => Promise<readonly EventDraft[]>;
 
 type Surrounding = { readonly before: LeadingDrafts; readonly after?: TrailingDrafts };
@@ -133,7 +133,8 @@ export function completeAfter(
       return refused('not_permitted', { why: 'item_parked' });
     }
     const { run, context } = held;
-    const after = input.after === undefined ? [] : await input.after(tx, held);
+    const after =
+      input.after === undefined ? [] : await input.after(tx, { ...held, at: context.at });
     return endRun(tx, held, ended(run, { outcome: 'completed' }, context.at), [
       ...input.before(held.item),
       draft('run_completed', {

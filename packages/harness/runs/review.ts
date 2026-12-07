@@ -12,12 +12,14 @@ import { engineDescriptor } from '../engines.ts';
 import { fullSha, normalisedIdentifier } from '../github/identifiers.ts';
 import { reviewBody } from '../github/review-body.ts';
 import { reviewerOf } from '../github/reviewers.ts';
+import { assertDelegationLive } from '../delegations/live.ts';
 import { recordShadowVerdicts } from '../gates/shadow.ts';
 import { OVER_REVIEW_BUDGET } from '../items/held-for-person.ts';
 import { draft, readAllEvents, type EventDraft } from '../items/record.ts';
 import { loopBack } from '../items/transitions.ts';
 import { accepted, refused, type KernelOutcome } from '../outcome.ts';
 import type {
+  Delegation,
   Ports,
   PullRequestFacts,
   PullRequestRef,
@@ -29,7 +31,7 @@ import type {
 import { isFailureDetail } from './evidence-rules.ts';
 import { complete, completeAfter, fail, type TrailingDrafts } from './lifecycle.ts';
 import { roundsAfter, type RoundCycle } from './rounds.ts';
-import { runScene } from './scene.ts';
+import { leaseLive, runScene } from './scene.ts';
 import type { RunScene } from './types.ts';
 import { countsAsRound, postedVerdict, weighedFindings } from './weights.ts';
 
@@ -306,7 +308,11 @@ export async function postReview(
     result: 'review_posted',
     review: record,
     before: () => [],
-    after: handOff(record),
+    after: handOff(
+      ports,
+      { stageKey: scene.value.item.stageKey, head: planned.planned.request.head },
+      record,
+    ),
   });
 }
 
@@ -340,21 +346,37 @@ function loopedBack(item: ItemState, scene: HandOffScene, review: ReviewRecord):
   ];
 }
 
-function handOff(review: ReviewRecord): TrailingDrafts {
-  return async (tx, { item, run }) => {
-    if (run.delegationId === null) return [];
+type Reviewed = { readonly stageKey: string; readonly head: string };
+
+async function stillReviewed(
+  tx: StoreTransaction,
+  ports: ReviewPorts,
+  reviewed: Reviewed,
+  held: { readonly item: ItemState; readonly run: RunRow; readonly at: Date },
+): Promise<Delegation | null> {
+  const { item, run, at } = held;
+  if (run.delegationId === null || !leaseLive(item, run, at)) return null;
+  if (item.stageKey !== reviewed.stageKey || item.expectedHead !== reviewed.head) return null;
+  const liveness = await assertDelegationLive(tx, ports, run.delegationId, at);
+  return liveness.live ? liveness.delegation : null;
+}
+
+function handOff(ports: ReviewPorts, reviewed: Reviewed, review: ReviewRecord): TrailingDrafts {
+  return async (tx, held) => {
+    const delegation = await stillReviewed(tx, ports, reviewed, held);
+    if (delegation === null) return [];
+    const { item } = held;
     const events = await readAllEvents(tx, item.harnessId, item.itemId);
     const scene = await handOffScene(tx, item);
-    const rounds = roundsAfter(events, scene.cycle, review);
-    if (rounds === null) return loopedBack(item, scene, review);
-    const delegation = await tx.delegations.read.byId(run.delegationId);
-    if (delegation === null) return [];
+    const round = roundsAfter(events, scene.cycle, review);
+    if (round === null) return [];
+    if (!round.exhausted) return loopedBack(item, scene, review);
     return [
       draft('checks_failed', { stage: item.stageKey, failures: ['review_rounds_exhausted'] }),
       draft('handed_to_person', {
         personId: delegation.personId,
         why: 'review_rounds_exhausted',
-        rounds,
+        rounds: round.rounds,
       }),
     ];
   };

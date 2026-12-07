@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeEmbeddedTemplate } from './embedded.ts';
-import { harnesses, harnessStages } from './schema.ts';
+import { harnessEvents, harnesses, harnessStages } from './schema.ts';
 import { databaseTargets, type DatabaseTarget, type OpenedDatabase } from './test-targets.ts';
 
 afterAll(closeEmbeddedTemplate);
@@ -17,6 +17,7 @@ const migration = readFileSync(
 const software = '00000000-0000-4000-8000-000000000b10';
 const edited = '00000000-0000-4000-8000-000000000b20';
 const bml = '00000000-0000-4000-8000-000000000b30';
+const emptied = '00000000-0000-4000-8000-000000000b40';
 const seededAt = new Date('2026-12-06T09:00:00.000Z');
 
 const middle = ['build', 'check', 'close'] as const;
@@ -60,6 +61,21 @@ async function seedWorkflow(db: Db, id: string, template: string): Promise<void>
   );
 }
 
+async function editedCheck(db: Db, harnessId: string): Promise<void> {
+  await db.insert(harnessEvents).values({
+    id: '00000000-0000-4000-8000-000000000b4e',
+    harnessId,
+    itemId: null,
+    name: 'stage_edited',
+    position: 1,
+    at: seededAt,
+    actor: 'human:00000000-0000-4000-8000-000000000b4f',
+    evidence: { stageId: stageId(harnessId, 1), key: 'check', before: null, after: {} },
+    traceId: '00000000-0000-4000-8000-000000000b4d',
+    requestId: null,
+  });
+}
+
 async function feedsOf(db: Db, harnessId: string): Promise<Record<string, string[]>> {
   const rows = await db
     .select({ key: harnessStages.key, feeds: harnessStages.feeds })
@@ -73,6 +89,8 @@ function loopsCheckBack(db: () => Db): void {
     await seedWorkflow(db(), software, 'software');
     await seedWorkflow(db(), edited, 'software');
     await seedWorkflow(db(), bml, 'bml');
+    await seedWorkflow(db(), emptied, 'software');
+    await editedCheck(db(), emptied);
     await db()
       .update(harnessStages)
       .set({ feeds: ['close'] })
@@ -84,6 +102,10 @@ function loopsCheckBack(db: () => Db): void {
 
   it('PE-10 leaves a Check stage a person has edited alone', async () => {
     expect((await feedsOf(db(), edited))['check']).toEqual(['close']);
+  });
+
+  it('PE-10 leaves a Check stage a person edited back to no feeds alone', async () => {
+    expect((await feedsOf(db(), emptied))['check']).toEqual([]);
   });
 
   it('PE-10 leaves a workflow from another template alone', async () => {

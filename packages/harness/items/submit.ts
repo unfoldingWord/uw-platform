@@ -192,8 +192,8 @@ async function sentBack(
   const loopTo = loopBack(stages, stage);
   const red = failures.some((failure) => redFailures.has(failure));
   if (!red || loopTo === null || !loopCovered(reader.actor, item.delegationId)) return [];
-  const rounds = redRoundsAfter(events, { stageKey: stage.key, loopTo: loopTo.key });
-  if (rounds === null) {
+  const { rounds, exhausted } = redRoundsAfter(events, { stageKey: stage.key, loopTo: loopTo.key });
+  if (!exhausted) {
     return [
       draft('loop_edge_taken', { from: stage.key, to: loopTo.key, reason: 'checks_not_green' }),
     ];

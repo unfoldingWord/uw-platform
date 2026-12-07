@@ -49,24 +49,26 @@ function roundsSinceStart(events: readonly HarnessEvent[], cycle: RoundCycle): R
   return { reviews, red };
 }
 
-function atLimit(rounds: number): number | null {
-  return rounds >= REVIEW_ROUND_LIMIT ? rounds : null;
+export type Round = { readonly rounds: number; readonly exhausted: boolean };
+
+function roundOf(rounds: number): Round {
+  return { rounds, exhausted: rounds >= REVIEW_ROUND_LIMIT };
 }
 
 export function roundsAfter(
   events: readonly HarnessEvent[],
   cycle: RoundCycle,
   review: ReviewRecord,
-): number | null {
+): Round | null {
   if (!countsAsRound(review) || review.reviewId === null) return null;
   const { reviews, red } = roundsSinceStart(events, cycle);
   const earlier = reviews.get(review.reviewer) ?? new Set<number>();
   if (earlier.has(review.reviewId)) return null;
-  return atLimit(earlier.size + red + 1);
+  return roundOf(earlier.size + red + 1);
 }
 
-export function redRoundsAfter(events: readonly HarnessEvent[], cycle: RoundCycle): number | null {
+export function redRoundsAfter(events: readonly HarnessEvent[], cycle: RoundCycle): Round {
   const { reviews, red } = roundsSinceStart(events, cycle);
   const reviewed = Math.max(0, ...[...reviews.values()].map((ids) => ids.size));
-  return atLimit(reviewed + red + 1);
+  return roundOf(reviewed + red + 1);
 }
