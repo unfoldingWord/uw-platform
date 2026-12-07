@@ -205,6 +205,19 @@ const describers: ReadonlyMap<string, Describe> = new Map<string, Describe>([
     'delegation_required',
     (fields) => facts({ label: 'Stage', value: text(fields, 'stage') ?? 'None' }),
   ],
+  [
+    'budget_refused',
+    (fields) => {
+      const money = (key: string) =>
+        formatMoney({ amountMinor: count(fields, key), currency: 'USD' });
+      return facts(
+        { label: 'Reason', value: words(text(fields, 'why')) },
+        { label: 'Persona', value: text(fields, 'persona') ?? 'None' },
+        { label: 'Spent this month', value: money('spentMinor') },
+        { label: 'Monthly budget', value: money('budgetMinor') },
+      );
+    },
+  ],
   ['comment_recorded', comment],
   ['delegated_merge', delegatedMerge],
   ['delegated_exit_claimed', delegatedExitClaimed],

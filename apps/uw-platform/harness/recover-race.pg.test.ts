@@ -4,7 +4,6 @@ import { lockWaiters } from '@uw/db/store';
 import { createMigratedDatabase, testServer } from '@uw/db/test-database';
 import {
   notWiredCall,
-  software,
   type Caller,
   type Clock,
   type ConnectorOutcome,
@@ -19,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { awaitBlocked } from '../../../packages/harness/port-contracts/lock-wait.ts';
 import { platformStore } from '../ports/store.ts';
 import { listForDispatch } from '../testing/dispatch.ts';
+import { rigSoftware } from '../testing/stage-results.ts';
 import { agentOf, fixedFacts, kernelOn, personOn } from '../testing/kernel.ts';
 
 const rowanId = '00000000-0000-4000-8000-000000000001';
@@ -119,7 +119,7 @@ async function parkAtShip(
       harnessId,
       harnessKey: 'software',
       jdArea: '80-89',
-      template: software,
+      template: rigSoftware,
       repository: 'unfoldingWord/uw-platform',
       requiredChecks: [...defaultCiChecks],
     }),

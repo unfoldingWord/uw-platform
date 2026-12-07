@@ -16,6 +16,7 @@ import { provisionerOf } from '../assistants/provisioning/deps.ts';
 import { provisionDue } from '../assistants/provisioning/provisioner.ts';
 import type { ProvisionerDeps } from '../assistants/provisioning/types.ts';
 import { sweepAssistantMail } from './assistant-mail.ts';
+import { syncCalendarsStep } from './comms.ts';
 import { runDelegatedExits } from './delegated-exits.ts';
 import { startDueMeasures } from './measures.ts';
 import { cronLogger, type CronDeps, type CronJob } from './job.ts';
@@ -245,6 +246,9 @@ async function guardedSteps(minute: Minute): Promise<void> {
   await guarded(minute, 'silence', silence);
   await guarded(minute, 'measures', (each) =>
     startDueMeasures(each.database, each.env, each.deps, each.logger),
+  );
+  await guarded(minute, 'calendars', (each) =>
+    syncCalendarsStep(each.database, each.env, each.deps, each.logger),
   );
 }
 

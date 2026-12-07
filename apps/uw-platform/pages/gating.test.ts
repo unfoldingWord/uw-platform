@@ -28,11 +28,20 @@ describe('AB-5 every page type is classified as gated or open', () => {
       ['measure', 'gated'],
       ['dashboard', 'gated'],
       ['impact_story', 'gated'],
+      ['evidence_ledger', 'open'],
+      ['meeting', 'open'],
+      ['transcript', 'gated'],
+      ['intake', 'open'],
+      ['plan', 'open'],
     ]);
   });
 
   it('PO-1 gates policies and charters, so an agent only suggests one', () => {
     expect(gatingOf('policy')).toBe('gated');
     expect(gatingOf('charter')).toBe('gated');
+  });
+
+  it('PE-19 leaves the evidence ledger open, so an intake agent keeps it as the interview goes', () => {
+    expect(gatingOf('evidence_ledger')).toBe('open');
   });
 });

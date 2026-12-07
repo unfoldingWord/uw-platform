@@ -25,21 +25,21 @@ Call `claim_item` with the item's `itemId`. Pass `delegationId` when a scheduled
 
 ## Worktree
 
-Make a git worktree for the item on its branch, starting from the commit the claim named:
+Only at Commits to PR: make a git worktree for the item on its branch, starting from the commit the claim named:
 
 ```
 git worktree add ../<item> -b harness/<item> <expected head>
 ```
 
-If the claim adopted an existing branch, check out `harness/<item>` in the worktree instead.
+If the claim adopted an existing branch, check out `harness/<item>` in the worktree instead. At Premise verified and Plan approved you change no code and need no worktree.
 
 ## Context
 
-Call `resolve_context` with the `itemId`. It answers the item's instructions page, its package pages and the learnings that apply. Read them before you change anything.
+Call `resolve_context` with the `itemId`. It answers, in this order, the decisions that apply (each with the learnings that modify it), the policies, the learnings that apply (each labelled with its confidence, as-of date, review date, kind, tier and what it supersedes or modifies), the item's instructions page, its package pages, and the `formats` the platform reads. Read the decisions first: they bind the work. Read the rest before you change anything.
 
 ## Work and record
 
-Work in the worktree. After every step (`read`, `scout`, `work`, `submit`), call `record_run_step` with the `itemId`, a `runId` you choose for this item (a UUID, the same one for every step of the item), the `step`, `tokensIn` and `tokensOut` from your session, and `costBasis: subscription`. Send no cost: your subscription is not counted against the platform's spend. Read `prompts` in every reply; a person may have sent you a message.
+Each claim works the one stage the item is in, and nothing ahead of it. At Premise verified you check that the item's premise still holds against the current code and data, and change nothing; `scout` is recorded there and nowhere else. When it holds, call `record_premise` with the `itemId`, your `runId` and a one-line `reason` before you submit; the stage does not let the item go without it. At Plan approved you read the item, plan the change and call `attach_plan` with the `itemId`, your `runId` and the `plan`: `changes` (what will change), `files` (each file you expect to touch, once), `proof` (how it will be proven), `riskTier` and `riskDomains`. `plan` is recorded there and nowhere else, and the stage does not let the item go without a plan. At Commits to PR you work in the worktree, following the plan `resolve_context` returns. After every step (`read`, `scout`, `plan`, `work`, `submit`), call `record_run_step` with the `itemId`, a `runId` you choose for this claim (a UUID, the same one for every step of this claim and a new one for each claim), the `step`, `tokensIn` and `tokensOut` from your session, and `costBasis: subscription`. Send no cost: your subscription is not counted against the platform's spend. Read `prompts` in every reply; a person may have sent you a message.
 
 ## The lease warning
 
@@ -47,21 +47,11 @@ When a reply carries `leaseWarning: true`, your lease is about to expire. Commit
 
 ## Pull request
 
-Open a pull request from `harness/<item>` into the default branch. Its body opens with the fenced `harness` declaration, before anything else:
-
-```harness
-closes: #<issue>
-risks: <what could break, in one line>
-touches: <the areas you changed, comma-separated>
-risk_tier: <low, standard or high>
-risk_domains: <the risk domains, comma-separated, or none>
-```
-
-Write `closes: #<issue>` for the item's own issue, or `closes: none` when the item wraps no issue. A pull request that closes any other issue, in its body or in a commit message, is refused at Ship.
+Only at Commits to PR: open a pull request from `harness/<item>` into the default branch. Its body opens with the declaration, before anything else, written exactly as the `formats.declaration` field of the `resolve_context` reply describes. The platform reads that declaration; this page does not repeat its form, so the two can never disagree.
 
 ## Submit
 
-Call `submit_to_gate` with the `itemId`, your `evidence`, `to: null`, the `pullRequest` (`repo` and `number`) and the `head` commit you pushed. The item moves on, or parks for a person to decide.
+Call `submit_to_gate` with the `itemId`, your `evidence` and `to: null`. At Commits to PR, also send the `pullRequest` (`repo` and `number`) and the `head` commit you pushed. At Premise verified and Plan approved there is no pull request yet: send `pullRequest: null` and `head: null`. The item moves on, or parks for a person to decide; your claim ends there, and the next stage is a new claim. When the stage's checks fail, the reply's `failures` name each check that held the item; it stays in the stage until they pass. At Commits to PR the pull request's declaration must parse and its head must be the one you pushed; at CI and review verdict the required checks must be green on the head and a Reviewer must have approved it.
 
 ## What you never do
 

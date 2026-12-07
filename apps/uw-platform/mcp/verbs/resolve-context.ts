@@ -1,6 +1,9 @@
+import { declarationInstructions, ledgerInstructions } from '@uw/harness';
 import { entityMeasures } from '../../measures/entity-measures.ts';
-import { contextPages } from '../../pages/context.ts';
+import { contextPages, decisionLearnings } from '../../pages/context.ts';
 import { contextDecisions } from '../../pages/decisions.ts';
+import { itemLedger } from '../../pages/ledgers.ts';
+import { itemPlan } from '../../pages/plans.ts';
 import { contextPolicies, policyChainFor } from '../../pages/policies.ts';
 import { callerOf, type VerbContext } from '../context.ts';
 import { gatedHandler, refusal, type Found, type VerbInput, type VerbRefusal } from '../handler.ts';
@@ -30,6 +33,15 @@ async function itemScope(
   };
 }
 
+async function premiseOf(context: VerbContext, itemId: string) {
+  const read = await context.kernel.reads.premise(
+    callerOf(context),
+    { itemId },
+    { at: context.at },
+  );
+  return read.status === 'accepted' ? read.value : null;
+}
+
 export const resolveContext = gatedHandler({
   name: 'resolve_context',
   hidden: hiddenItem,
@@ -46,15 +58,26 @@ export const resolveContext = gatedHandler({
     const policies = await contextPolicies(db, principal, chain, at, invalid('policy'));
     const decisions = await contextDecisions(db, principal, chain, at, invalid('decision'));
     const measures = await entityMeasures({ db, actor: principal, at }, scope.itemPageId);
+    const modified = await decisionLearnings(db, principal, decisions, asked, at);
+    const ledger = await itemLedger(db, principal, asked, at);
+    const plan = await itemPlan(db, principal, asked, at);
+    const premise = await premiseOf(context, scope.itemId);
     return {
       status: 'accepted',
       output: {
+        decisions: [...modified],
+        plan,
+        premise,
+        policies: [...policies],
+        learnings: [...pages.learnings],
         instructions: pages.instructions,
         package: [...pages.package],
-        learnings: [...pages.learnings],
-        policies: [...policies],
-        decisions: [...decisions],
         measures: [...measures],
+        ledger,
+        formats: {
+          declaration: declarationInstructions().join('\n'),
+          ledger: ledgerInstructions().join('\n'),
+        },
       },
     };
   },

@@ -1,6 +1,8 @@
 import type { ErrorReason } from '@uw/contracts';
 import type { McpHost } from '../mcp/context.ts';
+import { commsCalls, commsOutcomes } from './conformance-comms.ts';
 import { measureCalls, measureOutcomes } from './conformance-measures.ts';
+import { stageResultCalls, stageResultOutcomes } from './conformance-stage-results.ts';
 import { storyCalls, storyOutcomes } from './conformance-stories.ts';
 
 export function readerGrant(personId: string) {
@@ -32,6 +34,8 @@ export function collectionCalls(host: McpHost, harnessId: string): Call[] {
     ...measureCalls(host),
     { verb: 'render_chart', args: { chart: 'cumulative_flow', params: { harnessId }, spec: null } },
     ...storyCalls(),
+    ...stageResultCalls(),
+    ...commsCalls(host),
   ];
 }
 
@@ -60,6 +64,8 @@ export function expectedOn(
     expected.get(verb) ??
     collectionOutcomes.get(verb) ??
     measureOutcomes.get(verb) ??
-    storyOutcomes.get(verb);
+    storyOutcomes.get(verb) ??
+    stageResultOutcomes.get(verb) ??
+    commsOutcomes.get(verb);
   return delegated ?? known ?? 'internal_error';
 }

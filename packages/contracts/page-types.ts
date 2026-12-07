@@ -4,6 +4,7 @@ import {
   capabilityWordSchema,
   engineSchema,
   evidenceLabelSchema,
+  learningKindSchema,
   learningSourceSchema,
   runShapeSchema,
   type Classification,
@@ -12,8 +13,10 @@ import {
 import { jdCategorySchema, jdIdSchema } from './areas.ts';
 import { pullRequestRefSchema, repositorySchema } from './harness.ts';
 import { dashboardFrontmatterSchema } from './dashboards.ts';
+import { evidenceLedgerFrontmatterSchema } from './evidence-ledger.ts';
 import { identitySchema, isPersonaIdentity } from './identity.ts';
 import { measureFrontmatterSchema } from './measures.ts';
+import { planFrontmatterSchema } from './plans.ts';
 import { providerIdSchema } from './runs.ts';
 import { pageStatusSchema, slugSchema, type PageType } from './pages.ts';
 import {
@@ -24,6 +27,8 @@ import {
   policyFrontmatterSchema,
 } from './policies.ts';
 import { impactStoryFrontmatterSchema } from './stories.ts';
+import { intakeFrontmatterSchema } from './comms.ts';
+import { meetingFrontmatterSchema, transcriptFrontmatterSchema } from './meetings.ts';
 
 const text = z.string().min(1).max(2000);
 const distinct = <T>(values: readonly T[]) => new Set(values).size === values.length;
@@ -49,6 +54,8 @@ export const learningFrontmatterSchema = z.strictObject({
   contradicts: z.boolean().default(false),
   source: learningSourceSchema.default('platform'),
   pull_request: pullRequestRefSchema.nullable().default(null),
+  kind: learningKindSchema.default('lesson'),
+  modifies: z.array(z.uuid()).max(20).refine(distinct, 'each decision once').default([]),
 });
 
 export const personaFrontmatterSchema = z.strictObject({
@@ -195,6 +202,15 @@ export const pageTypeRegistry = {
     offlineEligibility: 'never',
     agentSuggests: true,
   },
+  evidence_ledger: { frontmatter: evidenceLedgerFrontmatterSchema, ...internalSync },
+  meeting: { frontmatter: meetingFrontmatterSchema, ...internalSync },
+  transcript: {
+    frontmatter: transcriptFrontmatterSchema,
+    classification: 'internal',
+    offlineEligibility: 'never',
+  },
+  intake: { frontmatter: intakeFrontmatterSchema, ...internalSync },
+  plan: { frontmatter: planFrontmatterSchema, ...internalSync },
 } as const satisfies Record<PageType, PageTypeDefinition>;
 
 const byType = new Map<string, PageTypeDefinition>(Object.entries(pageTypeRegistry));

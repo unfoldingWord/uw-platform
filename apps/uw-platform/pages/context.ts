@@ -3,13 +3,18 @@ import { z } from 'zod';
 import {
   evidenceLabelSchema,
   learningFrontmatterSchema,
+  learningTierSchema,
   type EvidenceLabel,
   type JdArea,
+  type LearningKind,
+  type LearningTier,
   type RenderChannel,
 } from '@uw/contracts';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import { pages } from '@uw/db/schema';
+import type { ContextDecision } from './decisions.ts';
+import { activeModifiers, notSuperseded } from './learning-links.ts';
 import { readFilter, summaryColumns, summarySchema, type PageSummary } from './reads.ts';
 
 const LEARNING_LIMIT = 20;
@@ -17,15 +22,28 @@ const AREA_TIER = 3;
 const notPackageTypes = ['learning', 'skill'];
 const notPackageStatuses = ['retired'];
 
+const fields = learningFrontmatterSchema.shape;
 const learningFactsSchema = z.object({
-  confidence: learningFrontmatterSchema.shape.confidence,
-  as_of: learningFrontmatterSchema.shape.as_of,
+  confidence: fields.confidence,
+  as_of: fields.as_of,
+  review_by: fields.review_by.default(null),
+  supersedes: fields.supersedes.default([]),
+  contradicts: fields.contradicts,
+  kind: fields.kind,
+  modifies: fields.modifies,
 });
+const tierSchema = z.coerce.number().int().min(1).max(AREA_TIER);
 
 type Learning = {
   readonly page: PageSummary;
   readonly confidence: EvidenceLabel;
   readonly asOf: string;
+  readonly reviewBy: string | null;
+  readonly supersedes: string[];
+  readonly contradicts: boolean;
+  readonly kind: LearningKind;
+  readonly modifies: string[];
+  readonly tier: LearningTier;
 };
 
 type InstructionsPage = PageSummary & { readonly bodyMd: string };
@@ -100,12 +118,16 @@ function carriesFacts(): SQL | undefined {
   );
 }
 
-function learningOf(row: { readonly frontmatter: unknown }): Learning | null {
-  const { frontmatter, ...page } = row;
+function learningOf(row: {
+  readonly frontmatter: unknown;
+  readonly tier: unknown;
+}): Learning | null {
+  const { frontmatter, tier, ...page } = row;
   const facts = learningFactsSchema.safeParse(frontmatter);
   if (!facts.success) return null;
-  const { confidence, as_of: asOf } = facts.data;
-  return { page: summarySchema.parse(page), confidence, asOf };
+  const { as_of: asOf, review_by: reviewBy, ...labels } = facts.data;
+  const level = learningTierSchema.options[tierSchema.parse(tier) - 1] ?? 'area';
+  return { page: summarySchema.parse(page), asOf, reviewBy, ...labels, tier: level };
 }
 
 async function applicableLearnings(
@@ -117,7 +139,7 @@ async function applicableLearnings(
   const tiers = parentTiers(scope);
   const applies = or(eq(pages.jdArea, scope.area), ...tiers.map(([id]) => eq(pages.parentId, id)));
   const rows = await db
-    .select({ ...summaryColumns, frontmatter: pages.frontmatter })
+    .select({ ...summaryColumns, frontmatter: pages.frontmatter, tier: tierOf(tiers) })
     .from(pages)
     .where(
       and(
@@ -125,6 +147,7 @@ async function applicableLearnings(
         eq(pages.status, 'active'),
         applies,
         carriesFacts(),
+        notSuperseded(db, readable),
         readable,
       ),
     )
@@ -155,4 +178,22 @@ export async function contextPages(
     package: await packagePages(db, scope.itemPageId, readable),
     learnings: await applicableLearnings(db, scope, readable, onInvalid),
   };
+}
+
+const MODIFIER_LIMIT = 20;
+
+export async function decisionLearnings(
+  db: Executor,
+  actor: Principal,
+  decisions: readonly ContextDecision[],
+  scope: Pick<ContextScope, 'channel'>,
+  at: Date,
+): Promise<readonly (ContextDecision & { readonly learnings: string[] })[]> {
+  const readable = readFilter(actor, at, scope.channel ?? 'platform');
+  const ids = decisions.map((decision) => decision.page.id);
+  const modifiers = readable === null ? new Map() : await activeModifiers(db, readable, ids);
+  return decisions.map((decision) => ({
+    ...decision,
+    learnings: [...(modifiers.get(decision.page.id) ?? [])].slice(0, MODIFIER_LIMIT),
+  }));
 }

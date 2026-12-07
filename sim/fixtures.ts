@@ -13,6 +13,7 @@ import {
   type Role,
   type Scope,
   type Stage,
+  type PlanReport,
 } from '@uw/contracts';
 import { seedActivePersona, seedGrant, seedPerson, seedPlatformPage } from '@uw/db/test-seed';
 import { DEFAULT_SPEND_CAP, type Caller, type Template } from '@uw/harness';
@@ -130,7 +131,30 @@ type SimHarnessOptions = {
   readonly requiredChecks?: readonly RequiredCheck[];
   readonly dispatchable?: boolean;
   readonly protectedPaths?: readonly string[];
+  readonly exitChecks?: ExitChecks;
+  readonly checkLoop?: boolean;
 };
+
+type ExitChecks = 'template' | 'no_pull_request' | 'none';
+
+const checkedStages: ReadonlyMap<ExitChecks, ReadonlySet<string>> = new Map([
+  ['template', new Set<string>()],
+  ['no_pull_request', new Set(['build', 'check'])],
+  ['none', new Set(['scope', 'plan', 'build', 'check'])],
+]);
+
+function withExitChecks(template: Template, options: SimHarnessOptions): Template {
+  const cleared = checkedStages.get(options.exitChecks ?? 'no_pull_request') ?? new Set<string>();
+  const checkLoop = options.checkLoop ?? false;
+  return {
+    ...template,
+    stages: template.stages.map((stage) => {
+      const validators = cleared.has(stage.key) ? [] : stage.validators;
+      const feeds = stage.key === 'check' && !checkLoop ? [] : stage.feeds;
+      return { ...stage, validators, feeds };
+    }),
+  };
+}
 
 export function platformPageIdOf(jdArea: JdArea): string {
   return `00000000-0000-4000-8000-${`a${jdArea.replace('-', '')}`.padStart(12, '0')}`;
@@ -150,18 +174,24 @@ function defaultRepository(template: Template, key: string): string | null {
   return key === template.key ? 'unfoldingWord/uw-platform' : `unfoldingWord/${key}`;
 }
 
-function activationOf(world: World, template: Template, options: SimHarnessOptions) {
-  const harnessKey = options.key ?? template.key;
+function repositoryOf(template: Template, harnessKey: string, options: SimHarnessOptions) {
   return {
-    harnessId: world.adapters.ids.next(),
-    harnessKey,
-    ...(options.title === undefined ? {} : { title: options.title }),
-    jdArea: options.jdArea ?? '80-89',
-    template,
     repository:
       options.repository === undefined
         ? defaultRepository(template, harnessKey)
         : options.repository,
+  };
+}
+
+function activationOf(world: World, template: Template, options: SimHarnessOptions) {
+  const harnessKey = options.key ?? template.key;
+  return {
+    ...repositoryOf(template, harnessKey, options),
+    harnessId: world.adapters.ids.next(),
+    harnessKey,
+    ...(options.title === undefined ? {} : { title: options.title }),
+    jdArea: options.jdArea ?? '80-89',
+    template: withExitChecks(template, options),
     shadow: options.shadow ?? false,
     externalReviewerIdentities: options.externalReviewerIdentities ?? [],
     ...(options.botAuthors === undefined ? {} : { botAuthors: options.botAuthors }),
@@ -198,6 +228,54 @@ export type AdvanceInput = {
   readonly through: readonly string[];
 };
 
+type StageAt = { readonly itemId: string; readonly stageKey: string; readonly where: string };
+
+export const simPlan: PlanReport = {
+  changes: 'Show the board.',
+  files: ['apps/uw-platform/board.tsx'],
+  proof: 'A test reads the board.',
+  riskTier: 'standard',
+  riskDomains: [],
+};
+
+function stageChecks(world: World, itemId: string, validator: string): Promise<boolean> {
+  return world.adapters.store.transaction(async (tx) => {
+    const item = await tx.harnessItems.read.byId(itemId);
+    if (item === null) return false;
+    const stages = await tx.harnessStages.read.forHarness(item.harnessId);
+    const stage = stages.find((entry) => entry.key === item.stageKey);
+    return stage?.validators.includes(validator) ?? false;
+  });
+}
+
+async function simStageResult(world: World, caller: Caller, at: StageAt): Promise<void> {
+  const step = at.stageKey === 'scope' ? 'scout' : at.stageKey === 'plan' ? 'plan' : null;
+  if (step === null || !caller.actor.identity.startsWith('agent:')) return;
+  const { itemId } = at;
+  if (!(await stageChecks(world, itemId, step === 'scout' ? 'premise_holds' : 'plan_attached'))) {
+    return;
+  }
+  const runId = world.adapters.ids.next();
+  const recorded = await world.kernel.items.recordRunStep(caller, {
+    itemId,
+    runId,
+    step,
+    tokensIn: 0,
+    tokensOut: 0,
+    costBasis: 'subscription',
+  });
+  if (recorded.status !== 'accepted') {
+    throw new Error(`recording ${step} at ${at.where} was refused: ${recorded.reason}`);
+  }
+  const result =
+    step === 'scout'
+      ? await world.kernel.items.recordPremise(caller, { itemId, runId, reason: 'it still holds' })
+      : await world.kernel.items.attachPlan(caller, { itemId, runId, plan: simPlan });
+  if (result.status !== 'accepted') {
+    throw new Error(`the ${step} result at ${at.where} was refused: ${result.reason}`);
+  }
+}
+
 export async function simAdvance(world: World, input: AdvanceInput): Promise<ItemState> {
   const caller = simCaller(world, input.worker);
   let item: ItemState | null = null;
@@ -209,6 +287,7 @@ export async function simAdvance(world: World, input: AdvanceInput): Promise<Ite
     });
     if (claimed.status !== 'accepted')
       throw new Error(`claiming ${where} was refused: ${claimed.reason}`);
+    await simStageResult(world, caller, { itemId: input.itemId, stageKey, where });
     const submitted = await world.kernel.items.submit(caller, {
       itemId: input.itemId,
       to: null,

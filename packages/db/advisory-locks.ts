@@ -22,10 +22,20 @@ export const lockKeyPrefixes: readonly string[] = [
   'assistant-harness:',
   'assistant-pool',
   'jd-allocation:',
+  'comms-page-topics:',
+  'comms-zoom-recording:',
 ];
 
 export function githubRepoKey(repoId: number): string {
   return `github-repo:${repoId}`;
+}
+
+export function pageTopicsKey(channel: string): string {
+  return `comms-page-topics:${channel.toLowerCase()}`;
+}
+
+export function zoomRecordingKey(zoomMeetingUuid: string): string {
+  return `comms-zoom-recording:${zoomMeetingUuid}`;
 }
 
 export function advisoryLock(key: string): SQL {

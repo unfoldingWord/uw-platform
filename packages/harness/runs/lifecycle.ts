@@ -1,5 +1,7 @@
+import { planReportSchema } from '@uw/contracts';
 import type {
   EventEvidence,
+  PlanReport,
   ItemState,
   ReviewRecord,
   RunFailure,
@@ -21,6 +23,8 @@ import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.
 import type { Ports, RunRow, StoreTransaction } from '../ports.ts';
 import { isFailureDetail, isPremiseReason } from './evidence-rules.ts';
 import { ended, heldByRun } from './rows.ts';
+import { writeItemPlan } from './plan-write.ts';
+import { stepStageRefusal } from './stage-step.ts';
 import { heldItem, lockedRun, sceneWithin, standingOf, type Locked } from './scene.ts';
 
 type HostPorts = Pick<Ports, 'clock' | 'grants' | 'ids' | 'store'>;
@@ -111,12 +115,40 @@ export function hibernateAtGate(
 
 type LeadingDrafts = (item: ItemState) => readonly EventDraft[];
 
+type Trailing = { readonly item: ItemState; readonly run: RunRow; readonly at: Date };
+
 export type TrailingDrafts = (
   tx: StoreTransaction,
-  held: { readonly item: ItemState; readonly run: RunRow },
+  held: Trailing,
 ) => Promise<readonly EventDraft[]>;
 
-type Surrounding = { readonly before: LeadingDrafts; readonly after?: TrailingDrafts };
+export type Stale = {
+  readonly why: RunStop;
+  readonly refusal: Refused;
+  readonly keepClaim: boolean;
+};
+
+export type Currency = (tx: StoreTransaction, held: Trailing) => Promise<Stale | null>;
+
+type Surrounding = {
+  readonly before: LeadingDrafts;
+  readonly after?: TrailingDrafts;
+  readonly current?: Currency;
+};
+
+function freed(held: Held, stale: Stale): readonly EventDraft[] {
+  if (stale.keepClaim) return [];
+  return stale.why === 'lease_expired' ? lapsedLease(held) : released(held.item, held.run);
+}
+
+async function stopStale(tx: StoreTransaction, held: Held, stale: Stale): Promise<Refused> {
+  const { run, context } = held;
+  await endRun(tx, held, ended(run, { outcome: 'stopped' }, context.at), [
+    ...freed(held, stale),
+    draft('run_stopped', { runId: run.id, why: stale.why }),
+  ]);
+  return stale.refusal;
+}
 
 export function completeAfter(
   ports: HostPorts,
@@ -129,7 +161,10 @@ export function completeAfter(
       return refused('not_permitted', { why: 'item_parked' });
     }
     const { run, context } = held;
-    const after = input.after === undefined ? [] : await input.after(tx, held);
+    const trailing = { item: held.item, run, at: context.at };
+    const stale = input.current === undefined ? null : await input.current(tx, trailing);
+    if (stale !== null) return stopStale(tx, held, stale);
+    const after = input.after === undefined ? [] : await input.after(tx, trailing);
     return endRun(tx, held, ended(run, { outcome: 'completed' }, context.at), [
       ...input.before(held.item),
       draft('run_completed', {
@@ -153,18 +188,21 @@ export function complete(
   return completeAfter(ports, caller, runId, { ...input, before: () => [] });
 }
 
-async function handOffAfterRefusal(
+async function handOffAfterFailure(
   tx: StoreTransaction,
   held: Held,
   why: RunFailure,
 ): Promise<readonly EventDraft[]> {
-  if (why !== 'engine_refused' || held.run.delegationId === null) return [];
+  if (why !== 'engine_refused' && why !== 'review_unreadable' && why !== 'plan_unreadable') {
+    return [];
+  }
+  if (held.run.delegationId === null) return [];
   const delegation = await tx.delegations.read.byId(held.run.delegationId);
   if (delegation === null) return [];
   return [
     draft('handed_to_person', {
       personId: delegation.personId,
-      why: 'engine_refused',
+      why,
       rounds: null,
     }),
   ];
@@ -181,7 +219,7 @@ export function fail(
   }
   return onRun(ports, caller, { runId, outcomes: live }, async (tx, held) => {
     const next = ended(held.run, { outcome: 'failed', failure: input.why }, held.context.at);
-    const handed = await handOffAfterRefusal(tx, held, input.why);
+    const handed = await handOffAfterFailure(tx, held, input.why);
     return endRun(tx, held, next, [
       draft('run_failed', { runId, step: input.step, why: input.why, detail: input.detail }),
       ...released(held.item, held.run),
@@ -222,6 +260,8 @@ export async function holdPremise(
     const scene = await sceneWithin(ports, tx, base, runId);
     if (scene.status !== 'accepted') return scene;
     const { run, item } = scene.value;
+    const outside = stepStageRefusal('scout', item);
+    if (outside !== null) return outside;
     const context = runContext(base, run);
     const next = ended(run, { outcome: 'completed' }, context.at);
     await tx.harnessRuns.write.update(next);
@@ -236,5 +276,48 @@ export async function holdPremise(
       }),
     ]);
     return accepted(next);
+  });
+}
+
+export async function verifyPremise(
+  ports: HostPorts,
+  caller: Caller,
+  runId: string,
+  input: { readonly reason: string },
+): Promise<KernelOutcome<RunRow>> {
+  const denied = reasonRefusal(input.reason);
+  if (denied !== null) return denied;
+  const base = recordContext(ports, caller, ports.clock.now());
+  return ports.store.transaction(async (tx) => {
+    const scene = await sceneWithin(ports, tx, base, runId);
+    if (scene.status !== 'accepted') return scene;
+    const { run, item } = scene.value;
+    const outside = stepStageRefusal('scout', item);
+    if (outside !== null) return outside;
+    await recordItemEvents(tx, runContext(base, run), item.itemId, [
+      draft('premise_verified', { runId, reason: input.reason }),
+    ]);
+    return accepted(run);
+  });
+}
+
+export async function attachPlan(
+  ports: HostPorts,
+  caller: Caller,
+  runId: string,
+  input: { readonly report: PlanReport },
+): Promise<KernelOutcome<RunRow>> {
+  const parsed = planReportSchema.safeParse(input.report);
+  if (!parsed.success) return refused('malformed_command', { why: 'plan' });
+  const report = parsed.data;
+  const base = recordContext(ports, caller, ports.clock.now());
+  return ports.store.transaction(async (tx) => {
+    const scene = await sceneWithin(ports, tx, base, runId);
+    if (scene.status !== 'accepted') return scene;
+    const { run, item, harness } = scene.value;
+    const outside = stepStageRefusal('plan', item);
+    if (outside !== null) return outside;
+    await writeItemPlan(tx, ports, runContext(base, run), { item, harness, run }, report);
+    return accepted(run);
   });
 }

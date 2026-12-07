@@ -104,7 +104,7 @@ async function routesAlongFeeds(scene: Scene): Promise<void> {
   ]);
   expect(new Set(last.map((event) => event.traceId)).size).toBe(1);
   expect(last[1]?.evidence).toEqual({ pageId: labelled, kind: 'revision' });
-  expect(last[4]?.evidence).toEqual({ from: 'close', to: 'scope' });
+  expect(last[4]?.evidence).toEqual({ from: 'close', to: 'scope', reason: null });
 }
 
 async function revisionAlone(scene: Scene): Promise<void> {

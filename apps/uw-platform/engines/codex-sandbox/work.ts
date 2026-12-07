@@ -10,11 +10,15 @@ import {
   type SandboxPlan,
   type SandboxReading,
 } from '../sandbox/run.ts';
+import type { SessionFile } from '../sandbox/session.ts';
 import type { EngineWork } from '../seam.ts';
 
 const PROVIDER = 'openai';
 const INFERENCE_PATHS = ['/responses'];
-const SCRIPT = `exec codex exec --json --skip-git-repo-check --cd ${WORKSPACE} "$(cat ${WORKSPACE}/PROMPT.md)"`;
+const SCHEMA_PATH = `${WORKSPACE}/report-schema.json`;
+const CODEX = `exec codex exec --json --skip-git-repo-check --cd ${WORKSPACE}`;
+const PROMPT = `"$(cat ${WORKSPACE}/PROMPT.md)"`;
+const limits = new Set(['$schema', 'minLength', 'maxLength', 'minItems', 'maxItems', 'pattern']);
 
 const usageSchema = z.object({
   input_tokens: z.number().int().nonnegative(),
@@ -52,6 +56,27 @@ function configToml(input: EngineWork): string {
     `url = "http://${MCP_HOST}/mcp"`,
     '',
   ].join('\n');
+}
+
+function structureOf(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(structureOf);
+  if (typeof schema !== 'object' || schema === null) return schema;
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([key]) => !limits.has(key))
+      .map(([key, value]) => [key, structureOf(value)]),
+  );
+}
+
+function schemaFile(input: EngineWork): readonly SessionFile[] {
+  if (input.step === undefined) return [];
+  const content = JSON.stringify(structureOf(input.step.tool.inputSchema));
+  return [{ path: SCHEMA_PATH, content }];
+}
+
+function scriptOf(input: EngineWork): string {
+  const schema = input.step === undefined ? '' : ` --output-schema ${SCHEMA_PATH}`;
+  return `${CODEX}${schema} ${PROMPT}`;
 }
 
 function lineOf(line: string): unknown {
@@ -103,8 +128,9 @@ export function codexPlan(config: EngineConfig): SandboxPlan {
     files: (input) => [
       { path: `${WORKSPACE}/.codex/config.toml`, content: configToml(input) },
       promptFile(input),
+      ...schemaFile(input),
     ],
-    command: () => ['sh', '-c', SCRIPT],
+    command: (input) => ['sh', '-c', scriptOf(input)],
     read,
   };
 }

@@ -29,7 +29,7 @@ const claimed = {
 
 describe('KN-3 the event vocabulary is PRD section 8.6', () => {
   it('has every name in the vocabulary and none of the placeholders it replaces', () => {
-    expect(eventNameSchema.options).toHaveLength(104);
+    expect(eventNameSchema.options).toHaveLength(108);
     expect(eventNameSchema.safeParse('stage_edited').success).toBe(true);
     expect(eventNameSchema.options[0]).toBe('item_created');
     expect(eventNameSchema.options).toContain('template_changed');
@@ -173,6 +173,16 @@ describe('breaker, switch, premise and activation evidence', () => {
     expect(parse('premise_held', { runId: null, reason: 'no scout verdict' })).toBe(true);
     expect(parse('premise_held', { runId, reason: 'two\nlines' })).toBe(false);
     expect(parse('premise_held', { runId })).toBe(false);
+  });
+
+  it('PE-11 needs a one-line reason on premise_verified and a page on plan_attached', () => {
+    const runId = '00000000-0000-4000-8000-0000000000f2';
+    const pageId = '00000000-0000-4000-8000-0000000000d7';
+    expect(parse('premise_verified', { runId, reason: 'still wanted' })).toBe(true);
+    expect(parse('premise_verified', { runId, reason: 'two\nlines' })).toBe(false);
+    expect(parse('plan_attached', { pageId, runId })).toBe(true);
+    expect(parse('plan_attached', { pageId, runId: null })).toBe(true);
+    expect(parse('plan_attached', { runId })).toBe(false);
   });
 
   it('takes a persona activation that failed on its engine, with no verb', () => {

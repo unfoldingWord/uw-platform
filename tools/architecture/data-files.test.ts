@@ -65,6 +65,7 @@ describe('AGENTS.md rule 2: a route, a handler or a view never queries the datab
     ['an island', 'apps/uw-platform/pages/islands/editor.ts'],
     ['a handler file the router registers', 'apps/uw-platform/pages/read-handlers.ts'],
     ['a single handler', 'apps/uw-platform/commands/handler.ts'],
+    ['a file in a handlers directory', 'apps/uw-platform/commands/handlers/items.ts'],
     ['a named route file', 'apps/uw-platform/pages/file-routes.ts'],
   ])('fails on a planted query in %s, even inside a data module', (_name, path) => {
     expect(misplacedQueries(planted({ [path]: schema }))).toEqual([

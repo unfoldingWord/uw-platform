@@ -31,7 +31,7 @@ const OTHER = '00000000-0000-4000-8000-000000005399';
 const ITEM = '00000000-0000-4000-8000-000000005302';
 const EDITOR = { id: '00000000-0000-4000-8000-000000005311', email: 'plane@unfoldingword.org' };
 const ROWAN = { id: '00000000-0000-4000-8000-000000000001', email: 'rowan.test@unfoldingword.org' };
-const PLATFORM = ['commit', 'database', 'queue', 'live_hub'];
+const PLATFORM = ['commit', 'database', 'queue', 'live_hub', 'zulip_channels', 'calendar_sync'];
 
 let fixture: AccessFixture;
 
@@ -114,6 +114,7 @@ const cappedTotals: PlaneTotals = {
   },
   agentWrites: { count: PLANE_LIMIT, capped: true },
   staleLearnings: { count: PLANE_LIMIT, capped: true },
+  contradictions: { count: 0, capped: false },
   reviewerRefutes: {
     tallies: [
       {
@@ -157,6 +158,7 @@ const cappedReadings = [
   ],
   ['agent_writes', 'amber', 'at least 5,000 events by agents in 24 hours'],
   ['stale_learnings', 'amber', 'at least 5,000 past their review date'],
+  ['contradictions', 'ok', '0 contradict a learning that is not retired'],
   ['github_sweep', 'not_configured', 'No repositories installed'],
   [
     'reviewer_refutes',
@@ -396,7 +398,7 @@ describe.skipIf(!testServer)('the agent plane indicators', () => {
 const learningSeeds: readonly [string, string, string, Record<string, unknown>][] = [
   ['Assumed since July', '80-89', 'active', { confidence: 'assumed', as_of: '2026-07-01' }],
   ['Inferred in August', '80-89', 'suggested', { confidence: 'inferred', as_of: '2026-08-01' }],
-  ['Observed', '80-89', 'active', { confidence: 'observed', review_by: '2026-09-01' }],
+  ['Observed', '80-89', 'active', { confidence: 'observed', as_of: '2026-01-01' }],
   ['Due this month', '80-89', 'active', { confidence: 'inferred', review_by: '2026-10-01' }],
   ['Elsewhere', '20-29', 'active', { confidence: 'assumed', review_by: '2026-09-01' }],
   ['Retired', '80-89', 'retired', { confidence: 'assumed', review_by: '2026-09-01' }],
@@ -504,7 +506,7 @@ async function staleIndicators(db: Database): Promise<void> {
 }
 
 describe.skipIf(!testServer)('stale learnings', () => {
-  it('PE-8 the stale-confidence report lists assumed and inferred learnings past their review date, defaulting to 90 days after as_of', () =>
+  it('PE-8 the stale-confidence report lists learnings past the review date they name, and assumed and inferred ones 90 days after as_of without one', () =>
     withAppDatabase(staleReport));
   it('PE-8 the report shows only learnings the caller may read', () =>
     withAppDatabase(staleReadable));

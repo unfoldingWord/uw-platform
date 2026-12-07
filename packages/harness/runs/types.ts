@@ -46,6 +46,7 @@ export type RunScene = {
   readonly item: ItemState;
   readonly persona: RunPersona;
   readonly capability: CapabilityWord;
+  readonly approvedAtHead: boolean;
 };
 
 export type RunStepInput = {

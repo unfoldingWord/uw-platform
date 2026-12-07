@@ -3,7 +3,7 @@ import { createLogger } from '@uw/core/log';
 import { createClient, type Database } from '@uw/db/client';
 import { createMigratedDatabase, testServer } from '@uw/db/test-database';
 import { seedGrant, seedPage, seedPerson, type SeedPage } from '@uw/db/test-seed';
-import { DEFAULT_SPEND_CAP, software, type Caller, type Kernel } from '@uw/harness';
+import { DEFAULT_SPEND_CAP, type Caller, type Kernel } from '@uw/harness';
 import { createApp } from '../app.tsx';
 import { createAccessFixture, type AccessFixture } from './access-keys.ts';
 import { kernelOn, personOn } from './kernel.ts';
@@ -11,6 +11,7 @@ import { callTool, httpClient } from './mcp.ts';
 import { postgresDeps } from './postgres.ts';
 import { callVerb } from '../mcp/dispatch.ts';
 import { verbHandlers } from '../mcp/verbs/index.ts';
+import { rigSoftware } from './stage-results.ts';
 
 export const ROWAN = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -179,7 +180,14 @@ export async function itemInPackage(
 export function activationOf(harnessId: string, harnessKey: string) {
   const repository = harnessKey === 'software' ? 'unfoldingWord/uw-platform' : null;
   const requiredChecks = harnessKey === 'software' ? [...defaultCiChecks] : [];
-  return { harnessId, harnessKey, jdArea: '80-89', template: software, repository, requiredChecks };
+  return {
+    harnessId,
+    harnessKey,
+    jdArea: '80-89',
+    template: rigSoftware,
+    repository,
+    requiredChecks,
+  };
 }
 
 async function seedHarness(kernel: Kernel, rowan: Principal) {
@@ -272,16 +280,37 @@ export function summary(id: string, type = 'product', jdArea = '80-89'): Body {
   };
 }
 
+export function labelled(tier: string, confidence: string, asOf: string) {
+  return {
+    confidence,
+    asOf,
+    reviewBy: null,
+    supersedes: [],
+    contradicts: false,
+    kind: 'lesson',
+    modifies: [],
+    tier,
+  };
+}
+
 export const itemLearning = {
   page: summary(PAGE.itemLearning, 'learning'),
-  confidence: 'observed',
-  asOf: '2026-09-01',
+  ...labelled('item', 'observed', '2026-09-01'),
 };
 export const laterTiers = [
   {
     page: summary(PAGE.instructionsLearning, 'learning'),
-    confidence: 'confirmed',
-    asOf: '2026-09-20',
+    ...labelled('stage', 'confirmed', '2026-09-20'),
   },
-  { page: summary(PAGE.areaLearning, 'learning'), confidence: 'inferred', asOf: '2026-09-30' },
+  { page: summary(PAGE.areaLearning, 'learning'), ...labelled('area', 'inferred', '2026-09-30') },
 ];
+
+function pageIdOf(entry: unknown): unknown {
+  if (typeof entry !== 'object' || entry === null || !('page' in entry)) return null;
+  const shown = entry.page;
+  return typeof shown === 'object' && shown !== null && 'id' in shown ? shown.id : null;
+}
+
+export function entryFor(list: unknown, id: string): unknown {
+  return Array.isArray(list) ? list.find((entry) => pageIdOf(entry) === id) : undefined;
+}

@@ -1,0 +1,4 @@
+{
+  "verdict": "request_changes",
+  "findings": [{ "weight": "real", "text": "the retry drops the first try's tokens" }]
+}

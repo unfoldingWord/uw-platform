@@ -103,6 +103,7 @@ export function harnessOf(input: ActivateInput, external: string[]): Harness {
     protectedPaths: [...(input.protectedPaths ?? [])],
     fixClaim: false,
     personId: input.personId ?? null,
+    budgetMonthlyMinor: null,
   };
 }
 

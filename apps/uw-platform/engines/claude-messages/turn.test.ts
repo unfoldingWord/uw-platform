@@ -157,7 +157,62 @@ async function refusesZeroRetention(): Promise<void> {
   expect(gateway.requests).toEqual([]);
 }
 
+const reportReply = {
+  ...toolUse,
+  content: [
+    {
+      type: 'tool_use',
+      id: 'toolu_9',
+      name: 'report_premise',
+      input: { premise: 'holds', reason: 'fine' },
+    },
+  ],
+};
+
+async function stepToolOffered(): Promise<void> {
+  const { gateway, turn } = gatewayWith(reportReply);
+  const stepTool = {
+    name: 'report_premise',
+    description: 'Report the premise.',
+    inputSchema: { type: 'object' as const },
+  };
+  const messages: TurnRequest['messages'] = [
+    ...request.messages,
+    {
+      role: 'assistant',
+      text: null,
+      toolCalls: [],
+      stepCalls: [{ callId: 'toolu_2', name: 'report_premise', input: {} }],
+    },
+    { role: 'step', callId: 'toolu_2', output: { problems: ['premise'] }, isError: true },
+  ];
+  const result = await turn({ ...request, messages, stepTool });
+  const sent = gateway.requests[0]?.body as SentBody;
+  expect(sent.tools.map((tool) => tool.name)).toEqual([
+    'read_page',
+    'get_health',
+    'report_premise',
+  ]);
+  expect(sent.messages.at(-1)).toEqual({
+    role: 'user',
+    content: [
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_2',
+        content: '{"problems":["premise"]}',
+        is_error: true,
+      },
+    ],
+  });
+  expect(result.toolCalls).toEqual([]);
+  expect(result.stepCalls).toEqual([
+    { callId: 'toolu_9', name: 'report_premise', input: { premise: 'holds', reason: 'fine' } },
+  ]);
+}
+
 describe('claude-messages', () => {
+  it('PE-5 a step tool is offered with the verbs and its call comes back apart', stepToolOffered);
+
   it('PA-17 refuses a zero-retention request before sending anything', refusesZeroRetention);
 
   it("HE-3 calls go to AI Gateway's anthropic path with the organization key", gatewayPath);

@@ -23,7 +23,7 @@ import {
   type VapidFixture,
   type ZulipForm,
 } from '../notify/testing.ts';
-import { reasonSentence } from '../notify/zulip/message.ts';
+import { reasonSentence } from '../notify/zulip/sentences.ts';
 import { zulipPoster } from '../notify/zulip/post.ts';
 import { systemTimers } from '../timers.ts';
 import { platformNotifier } from './notifier.ts';
@@ -99,6 +99,13 @@ async function openSubject(adapter: typeof platformNotifier): Promise<NotifierSu
         state.failing = false;
       }
     },
+    announce: async (notice) => {
+      try {
+        return await inner.announce(notice);
+      } finally {
+        state.failing = false;
+      }
+    },
   };
   return {
     notifier,
@@ -115,6 +122,8 @@ async function openSubject(adapter: typeof platformNotifier): Promise<NotifierSu
     },
     posts: async () =>
       posted.map((form) => ({ topic: form.topic, reason: reasonOf(form.content) })),
+    announcements: async () => posted.map((form) => ({ topic: form.topic, content: form.content })),
+    appOrigin,
   };
 }
 

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "pages_ledger_subject_live" ON "pages" USING btree (("frontmatter" -> 'subject' ->> 'item')) WHERE "pages"."type" = 'evidence_ledger' AND "pages"."status" <> 'retired';

@@ -10,7 +10,14 @@ import { getHtml, pageContent } from '../testing/views.ts';
 import { healthPath } from './parts/paths.ts';
 
 const clock: Clock = { now: () => new Date('2026-10-02T09:00:00.000Z') };
-const PLATFORM = ['Deployed commit', 'Database', 'Queue', 'Live hub'];
+const PLATFORM = [
+  'Deployed commit',
+  'Database',
+  'Queue',
+  'Live hub',
+  'Zulip channels',
+  'Calendar sync',
+];
 
 async function inHealth(work: (world: BoardWorld) => Promise<void>): Promise<void> {
   await withAppDatabase(async (db: Database) => work(await boardWorld(db, clock)));
@@ -42,16 +49,17 @@ async function everyIndicator(world: BoardWorld): Promise<void> {
     'Gate refusals this week',
     'Agent writes today',
     'Stale learnings',
+    'Contradictions',
     'GitHub sweep',
     'Reviewer refute rate',
     'Silence alarm',
     'With a person over 24 hours',
     'With an agent over 2 hours',
   ]);
-  expect(shown.slice(4).map(([, , , href]) => href)).toEqual(
+  expect(shown.slice(PLATFORM.length).map(([, , , href]) => href)).toEqual(
     AGENT_PLANE_INDICATORS.map((name) => healthPath(name)),
   );
-  expect(shown.slice(0, 4).every(([, , , href]) => href === null)).toBe(true);
+  expect(shown.slice(0, PLATFORM.length).every(([, , , href]) => href === null)).toBe(true);
 }
 
 async function spendSideBySide(world: BoardWorld): Promise<void> {

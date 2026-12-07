@@ -20,8 +20,9 @@ import {
   unbindCredentialCommandSchema,
 } from '@uw/contracts';
 import type { ZodType } from 'zod';
-import { assistantSchemas, assistantShapes } from './assistant-body.ts';
+import { assistantSchemas, assistantShapes, minorOf } from './assistant-body.ts';
 import { collectionSchemas, collectionShapes } from './collection-body.ts';
+import { commsSchemas, commsShapes } from './comms-body.ts';
 import { measureSchemas, measureShapes } from './measure-body.ts';
 import { storySchemas, storyShapes } from './story-body.ts';
 import { teamSchemas, teamShapes } from './team-body.ts';
@@ -32,6 +33,7 @@ const schemas = new Map<string, ZodType>([
   ...Object.entries(harnessCommandSchemas),
   ...collectionSchemas,
   ...assistantSchemas,
+  ...commsSchemas,
   ...measureSchemas,
   ...storySchemas,
   ...teamSchemas,
@@ -186,6 +188,7 @@ function stageRuleOf(row: ReadonlyMap<string, string>): Readonly<Record<string, 
 const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   ...collectionShapes,
   ...assistantShapes,
+  ...commsShapes,
   ...measureShapes,
   ...storyShapes,
   ...teamShapes,
@@ -193,6 +196,7 @@ const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   ['set_stage_rules', (given) => ({ stages: rowsOf(given).map(stageRuleOf) })],
   ['set_shadow', switched('shadow')],
   ['set_hosted_builder', switched('enabled')],
+  ['set_workflow_budget', (given) => ({ monthlyMinor: minorOf(given.get('monthlyDollars')) })],
   ['set_freeze', (given) => ({ ...switched('frozen')(given), allow: [] })],
   ['pause', stageKeyOnly],
   ['resume', stageKeyOnly],

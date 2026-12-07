@@ -2,7 +2,7 @@ import { defaultCiChecks, ingestEnvelopeSchema, type IngestEnvelope } from '@uw/
 import { createLogger, type Logger } from '@uw/core/log';
 import { ingestPrincipal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
-import { software, type KernelOutcome } from '@uw/harness';
+import type { KernelOutcome } from '@uw/harness';
 import { systemClock } from '../../ports/clock.ts';
 import { listForDispatch } from '../../testing/dispatch.ts';
 import { kernelOn, personOn } from '../../testing/kernel.ts';
@@ -11,6 +11,7 @@ import { githubClient, type GitHubDeps } from '../deps.ts';
 import { githubIngestHandler } from '../ingest.ts';
 import { fixtureTransport } from './app-key.ts';
 import type { FixtureGitHub, FixtureReply } from './fixture-github.ts';
+import { rigSoftware } from '../../testing/stage-results.ts';
 
 export type Line = Record<string, unknown>;
 
@@ -37,7 +38,7 @@ export async function seedSoftwareHarness(db: Database): Promise<void> {
         harnessId,
         harnessKey: 'software',
         jdArea: '80-89',
-        template: software,
+        template: rigSoftware,
         repository: platform,
         requiredChecks: defaultCiChecks,
       },

@@ -138,6 +138,57 @@ const storyVerbs: readonly VerbDefinition[] = [
   ),
 ];
 
+const commsVerbs: readonly VerbDefinition[] = [
+  verb(
+    'list_meetings',
+    'pages_and_context',
+    null,
+    'List the meetings you may read between two times, by area or the entity they serve, with recording and transcript state.',
+  ),
+  verb(
+    'read_meeting',
+    'pages_and_context',
+    onResource('viewer'),
+    'Read a meeting you may read: its times, organizer, attendees, entity, recording, transcript, decisions, suggested and confirmed tasks and proposed links.',
+  ),
+  verb(
+    'read_transcript',
+    'pages_and_context',
+    onResource('viewer'),
+    'Read numbered lines of a transcript you may read, each with its speaker and time; a line number is a stable reference.',
+  ),
+  verb(
+    'suggest_meeting_link',
+    'records',
+    onResource('editor'),
+    'Propose the entity a meeting you may edit serves, with why; the link always waits for a person to accept or reject it.',
+  ),
+  verb(
+    'suggest_meeting_task',
+    'records',
+    onResource('editor'),
+    'Suggest a task from a meeting you may edit, with its owner, source line and stated due date; it lands suggested for its owner.',
+  ),
+  verb(
+    'file_intake',
+    'records',
+    onResource('editor'),
+    'File an intake item or an idea in an area you may edit; it lands suggested for a person to confirm or retire.',
+  ),
+  verb(
+    'read_conversation',
+    'pages_and_context',
+    onResource('viewer'),
+    "Read a page's conversation in order, from the web, the MCP surface and its linked Zulip topic, each turn with where it came from.",
+  ),
+  verb(
+    'add_to_conversation',
+    'records',
+    onResource('viewer'),
+    'Add a turn to the conversation of a page you may read; its linked topic hears that there is a reply, never the text.',
+  ),
+];
+
 export const verbRegistry: readonly VerbDefinition[] = [
   verb(
     'search_pages',
@@ -245,6 +296,18 @@ export const verbRegistry: readonly VerbDefinition[] = [
     'Record one step of your run with its tokens; it renews your lease and warns when the lease is near expiry.',
   ),
   verb(
+    'record_premise',
+    'harness',
+    onResource('editor'),
+    "At Premise verified, record that the item's premise holds, with a one-line reason, before you submit.",
+  ),
+  verb(
+    'attach_plan',
+    'harness',
+    onResource('editor'),
+    "At Plan approved, write the item's plan: what will change, the files, how it will be proven and the risk, before you submit.",
+  ),
+  verb(
     'get_health',
     'harness',
     onResource('viewer'),
@@ -344,6 +407,7 @@ export const verbRegistry: readonly VerbDefinition[] = [
   ...measureVerbs,
   ...chartVerbs,
   ...storyVerbs,
+  ...commsVerbs,
 ];
 
 const byName = new Map<string, VerbDefinition>(verbRegistry.map((entry) => [entry.name, entry]));

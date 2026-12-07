@@ -4,6 +4,7 @@ import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import { pages } from '@uw/db/schema';
+import { ledgerRefusal } from './ledger-checks.ts';
 import { appliesToNode, missingSections } from './validate.ts';
 
 const targetTypes = ['portfolio', 'program', 'project', 'product'] as const;
@@ -15,6 +16,8 @@ export type ContentRefusal = {
 };
 
 export type CheckedContent = {
+  readonly pageId?: string;
+  readonly jdArea?: string;
   readonly type: string;
   readonly frontmatter: Readonly<Record<string, unknown>>;
   readonly bodyMd: string;
@@ -72,6 +75,50 @@ async function unreadablePrograms(
   return ids.filter((id) => !readable.has(id));
 }
 
+function modifiesOf(content: CheckedContent): readonly string[] {
+  if (content.type !== 'learning') return [];
+  const named = content.frontmatter['modifies'];
+  return Array.isArray(named) ? named.filter((id): id is string => typeof id === 'string') : [];
+}
+
+async function unreadableDecisions(
+  db: Executor,
+  actor: Principal,
+  ids: readonly string[],
+  at: Date,
+): Promise<readonly string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select({ id: pages.id, jdArea: pages.jdArea })
+    .from(pages)
+    .where(
+      and(inArray(pages.id, [...ids]), eq(pages.type, 'decision'), ne(pages.status, 'retired')),
+    );
+  const readable = new Set(
+    rows
+      .filter((row) => can(actor, 'read', { kind: 'area', area: row.jdArea }, at))
+      .map((row) => row.id),
+  );
+  return ids.filter((id) => !readable.has(id));
+}
+
+async function linkRefusal(
+  db: Executor,
+  actor: Principal,
+  content: CheckedContent,
+  at: Date,
+): Promise<ContentRefusal | null> {
+  const programs = await unreadablePrograms(db, actor, programsOf(content), at);
+  if (programs.length > 0) {
+    return { ok: false, reason: 'program_not_found', detail: { programs } };
+  }
+  const decisions = await unreadableDecisions(db, actor, modifiesOf(content), at);
+  if (decisions.length > 0) {
+    return { ok: false, reason: 'decision_not_found', detail: { decisions } };
+  }
+  return null;
+}
+
 export async function contentRefusal(
   db: Executor,
   actor: Principal,
@@ -82,10 +129,9 @@ export async function contentRefusal(
   if (missing.length > 0) {
     return { ok: false, reason: 'sections_missing', detail: { missing } };
   }
-  const programs = await unreadablePrograms(db, actor, programsOf(content), at);
-  if (programs.length > 0) {
-    return { ok: false, reason: 'program_not_found', detail: { programs } };
-  }
+  const linked =
+    (await linkRefusal(db, actor, content, at)) ?? (await ledgerRefusal(db, actor, content, at));
+  if (linked !== null) return linked;
   const target = appliesToOf(content);
   if (target === null || (await targetReadable(db, actor, target, at))) return null;
   return { ok: false, reason: 'applies_to_not_found', detail: { appliesTo: target } };

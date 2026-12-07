@@ -14,10 +14,10 @@ export type TaskColumn =
   | 'priority'
   | 'tags'
   | 'description'
-  | 'files'
   | 'source'
   | 'page_id'
-  | 'related';
+  | 'related'
+  | 'jd_area';
 
 const fieldByColumn = {
   title: 'title',
@@ -27,10 +27,10 @@ const fieldByColumn = {
   priority: 'priority',
   tags: 'tags',
   description: 'description',
-  files: 'files',
   source: 'source',
   page_id: 'pageId',
   related: 'related',
+  jd_area: 'jdArea',
 } as const satisfies Record<TaskColumn, keyof typeof tasks.$inferInsert>;
 
 const fields: ReadonlyMap<string, string> = new Map(Object.entries(fieldByColumn));
@@ -39,6 +39,8 @@ export type TaskRecord = {
   readonly id: string;
   readonly jdArea: JdArea;
   readonly status: TaskStatus;
+  readonly assignees: readonly string[];
+  readonly suggestionDismissed: boolean;
 };
 
 export type TaskWrite = {
@@ -49,12 +51,18 @@ export type TaskWrite = {
 
 export async function lockedTask(tx: Transaction, taskId: string): Promise<TaskRecord | null> {
   const [row] = await tx
-    .select({ id: tasks.id, jdArea: tasks.jdArea, status: tasks.status })
+    .select({
+      id: tasks.id,
+      jdArea: tasks.jdArea,
+      status: tasks.status,
+      assignees: tasks.assignees,
+      suggestionDismissed: tasks.suggestionDismissed,
+    })
     .from(tasks)
     .where(eq(tasks.id, taskId))
     .for('update');
   if (!row) return null;
-  return { id: row.id, jdArea: row.jdArea, status: taskStatusSchema.parse(row.status) };
+  return { ...row, status: taskStatusSchema.parse(row.status) };
 }
 
 function completedAt(stored: TaskRecord, column: TaskColumn, value: unknown, at: Date) {
@@ -64,6 +72,15 @@ function completedAt(stored: TaskRecord, column: TaskColumn, value: unknown, at:
   if (entering && !leaving) return { completedAt: at };
   if (!entering && leaving) return { completedAt: null };
   return {};
+}
+
+export function awaitingConfirmation(task: TaskRecord): boolean {
+  return task.status === 'suggested' || task.suggestionDismissed;
+}
+
+function dismissedSuggestion(stored: TaskRecord, column: TaskColumn, value: unknown) {
+  if (column !== 'status') return {};
+  return { suggestionDismissed: value === 'dismissed' && awaitingConfirmation(stored) };
 }
 
 export async function writeTaskColumn(
@@ -78,10 +95,15 @@ export async function writeTaskColumn(
     .set({
       [field]: change.value,
       ...completedAt(stored, change.column, change.value, write.at),
+      ...dismissedSuggestion(stored, change.column, change.value),
       updatedBy: write.actor.identity,
       updatedAt: write.at,
     })
     .where(eq(tasks.id, stored.id));
+}
+
+export function creatorAssigned(actor: Principal): string[] {
+  return actor.personId === null ? [] : [actor.personId];
 }
 
 export type NewTaskRow = {
@@ -100,6 +122,7 @@ export async function insertTaskRow(tx: Transaction, task: NewTaskRow, write: Ta
   );
   const status = taskStatusSchema.catch('open').parse(set['status'] ?? 'open');
   await tx.insert(tasks).values({
+    assignees: creatorAssigned(write.actor),
     ...set,
     id: task.taskId,
     jdArea: task.jdArea,

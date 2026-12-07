@@ -2,6 +2,8 @@ import { Hono, type Context } from 'hono';
 import type { z } from 'zod';
 import {
   addPropertyCommandSchema,
+  checkTaskItemCommandSchema,
+  commentTaskCommandSchema,
   changePropertyTypeCommandSchema,
   createCollectionCommandSchema,
   createRowCommandSchema,
@@ -34,6 +36,8 @@ import {
 import { exportView, listCollections, readCollection, readViewRows } from './read-handlers.ts';
 import type { CollectionOutcome } from './outcome.ts';
 import { createRow, setProperty } from './rows.ts';
+import { checkItem, commentTask } from './task-commands.ts';
+import { deleteTaskFile, downloadTaskFile, uploadTaskFile } from './task-file-handlers.ts';
 import { deleteView, moveCard, saveTemplate, saveView } from './view-commands.ts';
 
 type Run = (db: Database, body: never, request: Request) => Promise<CollectionOutcome>;
@@ -59,6 +63,8 @@ const commands: ReadonlyMap<string, Entry> = new Map([
   ['save_view', entry(saveViewCommandSchema, saveView)],
   ['delete_view', entry(deleteViewCommandSchema, deleteView)],
   ['save_template', entry(saveTemplateCommandSchema, saveTemplate)],
+  ['comment_task', entry(commentTaskCommandSchema, commentTask)],
+  ['check_task_item', entry(checkTaskItemCommandSchema, checkItem)],
 ]);
 
 const STATUS_BY_REASON: ReadonlyMap<string, 400 | 403 | 404 | 409 | 422> = new Map([
@@ -72,6 +78,7 @@ const STATUS_BY_REASON: ReadonlyMap<string, 400 | 403 | 404 | 409 | 422> = new M
   ['collection_locked', 409],
   ['rows_do_not_fit', 409],
   ['wip_limit_reached', 409],
+  ['stale_version', 409],
 ]);
 
 async function handleCommand(c: Context<AppEnv>): Promise<Response> {
@@ -99,6 +106,9 @@ async function handleCommand(c: Context<AppEnv>): Promise<Response> {
 function collectionApiRoutes(): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   routes.post('/commands/:name', handleCommand);
+  routes.put('/tasks/rows/:rowId/files/:fileId', uploadTaskFile);
+  routes.delete('/tasks/rows/:rowId/files/:fileId', deleteTaskFile);
+  routes.get('/tasks/files/:fileId', downloadTaskFile);
   routes.get('/', listCollections);
   routes.get('/:key', readCollection);
   routes.get('/:key/views/:viewId/rows', readViewRows);

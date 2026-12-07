@@ -121,6 +121,8 @@ const runtimeModuleHosts: ReadonlySet<string> = new Set([
   'apps/uw-platform/pdf/workflow.ts',
   'apps/uw-platform/assistants/turn/workflow.ts',
   'apps/uw-platform/measures/workflow.ts',
+  'apps/uw-platform/comms/meetings/artifacts-workflow.ts',
+  'apps/uw-platform/comms/assist/workflow.ts',
 ]);
 
 function isSource(file: string): boolean {

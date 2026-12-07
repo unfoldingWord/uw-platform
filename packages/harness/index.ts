@@ -21,6 +21,8 @@ export type {
   EpicNode,
   FlowStage,
   FlowView,
+  AutomationCost,
+  WorkflowFlow,
   GateRow,
   HarnessCursor,
   NotReady,
@@ -43,6 +45,9 @@ export {
 export { engineDescriptor, engineDescriptors, hostable, SCOUT_ENGINE } from './engines.ts';
 export type { EngineDescriptor } from './engines.ts';
 export { runShapes, workflowRunSteps } from './runs/shapes.ts';
+export { PLAN_STAGE, SCOUT_STAGE, stageStepOf } from './runs/stage-step.ts';
+export type { StageWork } from './runs/stage-step.ts';
+export { personaSteps, reportedBy, stepInstructions } from './runs/step-instructions.ts';
 export type { PollItem } from './reads/poll.ts';
 export { stagePageLimit, unattendedWithoutDelegation } from './reads/scene.ts';
 export {
@@ -72,7 +77,14 @@ export type { TemplateStage } from './templates/types.ts';
 export { software } from './templates/software.ts';
 export { bml } from './templates/bml.ts';
 export { checkOnly } from './templates/check-only.ts';
-export { personaPageDraft, personasOf, templatePersonas } from './templates/personas.ts';
+export {
+  correlatorPersona,
+  personaPageDraft,
+  personasOf,
+  standalonePersonas,
+  templatePersonas,
+} from './templates/personas.ts';
+export { ledgerInstructions } from './ledger/format.ts';
 export { bypassesShip } from './templates/fixtures/bypasses-ship.ts';
 export type { Caller } from './caller.ts';
 export type { Accepted, Detail, KernelOutcome, Refused } from './outcome.ts';
@@ -101,6 +113,7 @@ export { expireLapsedLease, LEASE_MS, LEASE_WARNING_MS } from './items/leases.ts
 export type { LeaseOutcome, StepOutcome } from './items/run-steps.ts';
 export type { RunCommands } from './runs/commands.ts';
 export { DEFAULT_SPEND_CAP } from './runs/breaker.ts';
+export { HOSTED_RUN_CEILING_MINOR } from './runs/budget.ts';
 export type { BreakerCommands, BreakerReading, BreakerState } from './runs/breaker.ts';
 export type {
   RunPersona,
@@ -114,6 +127,8 @@ export type { DelegationCommands, GrantInput } from './delegations/commands.ts';
 export { grantableFor } from './delegations/capability.ts';
 export type { GateCommands } from './gates/commands.ts';
 export type { ActivatedPersona } from './personas/types.ts';
+export { readSkillFile, skillFileText, splitSkillFile } from './skills/skill-file.ts';
+export type { SkillFileRead, SkillFrontmatter } from './skills/skill-file.ts';
 export type { PersonaDashboard, PersonaRunSummary } from './views/persona.ts';
 export type { DelegatedMergeList, DelegatedMergeRow } from './views/delegated-merges.ts';
 export type { Decided, DecideInput } from './gates/decide.ts';
@@ -171,6 +186,19 @@ export { carriedCommits } from './gates/carry.ts';
 export { parseDeclaration, parseReviewProvider } from './github/declaration.ts';
 export { fullSha, sameRepository } from './github/identifiers.ts';
 export { parseReviewVerdict, parseScoutVerdict } from './github/verdicts.ts';
+export {
+  declarationInstructions,
+  planBodyMd,
+  planInstructions,
+  planReport,
+  premiseReport,
+  reportReminder,
+  reviewReport,
+  restatedFormats,
+  scoutInstructions,
+  verdictInstructions,
+  type ReportedBy,
+} from './github/formats.ts';
 export { reviewBody } from './github/review-body.ts';
 export { parseReviewFindings } from './github/review-findings.ts';
 export { blockedByOf, doneWhenOf } from './github/issue-body.ts';
@@ -178,7 +206,7 @@ export type { NotReadyInput, NotReadySubject } from './items/not-ready.ts';
 export type { EnqueueEpicInput, EpicEnqueued } from './items/epic.ts';
 export { openBlockers, passedShip } from './items/blockers.ts';
 export { runToolLoop, TURN_LIMIT } from './runs/tool-loop.ts';
-export type { LoopResult, ToolCaller, ToolReply } from './runs/tool-loop.ts';
+export type { LoopResult, LoopStep, SteppedLoop, ToolCaller, ToolReply } from './runs/tool-loop.ts';
 export { promptText, renderUntrusted, scanFences, untrusted } from './untrusted.ts';
 export type { PromptText, UntrustedContent } from './untrusted.ts';
 export { EXTERNAL_PROVIDER, requestsPlatformReviewer } from './github/reviewers.ts';

@@ -1,0 +1,7 @@
+{
+  "event": "endpoint.url_validation",
+  "event_ts": 1790000000000,
+  "payload": {
+    "plainToken": ""
+  }
+}

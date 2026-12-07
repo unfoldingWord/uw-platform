@@ -1,0 +1,7 @@
+{
+  "changes": "Retry the sync job when the remote answers 503.",
+  "files": ["a.ts", "a.ts"],
+  "proof": "A test serves two 503 answers, then a 200, and sees one sync.",
+  "riskTier": "low",
+  "riskDomains": []
+}

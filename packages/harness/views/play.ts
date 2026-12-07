@@ -11,9 +11,12 @@ import { PLAY_PAGE, type PlayByPlay } from './types.ts';
 
 export type PlayInput = { readonly itemId: string; readonly after: number };
 
-function attachedPages(events: readonly HarnessEvent[]): readonly string[] {
+function attachedPages(
+  events: readonly HarnessEvent[],
+  name: 'learning_attached' | 'plan_attached' = 'learning_attached',
+): readonly string[] {
   const ids = events
-    .filter((event) => event.name === 'learning_attached')
+    .filter((event) => event.name === name)
     .map((event) => event.evidence['pageId'])
     .filter((pageId): pageId is string => typeof pageId === 'string');
   return [...new Set(ids)];
@@ -33,6 +36,19 @@ async function learningsOf(
     if (page.type === 'learning' && label.success) labels.push([page.id, label.data]);
   }
   return Object.fromEntries(labels);
+}
+
+async function plansOf(
+  tx: StoreTransaction,
+  caller: Caller,
+  events: readonly HarnessEvent[],
+  at: Date,
+): Promise<Readonly<Record<string, string>>> {
+  const found = await tx.pages.read.facts(attachedPages(events, 'plan_attached'));
+  const titles = found
+    .filter((page) => page.type === 'plan' && allowed(caller.actor, 'read', page, at))
+    .map((page): [string, string] => [page.id, page.title]);
+  return Object.fromEntries(titles);
 }
 
 async function personaPagesOf(
@@ -72,8 +88,19 @@ export async function playByPlay(
   if (page.status !== 'accepted') return page;
   const { events, next } = page.value;
   const learnings = await learningsOf(tx, caller, events, at);
+  const plans = await plansOf(tx, caller, events, at);
   const personaPages = await personaPagesOf(tx, caller, events, at);
   const reviewing = await reviewingIds(tx, [item]);
   const holder = holderOf(item, stage, reviewing.has(item.itemId));
-  return accepted({ harness, stage, item, events, next, learnings, personaPages, holder });
+  return accepted({
+    harness,
+    stage,
+    item,
+    events,
+    next,
+    learnings,
+    plans,
+    personaPages,
+    holder,
+  });
 }

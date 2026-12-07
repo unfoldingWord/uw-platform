@@ -1,6 +1,6 @@
-import { eventSchema, type HarnessEvent } from '@uw/contracts';
+import { eventSchema, identitySchema, type HarnessEvent } from '@uw/contracts';
 import { describe, expect, it } from 'vitest';
-import { refusedByEngine } from './backoff.ts';
+import { reviewedAtHead, waitingOnPerson } from './backoff.ts';
 
 const runId = '00000000-0000-4000-8000-0000000000d1';
 const person = '00000000-0000-4000-8000-000000000001';
@@ -29,19 +29,39 @@ const handed = event('handed_to_person', 'agent:reviewer', {
   why: 'engine_refused',
   rounds: null,
 });
+const reviewer = identitySchema.parse('agent:reviewer');
 const released = event('item_released', `human:${person}`, { holder: `human:${person}` });
 
 describe('GD-3 an engine refusal holds the item until a person acts', () => {
   it('holds after an engine_refused failure and after the hand-off', () => {
-    expect(refusedByEngine([failed('engine_refused'), handed])).toBe(true);
+    expect(waitingOnPerson([failed('engine_refused'), handed])).toBe(true);
   });
 
   it('lets go once a person acts on the item', () => {
-    expect(refusedByEngine([failed('engine_refused'), handed, released])).toBe(false);
+    expect(waitingOnPerson([failed('engine_refused'), handed, released])).toBe(false);
   });
 
   it('does not hold for any other failure', () => {
-    expect(refusedByEngine([failed('retries_exhausted')])).toBe(false);
-    expect(refusedByEngine([])).toBe(false);
+    expect(waitingOnPerson([failed('retries_exhausted')])).toBe(false);
+    expect(waitingOnPerson([])).toBe(false);
+  });
+});
+
+describe('an unreadable review holds the item for a person, not for the head', () => {
+  const handedUnreadable = event('handed_to_person', 'agent:reviewer', {
+    personId: person,
+    why: 'review_unreadable',
+    rounds: null,
+  });
+  const unreadable = [failed('review_unreadable'), handedUnreadable];
+
+  it('holds after a review_unreadable failure until a person acts', () => {
+    expect(waitingOnPerson(unreadable)).toBe(true);
+    expect(waitingOnPerson([...unreadable, released])).toBe(false);
+  });
+
+  it('does not count as reviewed at the head, so the Reviewer can review it again', () => {
+    expect(reviewedAtHead(unreadable, reviewer)).toBe(false);
+    expect(reviewedAtHead([...unreadable, released], reviewer)).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { readAllEvents } from '../items/record.ts';
 import { accepted, refused, type KernelOutcome } from '../outcome.ts';
 import type { Delegation, Ports, StoreTransaction } from '../ports.ts';
 import { pollQueue } from '../reads/poll.ts';
-import { backingOff, refusedByEngine, reviewedAtHead } from './backoff.ts';
+import { approvedAtHead, backingOff, waitingOnPerson, reviewedAtHead } from './backoff.ts';
 import { activePersonaOn } from '../personas/projection.ts';
 import { personaPageOf } from './persona.ts';
 import { startRun } from './start.ts';
@@ -62,8 +62,9 @@ async function firstItem(
   for (const item of polled.value) {
     const events = await readAllEvents(tx, item.harnessId, item.itemId);
     const { persona } = delegation;
-    const held = refusedByEngine(events) || backingOff(events, persona, at);
-    if (!held && !reviewedAtHead(events, persona)) return item.itemId;
+    const held = waitingOnPerson(events) || backingOff(events, persona, at);
+    const fresh = !reviewedAtHead(events, persona) || approvedAtHead(events, persona);
+    if (!held && fresh) return item.itemId;
   }
   return null;
 }

@@ -55,6 +55,7 @@ export type RigOptions = {
   readonly provider?: string | null;
   readonly capability?: 'build' | 'review';
   readonly gate?: boolean;
+  readonly stage?: 'package' | 'scope' | 'plan' | 'build';
   readonly notifier?: Notifier;
   readonly itemPageId?: string;
 };
@@ -137,7 +138,7 @@ async function seedPersona(db: Database, harnessId: string, owner: Principal, op
       engine: options.engine ?? 'claude-messages',
       model: models.get(options.engine ?? 'claude-messages') ?? 'claude-sonnet-5',
       provider: options.provider ?? null,
-      budget: { monthly_minor: 0, currency: 'USD' },
+      budget: { monthly_minor: 20000, currency: 'USD' },
       capability,
       requires_tools: [],
     },
@@ -147,11 +148,37 @@ async function seedPersona(db: Database, harnessId: string, owner: Principal, op
 
 const pickup = { agentPickup: 'allowed' as const, bracket: 'build_package' as const };
 
-async function stageFor(kernel: Kernel, admin: Principal, harnessId: string, gate: boolean) {
+const stagesBefore = {
+  package: [],
+  scope: ['package'],
+  plan: ['package', 'scope'],
+  build: ['package', 'scope', 'plan'],
+} as const;
+
+type StageAt = { readonly harnessId: string; readonly stage: keyof typeof stagesBefore };
+
+async function stageFor(kernel: Kernel, admin: Principal, at: StageAt, gate: boolean) {
   const change = gate ? { ...pickup, exitGate: 'human_approval' as const } : pickup;
+  const { harnessId, stage } = at;
   accepted(
-    await kernel.stages.updateStage(callerOf(admin), { harnessId, stageKey: 'package', change }),
+    await kernel.stages.updateStage(callerOf(admin), { harnessId, stageKey: stage, change }),
   );
+}
+
+async function placedItem(
+  db: Database,
+  kernel: Kernel,
+  admin: Principal,
+  at: StageAt,
+  pageId: string | null,
+) {
+  const itemId = await enqueued(db, at.harnessId, 'Run the hosted Builder', pageId);
+  const person = callerOf(admin);
+  for (let passed = 0; passed < stagesBefore[at.stage].length; passed += 1) {
+    accepted(await kernel.items.claim(person, { itemId, delegationId: null }));
+    accepted(await kernel.items.submit(person, { itemId, to: null, evidence: {}, change: null }));
+  }
+  return itemId;
 }
 
 export async function hostRig(
@@ -176,9 +203,9 @@ export async function hostRig(
   });
   const { harnessId } = await softwareHarness(db);
   const admin = await rowan(db);
-  await stageFor(kernel, admin, harnessId, options.gate === true);
-  const title = 'Run the hosted Builder';
-  const itemId = await enqueued(db, harnessId, title, options.itemPageId ?? null);
+  const at = { harnessId, stage: options.stage ?? 'package' };
+  await stageFor(kernel, admin, at, options.gate === true);
+  const itemId = await placedItem(db, kernel, admin, at, options.itemPageId ?? null);
   const delegation = accepted(
     await kernel.delegations.grant(callerOf(admin), {
       maxTier: null,

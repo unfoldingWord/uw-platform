@@ -4,15 +4,17 @@ import type { Caller } from '../caller.ts';
 import { beatPrincipal } from '../delegations/beat.ts';
 import { assertDelegationLive, markLapse, type Liveness } from '../delegations/live.ts';
 import { lapseDrafts, leaseLapsed } from '../items/leases.ts';
+import { approvedAtHead } from './backoff.ts';
 import {
   draft,
+  readAllEvents,
   recordContext,
   recordHarnessEvents,
   recordItemEvents,
   type RecordContext,
 } from '../items/record.ts';
 import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.ts';
-import type { Ports, RunRow, StoreTransaction } from '../ports.ts';
+import type { PageFacts, Ports, RunRow, StoreTransaction } from '../ports.ts';
 import { hiddenPersona, pinnedPersonaOf } from './persona.ts';
 import { ended, heldByRun } from './rows.ts';
 import type { RunScene } from './types.ts';
@@ -102,7 +104,7 @@ async function stopForLapse(
   return refused('delegation_lapsed', { delegationId: held.delegationId, why });
 }
 
-function leaseLive(item: ItemState, run: RunRow, at: Date): boolean {
+export function leaseLive(item: ItemState, run: RunRow, at: Date): boolean {
   return heldByRun(item, run) && item.leaseExpiresAt !== null && !leaseLapsed(item, at);
 }
 
@@ -140,6 +142,11 @@ export async function standingOf(
   return { ...locked, principal, harness, capability: liveness.delegation.capability };
 }
 
+async function activatedPage(tx: StoreTransaction, run: RunRow): Promise<PageFacts | undefined> {
+  if (run.personaPageId === null) return undefined;
+  return (await tx.personas.read.activatedPage(run.personaPageId)) ?? undefined;
+}
+
 export async function sceneWithin(
   ports: ScenePorts,
   tx: StoreTransaction,
@@ -149,9 +156,7 @@ export async function sceneWithin(
   const held = await heldItem(tx, runId);
   if ('status' in held) return held;
   const { seen } = held;
-  const [facts] = await tx.pages.read.facts(
-    seen.personaPageId === null ? [] : [seen.personaPageId],
-  );
+  const facts = await activatedPage(tx, seen);
   const persona = pinnedPersonaOf(seen, facts);
   if ('status' in persona) return persona;
   const context = { ...caller, traceId: seen.traceId };
@@ -161,7 +166,9 @@ export async function sceneWithin(
   const hidden = hiddenPersona(principal, facts, seen.personaPageId, context.at);
   if (hidden !== null) return hidden;
   if (!leaseLive(item, run, context.at)) return stopForLease(tx, context, standing);
-  return accepted({ run, item, persona, principal, harness, capability });
+  const events = await readAllEvents(tx, item.harnessId, item.itemId);
+  const approved = approvedAtHead(events, run.persona);
+  return accepted({ run, item, persona, principal, harness, capability, approvedAtHead: approved });
 }
 
 export async function runScene(

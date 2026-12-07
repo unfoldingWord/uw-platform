@@ -5,6 +5,7 @@ import type {
   PropertyDefinition,
   SelectOption,
 } from './collections.ts';
+import { jdAreaSchema } from './areas.ts';
 import { isStoredType } from './collections.ts';
 
 const isoDate = z.iso.date();
@@ -49,6 +50,7 @@ const valueSchemaByType: {
   phone: () => z.string().regex(phonePattern, 'a phone number'),
   checkbox: () => z.boolean(),
   files: () => z.array(z.uuid()).max(50).refine(distinct, 'each file once'),
+  area: () => jdAreaSchema,
 };
 
 function baseSchema(config: PropertyConfig): z.ZodType | null {

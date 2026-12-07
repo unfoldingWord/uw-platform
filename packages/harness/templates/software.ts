@@ -10,9 +10,18 @@ export const software: Template = eightStages(
     'Plan approved',
     'Commits to PR',
     'CI and review verdict',
-    'Merge, tag, deploy',
+    'Merge',
     'Deploy watched',
     'Issue closed and learning',
   ],
   'merge',
+  {
+    checks: {
+      scope: ['premise_holds'],
+      plan: ['plan_attached'],
+      build: ['pull_request_declared'],
+      check: ['checks_green', 'reviewer_approved_head'],
+    },
+    loops: { check: ['build'] },
+  },
 );

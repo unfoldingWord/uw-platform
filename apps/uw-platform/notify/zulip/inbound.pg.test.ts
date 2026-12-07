@@ -5,13 +5,16 @@ import { ingestEnvelopeSchema, type IngestEnvelope } from '@uw/contracts';
 import { createLogger } from '@uw/core/log';
 import { ingestPrincipal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
-import { rewriteItem, seedPerson } from '@uw/db/test-seed';
+import { pageComments } from '@uw/db/schema';
+import { rewriteItem, seedGrant, seedPerson } from '@uw/db/test-seed';
+import type { ChannelNotice } from '@uw/harness';
 import { clock } from '../../github/testing/ship-rig.ts';
 import { gateWorld, type GateWorld } from '../../testing/gate-world.ts';
 import { kernelOn } from '../../testing/kernel.ts';
 import { testServer, withAppDatabase } from '../../testing/postgres.ts';
 import { notifyConfigOf } from '../config.ts';
 import { zulipEnv } from '../testing.ts';
+import { linkedPage } from '../../testing/chat.ts';
 import { zulipIngestHandler } from './inbound.ts';
 
 const channel = '80-89 Tech & SLR';
@@ -41,6 +44,7 @@ function envelopeOf(message: Message): IngestEnvelope {
     payload: {
       trigger: 'mention',
       bot_email: 'harness-bot@chat.example.org',
+      bot_full_name: 'Platform Bot',
       message: {
         id: messages,
         type: 'stream',
@@ -68,6 +72,7 @@ async function world(db: Database): Promise<World> {
 
 async function deliver(world: World, message: Message, zulip: typeof config = config) {
   const lines: Record<string, unknown>[] = [];
+  const notices: ChannelNotice[] = [];
   const logger = createLogger(
     { traceId: randomUUID(), commit: 'test', route: 'queue ingest', principal: null },
     (line) => lines.push(JSON.parse(line) as Record<string, unknown>),
@@ -76,10 +81,16 @@ async function deliver(world: World, message: Message, zulip: typeof config = co
     db: world.db,
     kernel: kernelOn(world.db, clock),
     config: zulip,
+    notifier: {
+      announce: async (notice) => {
+        notices.push(notice);
+        return 'posted';
+      },
+    },
     now: () => clock.now(),
   });
   const outcome = await handler(envelopeOf(message), logger);
-  return { outcome, outcomes: lines.map((line) => line['outcome']), lines };
+  return { outcome, outcomes: lines.map((line) => line['outcome']), lines, notices };
 }
 
 async function comments(db: Database) {
@@ -156,7 +167,87 @@ async function harnessComment(db: Database): Promise<void> {
   expect(comment?.evidence['topic']).toBe(w.key);
 }
 
+async function approveToTheBot(db: Database): Promise<void> {
+  const w = await world(db);
+  const before = await counted(db, 'gate_decisions');
+  const sent = await deliver(w, { subject: w.topic, content: '@**Platform Bot** approve' });
+  expect(sent.outcomes).toEqual(['comment_recorded']);
+  expect(sent.notices).toEqual([]);
+  expect(await counted(db, 'gate_decisions')).toBe(before);
+  const [comment] = await comments(db);
+  expect(comment?.evidence['text']).toBe('@**Platform Bot** approve');
+}
+
+async function filesNothingAndReplies(db: Database): Promise<void> {
+  const w = await world(db);
+  const page = await linkedPage(db);
+  const task = '@**Platform Bot** task Book the venue';
+  const stranger = await deliver(w, { subject: page.topic, content: task });
+  expect(stranger.notices.map((notice) => notice.sentence)).toEqual(['refused_unknown_sender']);
+  const direct = await deliver(w, { subject: '', content: task, type: 'private' });
+  const elsewhere = await deliver(w, {
+    subject: page.topic,
+    content: task,
+    display_recipient: '20-29 Other',
+  });
+  const itemElsewhere = await deliver(w, {
+    subject: w.topic,
+    content: task,
+    display_recipient: '20-29 Other',
+  });
+  expect(direct).toMatchObject({ outcomes: ['zulip_private_ignored'], notices: [] });
+  expect(elsewhere.notices).toEqual([
+    expect.objectContaining({ sentence: 'refused_not_linked', jdArea: '20-29', path: '/meetings' }),
+  ]);
+  expect(itemElsewhere).toMatchObject({ outcomes: ['zulip_channel_mismatch'], notices: [] });
+  const [tasks] = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM tasks`);
+  expect(tasks?.n).toBe(0);
+  expect(await comments(db)).toEqual([]);
+}
+
+async function pageAfterHarness(db: Database): Promise<void> {
+  const w = await world(db);
+  const page = await linkedPage(db);
+  const person = randomUUID();
+  await seedPerson(db, { id: person, email: 'reader@unfoldingword.org' });
+  await seedGrant(db, {
+    id: randomUUID(),
+    personId: person,
+    role: 'viewer',
+    scopeKind: 'jd_area',
+    scopeArea: '80-89',
+    grantedAt: new Date('2026-01-01T00:00:00Z'),
+    expiresAt: null,
+  });
+  await db.execute(
+    sql`UPDATE page_topic_links SET topic = ${w.key} WHERE page_id = ${page.pageId}`,
+  );
+  const harnessSide = await deliver(w, {
+    subject: w.key,
+    sender_email: 'reader@unfoldingword.org',
+  });
+  expect(harnessSide.outcomes).toEqual(['comment_recorded']);
+  await db.execute(
+    sql`UPDATE page_topic_links SET topic = 'Venue plans' WHERE page_id = ${page.pageId}`,
+  );
+  const pageSide = await deliver(w, {
+    subject: 'venue PLANS',
+    sender_email: 'reader@unfoldingword.org',
+    content: '@**Platform Bot** the hall is booked',
+  });
+  expect(pageSide.outcomes).toEqual(['conversation_turn_recorded']);
+  const turns = await db.select().from(pageComments);
+  expect(turns).toEqual([
+    expect.objectContaining({ pageId: page.pageId, via: 'zulip', bodyMd: 'the hall is booked' }),
+  ]);
+}
+
 describe.skipIf(!testServer)('Zulip replies become comments', () => {
+  it('CM-4 approve addressed to the bot on an item topic is a comment and changes no gate', () =>
+    withAppDatabase(approveToTheBot));
+  it('an unknown sender, a DM and a channel mismatch file nothing and get a fixed reply', () =>
+    withAppDatabase(filesNothingAndReplies));
+  it('a page topic resolves after a harness topic', () => withAppDatabase(pageAfterHarness));
   it('NT-3 a reply in the item topic is recorded on the item with its author mapped by email', () =>
     withAppDatabase(mappedAuthor));
   it('NT-3 a reply from an unmapped author is recorded with the email and no person', () =>

@@ -1,4 +1,5 @@
 import {
+  FORBIDDEN_ACTIONS,
   FORBIDDEN_VERBS,
   verbRegistry,
   type CapabilityWord,
@@ -69,6 +70,41 @@ export const actionGroups: readonly ActionGroup[] = [
         "The item then waits at the stage's exit rule.",
       ),
       action('record_run_step', 'Record what it did', 'Model, tokens and cost for each step.'),
+      action('record_premise', 'Confirm the premise holds', 'At Premise verified, with a reason.'),
+      action('attach_plan', 'Write the plan', 'At Plan approved, before the work starts.'),
+    ],
+  },
+  {
+    title: 'Meetings and conversations',
+    actions: [
+      action('list_meetings', 'List meetings', 'Meetings it may read, by area or entity.'),
+      action(
+        'read_meeting',
+        'Read a meeting',
+        'Its times, attendees, entity, recording, transcript, decisions, tasks and proposed links.',
+      ),
+      action('read_transcript', 'Read a transcript', 'Numbered lines with speaker and time.'),
+      action(
+        'suggest_meeting_link',
+        'Propose what a meeting serves',
+        'The link always waits for a person to accept or reject it.',
+      ),
+      action(
+        'suggest_meeting_task',
+        'Suggest a task from a meeting',
+        'It lands suggested until its owner or the organizer confirms it.',
+      ),
+      action(
+        'file_intake',
+        'File an intake item or idea',
+        'It lands suggested for a person to confirm or retire.',
+      ),
+      action('read_conversation', "Read a page's conversation", 'Turns from web, chat and agents.'),
+      action(
+        'add_to_conversation',
+        "Add to a page's conversation",
+        'On a page it may read; chat hears only that there is a reply.',
+      ),
     ],
   },
   { title: 'System', actions: [action('get_health', 'Read system health')] },
@@ -94,7 +130,7 @@ export function otherServedActions(): readonly ActionWords[] {
     .map((verb) => action(verb.name, verb.name, verb.summary));
 }
 
-export const lockedActions: readonly string[] = FORBIDDEN_VERBS;
+export const lockedActions: readonly string[] = [...FORBIDDEN_VERBS, ...FORBIDDEN_ACTIONS];
 
 export const runShapeWords: Readonly<Record<RunShape, string>> = {
   'workflow-run': 'The platform',
@@ -135,6 +171,7 @@ export const checkWords: Readonly<Record<ActivationCheckKey, string>> = {
   nothing_forbidden: 'No forbidden action (approve, merge, deploy, publish, advance)',
   owner_permitted: 'The person putting it live may grant each of its actions',
   engine_available: 'Its engine is available',
+  no_answer_format: 'It leaves answer formats to the platform',
   practice_run: 'A practice run passed',
 };
 

@@ -26,7 +26,7 @@ type Cast = {
 };
 
 async function parkedTweak(world: World): Promise<Cast> {
-  const { harness, admin } = await createSimHarness(world, software);
+  const { harness, admin } = await createSimHarness(world, software, { exitChecks: 'none' });
   const max = await simPerson(world, 2, [
     { role: 'editor', scopeKind: 'jd_area', scopeArea: '80-89' },
   ]);
@@ -92,7 +92,7 @@ export const scenario = defineScenario({
     const taken = recorded.events.filter((event) => event.name === 'loop_edge_taken');
     assert.deepEqual(
       taken.map((event) => event.evidence),
-      [{ from: 'scope', to: 'package' }],
+      [{ from: 'scope', to: 'package', reason: null }],
     );
     return { state: { stage: approved.item.stageKey, decisions: recorded.decisions.length } };
   },

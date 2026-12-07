@@ -1,5 +1,11 @@
 import type { Engine, VerbName } from '@uw/contracts';
-import { runToolLoop, type ModelEngine, type ToolCaller } from '@uw/harness';
+import {
+  runToolLoop,
+  type LoopStep,
+  type ModelEngine,
+  type ToolCaller,
+  type TurnMessage,
+} from '@uw/harness';
 
 export type Checkout = {
   readonly repository: string;
@@ -34,6 +40,9 @@ export type EngineWork = {
   readonly tools: ToolCaller;
   readonly onTurn: () => Promise<void>;
   readonly egress: EngineEgress;
+  readonly step?: LoopStep;
+  readonly history?: readonly TurnMessage[];
+  readonly turnLimit?: number;
 };
 
 export type EngineWorkResult = {
@@ -46,6 +55,8 @@ export type EngineWorkResult = {
   readonly resolvedProvider: string | null;
   readonly resolvedModel: string;
   readonly toolsCalled: readonly VerbName[];
+  readonly reported?: { readonly input: unknown } | null;
+  readonly history?: readonly TurnMessage[];
 };
 
 export type EngineAdapter = {
@@ -61,10 +72,16 @@ export function messageWork(
   return async (input) => {
     const { model, pinnedProvider, persona, instructions, traceId, prompt } = input;
     const request = { engine, model, pinnedProvider, persona, instructions, traceId, prompt };
+    const { step, history, turnLimit } = input;
+    const extra = {
+      ...(step === undefined ? {} : { step }),
+      ...(history === undefined ? {} : { history }),
+      ...(turnLimit === undefined ? {} : { turnLimit }),
+    };
     const loop = await runToolLoop(
       turn,
       input.tools,
-      { ...request, tools: input.toolset },
+      { ...request, ...extra, tools: input.toolset },
       input.onTurn,
     );
     return {
@@ -77,6 +94,8 @@ export function messageWork(
       resolvedProvider: loop.resolvedProvider,
       resolvedModel: loop.resolvedModel,
       toolsCalled: loop.toolsCalled,
+      reported: loop.reported,
+      history: loop.messages,
     };
   };
 }

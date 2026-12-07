@@ -21,11 +21,17 @@ import type {
   WakeReason,
   WebAddressRefusal,
 } from '@uw/contracts';
-import type { GrantHolder, WakeDelivery } from './notify/types.ts';
+import type { ChannelNotice, GrantHolder, WakeDelivery, ZulipDecision } from './notify/types.ts';
 import type { StoreTransaction } from './store-ports.ts';
 
 export type { DeepLink, LiveScreen, WakeReason } from '@uw/contracts';
-export type { GrantHolder, PushDecision, WakeDelivery, ZulipDecision } from './notify/types.ts';
+export type {
+  ChannelNotice,
+  GrantHolder,
+  PushDecision,
+  WakeDelivery,
+  ZulipDecision,
+} from './notify/types.ts';
 export type * from './store-ports.ts';
 
 export type Clock = { now(): Date };
@@ -171,17 +177,34 @@ export type ToolCall = {
   readonly verb: VerbName;
   readonly input: unknown;
 };
+export type StepTool = {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: Record<string, unknown> & { readonly type: 'object' };
+};
+export type StepCall = {
+  readonly callId: string;
+  readonly name: string;
+  readonly input: unknown;
+};
 export type TurnMessage =
   | { readonly role: 'user'; readonly text: string }
   | {
       readonly role: 'assistant';
       readonly text: string | null;
       readonly toolCalls: readonly ToolCall[];
+      readonly stepCalls?: readonly StepCall[];
     }
   | {
       readonly role: 'tool';
       readonly callId: string;
       readonly verb: VerbName;
+      readonly output: unknown;
+      readonly isError: boolean;
+    }
+  | {
+      readonly role: 'step';
+      readonly callId: string;
       readonly output: unknown;
       readonly isError: boolean;
     };
@@ -207,10 +230,12 @@ export type TurnRequest = {
   readonly messages: readonly TurnMessage[];
   readonly traceId: string;
   readonly zeroRetention?: boolean;
+  readonly stepTool?: StepTool;
 };
 export type StopReason = 'end_turn' | 'tool_use' | 'max_tokens' | 'refused';
 export type TurnResult = {
   readonly toolCalls: readonly ToolCall[];
+  readonly stepCalls?: readonly StepCall[];
   readonly text: string | null;
   readonly stopReason: StopReason;
   readonly usage: TurnUsage;
@@ -249,7 +274,10 @@ export type Wake = {
   readonly traceId: string;
   readonly personal: boolean;
 };
-export type Notifier = { notify(wake: Wake): Promise<WakeDelivery> };
+export type Notifier = {
+  notify(wake: Wake): Promise<WakeDelivery>;
+  announce(notice: ChannelNotice): Promise<ZulipDecision>;
+};
 
 export type DirectMessage = {
   readonly requestId: string;

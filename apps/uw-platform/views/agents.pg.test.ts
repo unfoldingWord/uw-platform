@@ -203,6 +203,9 @@ async function jobCardShowsLocksAndChecks(db: Database): Promise<void> {
   expect(named('list_gifts')).toBeNull();
   expect(named('read_page')?.hasAttribute('checked')).toBe(true);
   expect(document.body.textContent).toContain('Locked: never available to any agent.');
+  for (const locked of ['approve', 'post_journal_entry', 'change_collection_definition']) {
+    expect(document.body.textContent).toContain(locked);
+  }
   expect(document.body.textContent).toContain("Not available yet: its module isn't built.");
   const checks = [...document.querySelectorAll('[data-check]')];
   expect(
@@ -212,6 +215,7 @@ async function jobCardShowsLocksAndChecks(db: Database): Promise<void> {
     ['nothing_forbidden', 'true'],
     ['owner_permitted', 'true'],
     ['engine_available', 'true'],
+    ['no_answer_format', 'true'],
     ['practice_run', 'true'],
   ]);
   expect(document.querySelector('form[data-command="activate_persona"]')).not.toBeNull();

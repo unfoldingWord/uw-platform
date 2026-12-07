@@ -1,0 +1,15 @@
+{
+  "command": "create_meeting",
+  "requestId": "00000000-0000-4000-8000-000000254900",
+  "pageId": "00000000-0000-4000-8000-000000254001",
+  "jdArea": "30-39",
+  "title": "Weekly sync",
+  "slug": "meeting",
+  "entityPageId": null,
+  "startsAt": "2026-11-20T15:30:00Z",
+  "endsAt": "2026-11-20T15:00:00Z",
+  "timeZone": "America/Chicago",
+  "attendeePersonIds": [],
+  "guestEmails": [],
+  "calendarSourceId": null
+}

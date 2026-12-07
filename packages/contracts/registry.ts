@@ -61,19 +61,17 @@ import * as closedSets from './closed-sets.ts';
 import { collectionSchemaRegistry } from './collection-registry.ts';
 import { measureSchemaRegistry } from './measure-registry.ts';
 import { storySchemaRegistry } from './story-registry.ts';
+import { learningSchemaRegistry } from './learning-registry.ts';
+import { commsSchemaRegistry } from './comms-registry.ts';
 import {
   commandNameSchema,
   commandSchema,
   overrideCommandSchema,
   templateKeySchema,
 } from './commands.ts';
-import {
-  delegatedMergeSchema,
-  handOffReasonSchema,
-  learningAttachedKindSchema,
-  personaActivationRefusalSchema,
-} from './event-evidence.ts';
+import { evidenceSchemaRegistry } from './evidence-registry.ts';
 import { eventNameSchema, eventSchema, newEventSchema } from './events.ts';
+import { planFrontmatterSchema, planReportSchema } from './plans.ts';
 import { gateViewSchema } from './gate-view.ts';
 import { issueReferenceSchema, pullRequestDeclarationSchema } from './github.ts';
 import {
@@ -86,6 +84,7 @@ import {
   botAuthorsSchema,
   externalReviewerIdentitiesSchema,
   harnessTitleSchema,
+  workflowBudgetMinorSchema,
   githubLoginSchema,
   harnessSchema,
   epicPlaceSchema,
@@ -198,6 +197,7 @@ import {
   providerIdSchema,
   readFindingSchema,
   reviewFindingSchema,
+  reviewReportSchema,
   reviewRecordSchema,
   runStepRecordSchema,
   runStepSchema,
@@ -224,7 +224,7 @@ import {
   pdfTargetSchema,
 } from './pdf-exports.ts';
 import { recordRunStepReplySchema, submitToGateResultSchema } from './verb-io.ts';
-import { forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
+import { forbiddenActionSchema, forbiddenVerbSchema, verbNameSchema } from './verb-names.ts';
 import { verbGrantSchema, verbGroupSchema } from './verbs.ts';
 import {
   zulipMessageSchema,
@@ -238,6 +238,9 @@ export const schemaRegistry: Record<string, ZodType> = {
   ...assistantAccountSchemaRegistry,
   ...measureSchemaRegistry,
   ...storySchemaRegistry,
+  ...learningSchemaRegistry,
+  ...evidenceSchemaRegistry,
+  ...commsSchemaRegistry,
   ...chartSchemaRegistry,
   command: commandSchema,
   'command-name': commandNameSchema,
@@ -351,6 +354,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'cascade-node-reply': cascadeNodeReplySchema,
   'verb-name': verbNameSchema,
   'forbidden-verb': forbiddenVerbSchema,
+  'forbidden-action': forbiddenActionSchema,
   'verb-group': verbGroupSchema,
   'verb-grant': verbGrantSchema,
   'submit-to-gate-result': submitToGateResultSchema,
@@ -401,16 +405,20 @@ export const schemaRegistry: Record<string, ZodType> = {
   'run-failure': closedSets.runFailureSchema,
   'run-result': closedSets.runResultSchema,
   'breaker-level': closedSets.breakerLevelSchema,
+  'budget-refusal': closedSets.budgetRefusalSchema,
   'review-verdict': closedSets.reviewVerdictSchema,
   'finding-weight': closedSets.findingWeightSchema,
   'untrusted-source': closedSets.untrustedSourceSchema,
   'learning-source': closedSets.learningSourceSchema,
+  'learning-kind': closedSets.learningKindSchema,
+  'learning-tier': closedSets.learningTierSchema,
   'bot-authors': botAuthorsSchema,
   'provider-id': providerIdSchema,
   'model-id': modelIdSchema,
   'review-record': reviewRecordSchema,
   'approve-at': closedSets.approveAtSchema,
   'review-finding': reviewFindingSchema,
+  'review-report': reviewReportSchema,
   'read-finding': readFindingSchema,
   'required-check': requiredCheckSchema,
   'required-checks': requiredChecksSchema,
@@ -430,6 +438,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   'platform-frontmatter': platformFrontmatterSchema,
   'external-reviewer-identities': externalReviewerIdentitiesSchema,
   'harness-title': harnessTitleSchema,
+  'workflow-budget-minor': workflowBudgetMinorSchema,
   'shadow-comparison': shadowComparisonSchema,
   'shadow-row': shadowRowSchema,
   'shadow-verdict-value': shadowVerdictValueSchema,
@@ -443,14 +452,12 @@ export const schemaRegistry: Record<string, ZodType> = {
   'full-sha': fullShaSchema,
   'ship-rule-input': shipRuleInputSchema,
   'delegated-ship': delegatedShipSchema,
-  'delegated-merge': delegatedMergeSchema,
   'protected-path': protectedPathSchema,
   'protected-paths': protectedPathsSchema,
   'ship-rule-outcome': shipRuleOutcomeSchema,
   'task-status': closedSets.taskStatusSchema,
-  'persona-activation-refusal': personaActivationRefusalSchema,
-  'learning-attached-kind': learningAttachedKindSchema,
-  'hand-off-reason': handOffReasonSchema,
+  'plan-report': planReportSchema,
+  'plan-frontmatter': planFrontmatterSchema,
   'service-client-id': serviceClientIdSchema,
   'bind-service-token-command': bindServiceTokenCommandSchema,
   'revoke-service-token-command': revokeServiceTokenCommandSchema,

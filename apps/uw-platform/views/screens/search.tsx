@@ -168,7 +168,7 @@ function Result(props: { readonly result: SearchResult }) {
       attrs={{ 'data-result': '' }}
       meta={
         <>
-          <span class="block">{`${areaLabel(page.jdArea)} · ${typeWords[page.type] ?? page.type}`}</span>
+          <span class="block">{`${areaLabel(page.jdArea)} · ${typeWords[page.type]}`}</span>
           <Snippet result={props.result} />
         </>
       }

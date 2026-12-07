@@ -21,7 +21,7 @@ type Cast = {
 const exitTo = (itemId: string, to: string) => ({ itemId, to, evidence: {}, change: null });
 
 async function cast(world: World): Promise<Cast> {
-  const { harness, admin } = await createSimHarness(world, software);
+  const { harness, admin } = await createSimHarness(world, software, { exitChecks: 'none' });
   const owner = await simPerson(world, 2, [
     { role: 'editor', scopeKind: 'jd_area', scopeArea: '80-89' },
   ]);
@@ -79,7 +79,7 @@ async function loopBack(scene: Cast): Promise<void> {
   );
   const taken = events.filter((event) => event.name === 'loop_edge_taken');
   assert.equal(taken.length, 1);
-  assert.deepEqual(taken[0]?.evidence, { from: 'plan', to: 'scope' });
+  assert.deepEqual(taken[0]?.evidence, { from: 'plan', to: 'scope', reason: null });
 }
 
 async function refuseAndTweak(scene: Cast) {

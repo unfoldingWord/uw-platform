@@ -4,6 +4,7 @@ import {
   type JdCategory,
   type Page,
   type PageEntry,
+  type PageType,
 } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { AppEnv } from '../../deps.ts';
@@ -14,26 +15,52 @@ import { readPage } from '../../pages/store.ts';
 import { ancestorsOf, type Ancestor } from '../../pages/tree.ts';
 import type { ScreenKernel } from './frame.tsx';
 import { moduleCodes, pageNames } from './names.ts';
-import { agentQueuesPath, pagePath, storiesPath, wikiPath, wikiPoliciesPath } from './paths.ts';
+import {
+  agentQueuesPath,
+  meetingsPath,
+  pagePath,
+  storiesPath,
+  wikiPath,
+  wikiPoliciesPath,
+} from './paths.ts';
 import { wikiBranch } from './wiki-tree.ts';
 
 export const pageLink =
   'font-semibold text-accent-text underline outline-offset-2 outline-accent-text focus-visible:outline-2';
 
-export const typeWords: Readonly<Record<string, string>> = {
+export const typeWords: Readonly<Record<PageType, string>> = {
   skill: 'Instructions page',
   persona: 'Agent page',
   learning: 'Learning',
+  product: 'Product',
+  system_goal: 'System goal',
+  product_strategy: 'Product strategy',
+  data_sources: 'Data sources',
+  issue: 'Issue',
+  platform: 'Platform page',
+  decision: 'Decision',
   knowledge: 'Knowledge page',
+  entry: 'Entry',
   profile: 'Profile',
   policy: 'Policy',
+  portfolio: 'Portfolio',
+  program: 'Program',
+  project: 'Project',
+  okr: 'OKR',
   charter: 'Charter',
-  decision: 'Decision',
+  resource: 'Resource',
+  measure: 'Measure',
+  dashboard: 'Dashboard',
   impact_story: 'Impact story',
+  evidence_ledger: 'Evidence ledger',
+  meeting: 'Meeting',
+  transcript: 'Transcript',
+  intake: 'Intake item',
+  plan: 'Plan',
 };
 
 const BACK = /^\/harnesses\/[0-9a-f-]{36}\/controls$/;
-const MIRRORED = 'issue';
+const FIXED_TYPES: ReadonlySet<string> = new Set(['issue', 'transcript']);
 
 export function backOf(raw: string | undefined): string | null {
   return raw !== undefined && BACK.test(raw) ? raw : null;
@@ -66,7 +93,7 @@ export async function shownPage(
   const under = { parent: page.id, limit: CHILDREN_SHOWN };
   const children = (await listPages(database.db, actor, under, screen.at))?.pages ?? [];
   const backlinks = await backlinksOf(database.db, actor, page.id, screen.at);
-  const canEdit = mayWrite && page.type !== MIRRORED;
+  const canEdit = mayWrite && !FIXED_TYPES.has(page.type);
   return { page, versions, canEdit, ancestors, children, backlinks };
 }
 
@@ -84,16 +111,27 @@ function knowledgeCrumbs(shown: ShownPage) {
 
 const wikiCrumb = { label: pageNames.wiki, href: wikiPath() };
 
-const governanceCrumbs: ReadonlyMap<string, readonly { label: string; href: string }[]> = new Map([
+const wikiCrumbs: ReadonlyMap<string, readonly { label: string; href: string }[]> = new Map([
   ['policy', [wikiCrumb, { label: pageNames.wikiPolicies, href: wikiPoliciesPath() }]],
   ['charter', [wikiCrumb]],
   ['decision', [wikiCrumb]],
+  ['learning', [wikiCrumb]],
+  ['skill', [wikiCrumb]],
 ]);
 
 type ModuleHome = { readonly label: string; readonly href: string; readonly code: string };
 
+const meetingsHome: ModuleHome = {
+  label: pageNames.meetings,
+  href: meetingsPath(),
+  code: moduleCodes.meetings,
+};
+
 const moduleHomes: ReadonlyMap<string, ModuleHome> = new Map([
   ['impact_story', { label: pageNames.stories, href: storiesPath(), code: moduleCodes.stories }],
+  ['meeting', meetingsHome],
+  ['transcript', meetingsHome],
+  ['intake', meetingsHome],
 ]);
 
 function leadOf(shown: ShownPage) {
@@ -101,15 +139,13 @@ function leadOf(shown: ShownPage) {
   const home = moduleHomes.get(shown.page.type);
   if (home !== undefined) return [{ label: home.label, href: home.href }];
   return (
-    governanceCrumbs.get(shown.page.type) ?? [
-      { label: pageNames.agentQueues, href: agentQueuesPath() },
-    ]
+    wikiCrumbs.get(shown.page.type) ?? [{ label: pageNames.agentQueues, href: agentQueuesPath() }]
   );
 }
 
 export function pageSpec(shown: ShownPage, last: string | null) {
   const { page } = shown;
-  const wiki = page.type === 'knowledge' || governanceCrumbs.has(page.type);
+  const wiki = page.type === 'knowledge' || wikiCrumbs.has(page.type);
   const home = moduleHomes.get(page.type);
   const lead = leadOf(shown);
   const here =
@@ -127,7 +163,7 @@ export function pageSpec(shown: ShownPage, last: string | null) {
 export function markOf(page: Page): string {
   const filed = knowledgeFrontmatterSchema.safeParse(page.frontmatter);
   const jdId = page.type === 'knowledge' && filed.success ? filed.data.jd_id : null;
-  return jdId ?? typeWords[page.type] ?? page.type;
+  return jdId ?? typeWords[page.type];
 }
 
 export function categoryOf(page: Page): JdCategory | null {

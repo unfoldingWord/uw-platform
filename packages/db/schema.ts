@@ -70,6 +70,8 @@ export * from './schema-assistant-proposals.ts';
 export * from './schema-review-sets.ts';
 export * from './schema-measures.ts';
 export * from './schema-stories.ts';
+export * from './schema-comms.ts';
+export * from './schema-meetings.ts';
 
 const internalSync = { classification: 'internal', offlineEligibility: 'sync' } as const;
 const restrictedNever = { classification: 'restricted', offlineEligibility: 'never' } as const;
@@ -457,9 +459,13 @@ export const personas = declareTable(
       .notNull()
       .unique()
       .references(() => pages.id),
+    activatedVersion: integer('activated_version').notNull(),
   },
   internalSync,
-  (t) => [check('personas_identity_form', matches(t.identity, PERSONA_IDENTITY_PATTERN))],
+  (t) => [
+    check('personas_identity_form', matches(t.identity, PERSONA_IDENTITY_PATTERN)),
+    check('personas_activated_version_positive', sql`${t.activatedVersion} >= 1`),
+  ],
 );
 
 export const harnessEvents = declareTable(

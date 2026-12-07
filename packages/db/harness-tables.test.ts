@@ -57,6 +57,7 @@ const expectedColumns: Record<string, string[]> = {
     'bot_authors',
     'title',
     'person_id',
+    'budget_monthly_minor',
   ],
   harness_stages: [
     'id',
@@ -159,7 +160,7 @@ const expectedColumns: Record<string, string[]> = {
     'grantor',
   ],
   measurements: ['id', 'harness_id', 'item_id', 'source', 'name', 'value', 'as_of', 'recorded_at'],
-  personas: ['identity', 'harness_id', 'page_id'],
+  personas: ['identity', 'harness_id', 'page_id', 'activated_version'],
 };
 
 async function refusal(work: PromiseLike<unknown>) {

@@ -17,6 +17,7 @@ describe('#197 an agent edit to an active gated page takes the path its type nam
       ['measure', 'refused'],
       ['dashboard', 'refused'],
       ['impact_story', 'review_set'],
+      ['transcript', 'refused'],
     ]);
   });
 });

@@ -48,6 +48,7 @@ VAPID_PUBLIC_KEY = "set-at-go-live"
 VAPID_SUBJECT = "set-at-go-live"
 ZULIP_SITE = "set-at-go-live"
 ZULIP_BOT_EMAIL = "set-at-go-live"
+ZULIP_BOT_USER_ID = "set-at-go-live"
 ZULIP_ADMIN_EMAIL = "set-at-go-live"
 ASSISTANT_WEBHOOK_BASE = "set-at-go-live"
 GOOGLE_WORKSPACE_DOMAIN = "unfoldingword.org"
@@ -121,6 +122,16 @@ class_name = "AssistantTurn"
 name = "measure-run-staging"
 binding = "MEASURE_RUN"
 class_name = "MeasureRun"
+
+[[env.staging.workflows]]
+name = "meeting-artifacts-staging"
+binding = "MEETING_ARTIFACTS"
+class_name = "MeetingArtifactsRun"
+
+[[env.staging.workflows]]
+name = "meeting-assist-staging"
+binding = "MEETING_ASSIST"
+class_name = "MeetingAssistRun"
 
 [[env.staging.containers]]
 class_name = "ClaudeCodeSandbox"
@@ -223,6 +234,21 @@ store_id = "set-at-go-live"
 secret_name = "UW_STAGING_ZULIP_BOT_API_KEY"
 
 [[env.staging.secrets_store_secrets]]
+binding = "STORE_ZOOM_CLIENT_SECRET"
+store_id = "set-at-go-live"
+secret_name = "UW_STAGING_ZOOM_CLIENT_SECRET"
+
+[[env.staging.secrets_store_secrets]]
+binding = "STORE_GOOGLE_SERVICE_ACCOUNT_KEY"
+store_id = "set-at-go-live"
+secret_name = "UW_STAGING_GOOGLE_SERVICE_ACCOUNT_KEY"
+
+[[env.staging.secrets_store_secrets]]
+binding = "STORE_GOOGLE_CALENDAR_WATCH_TOKEN"
+store_id = "set-at-go-live"
+secret_name = "UW_STAGING_GOOGLE_CALENDAR_WATCH_TOKEN"
+
+[[env.staging.secrets_store_secrets]]
 binding = "STORE_ZULIP_ADMIN_API_KEY"
 store_id = "set-at-go-live"
 secret_name = "UW_STAGING_ZULIP_ADMIN_API_KEY"
@@ -259,6 +285,7 @@ VAPID_PUBLIC_KEY = "set-at-go-live"
 VAPID_SUBJECT = "set-at-go-live"
 ZULIP_SITE = "set-at-go-live"
 ZULIP_BOT_EMAIL = "set-at-go-live"
+ZULIP_BOT_USER_ID = "set-at-go-live"
 ZULIP_ADMIN_EMAIL = "set-at-go-live"
 ASSISTANT_WEBHOOK_BASE = "set-at-go-live"
 GOOGLE_WORKSPACE_DOMAIN = "unfoldingword.org"
@@ -332,6 +359,16 @@ class_name = "AssistantTurn"
 name = "measure-run-production"
 binding = "MEASURE_RUN"
 class_name = "MeasureRun"
+
+[[env.production.workflows]]
+name = "meeting-artifacts-production"
+binding = "MEETING_ARTIFACTS"
+class_name = "MeetingArtifactsRun"
+
+[[env.production.workflows]]
+name = "meeting-assist-production"
+binding = "MEETING_ASSIST"
+class_name = "MeetingAssistRun"
 
 [[env.production.containers]]
 class_name = "ClaudeCodeSandbox"
@@ -432,6 +469,21 @@ secret_name = "UW_PRODUCTION_VAPID_PRIVATE_JWK"
 binding = "STORE_ZULIP_BOT_API_KEY"
 store_id = "set-at-go-live"
 secret_name = "UW_PRODUCTION_ZULIP_BOT_API_KEY"
+
+[[env.production.secrets_store_secrets]]
+binding = "STORE_ZOOM_CLIENT_SECRET"
+store_id = "set-at-go-live"
+secret_name = "UW_PRODUCTION_ZOOM_CLIENT_SECRET"
+
+[[env.production.secrets_store_secrets]]
+binding = "STORE_GOOGLE_SERVICE_ACCOUNT_KEY"
+store_id = "set-at-go-live"
+secret_name = "UW_PRODUCTION_GOOGLE_SERVICE_ACCOUNT_KEY"
+
+[[env.production.secrets_store_secrets]]
+binding = "STORE_GOOGLE_CALENDAR_WATCH_TOKEN"
+store_id = "set-at-go-live"
+secret_name = "UW_PRODUCTION_GOOGLE_CALENDAR_WATCH_TOKEN"
 
 [[env.production.secrets_store_secrets]]
 binding = "STORE_ZULIP_ADMIN_API_KEY"

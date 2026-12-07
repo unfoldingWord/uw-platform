@@ -6,7 +6,7 @@ import { createLogger } from '@uw/core/log';
 import { createClient, type Database } from '@uw/db/client';
 import { createMigratedDatabase, testServer } from '@uw/db/test-database';
 import { revokeSeededGrant, seedGrant, seedHostedRun, seedPerson } from '@uw/db/test-seed';
-import { LEASE_MS, readAllEvents, software, type Caller, type Kernel } from '@uw/harness';
+import { LEASE_MS, readAllEvents, type Caller, type Kernel } from '@uw/harness';
 import { bindServiceToken } from '../agents/service-tokens.ts';
 import { createApp } from '../app.tsx';
 import { platformStore } from '../ports/store.ts';
@@ -19,6 +19,7 @@ import { postgresDeps } from '../testing/postgres.ts';
 import type { VerbContext } from './context.ts';
 import { callVerb } from './dispatch.ts';
 import { verbHandlers } from './verbs/index.ts';
+import { rigSoftware } from '../testing/stage-results.ts';
 
 const ROWAN_ID = '00000000-0000-4000-8000-000000000001';
 const EDITOR = {
@@ -121,7 +122,7 @@ function pullRequestOf(key: string) {
 
 async function harnessWith(r: Rig, key: string, priorities: readonly number[], area = '80-89') {
   const harnessId = crypto.randomUUID();
-  const template = software;
+  const template = rigSoftware;
   value(
     await r.kernel.stages.activate(caller(r.rowan), {
       harnessId,

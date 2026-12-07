@@ -4,13 +4,14 @@ import { createLogger } from '@uw/core/log';
 import { createClient, type Database } from '@uw/db/client';
 import { createMigratedDatabase, testServer } from '@uw/db/test-database';
 import { seedActivePersona, seedGrant, seedPerson } from '@uw/db/test-seed';
-import { DEFAULT_SPEND_CAP, software, type Caller, type Kernel } from '@uw/harness';
+import { DEFAULT_SPEND_CAP, type Caller, type Kernel } from '@uw/harness';
 import { systemClock } from '../ports/clock.ts';
 import { listForDispatch } from '../testing/dispatch.ts';
 import { agentOf, kernelOn, personOn } from '../testing/kernel.ts';
 import type { VerbContext } from './context.ts';
 import { callVerb } from './dispatch.ts';
 import { verbHandlers } from './verbs/index.ts';
+import { rigSoftware } from '../testing/stage-results.ts';
 
 const ROWAN_ID = '00000000-0000-4000-8000-000000000001';
 const OWNER = {
@@ -46,7 +47,7 @@ async function gatedHarness(db: Database, kernel: Kernel, rowan: Principal): Pro
     harnessId,
     harnessKey: 'software',
     jdArea: '80-89',
-    template: software,
+    template: rigSoftware,
     repository: 'unfoldingWord/uw-platform',
     requiredChecks: [...defaultCiChecks],
   };

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  bigint,
   check,
   foreignKey,
   index,
@@ -13,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   commandNameSchema,
+  conversationVias,
   ingestSourceSchema,
   pageStatusSchema,
   pageTypeSchema,
@@ -169,6 +171,12 @@ export const pages = declareTable(
     check('pages_slug_form', matches(t.slug, SLUG_PATTERN)),
     check('pages_version_positive', sql`${t.version} >= 1`),
     uniqueIndex('pages_slug_per_area').on(t.jdArea, t.slug),
+    uniqueIndex('pages_ledger_subject_live')
+      .on(sql`(${t.frontmatter} -> 'subject' ->> 'item')`)
+      .where(sql`${t.type} = 'evidence_ledger' AND ${t.status} <> 'retired'`),
+    uniqueIndex('pages_plan_item_live')
+      .on(sql`(${t.frontmatter} ->> 'item')`)
+      .where(sql`${t.type} = 'plan' AND ${t.status} <> 'retired'`),
     index('pages_parent').on(t.parentId),
     index('pages_search').using('gin', searchDocument(t)),
     index('pages_title_trgm').using('gin', t.title.op('gin_trgm_ops')),
@@ -308,9 +316,13 @@ export const pageComments = declareTable(
     createdAt: instant('created_at').notNull(),
     resolvedAt: instant('resolved_at'),
     resolvedBy: text('resolved_by'),
+    via: text('via').notNull().default('web'),
+    zulipMessageId: bigint('zulip_message_id', { mode: 'number' }),
   },
   { classification: 'internal', offlineEligibility: 'sync' },
   (t) => [
+    check('page_comments_via_known', oneOf(t.via, conversationVias)),
+    uniqueIndex('page_comments_zulip_message').on(t.zulipMessageId),
     check('page_comments_author_is_identity', matches(t.author, IDENTITY_PATTERN)),
     check('page_comments_body_bounded', sql`length(btrim(${t.bodyMd})) BETWEEN 1 AND 10000`),
     check(

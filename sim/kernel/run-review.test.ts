@@ -1,3 +1,4 @@
+import type { FindingWeight, ReviewVerdict } from '@uw/contracts';
 import { closeEmbeddedTemplate } from '@uw/db/embedded';
 import { parseReviewProvider } from '@uw/harness';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -32,7 +33,13 @@ const approve = {
   resolvedModel: 'z-ai/glm-5.3',
 };
 
-function post(scene: ReviewWorld, input: Partial<typeof approve> = {}) {
+type Posted = {
+  readonly resolvedProvider?: string;
+  readonly verdict?: ReviewVerdict;
+  readonly findings?: readonly { readonly text: string; readonly weight: FindingWeight }[];
+};
+
+function post(scene: ReviewWorld, input: Posted = {}) {
   return scene.world.kernel.runs.postReview(scene.host, scene.runId, { ...approve, ...input });
 }
 
@@ -111,10 +118,19 @@ async function overBudget(scene: ReviewWorld): Promise<void> {
 }
 
 async function noSecondReview(scene: ReviewWorld): Promise<void> {
-  value(await post(scene));
+  const findings = [{ text: 'The retry drops the first try.', weight: 'real' as const }];
+  value(await post(scene, { verdict: 'request_changes', findings }));
   await readSpend(scene.world);
   const beaten = value(await scene.world.kernel.runs.beat(scene.host, { limit: 10 }));
   expect(beaten.started).toEqual([]);
+  expect(scene.world.adapters.connectors.reviews()).toHaveLength(1);
+}
+
+async function backToSubmit(scene: ReviewWorld): Promise<void> {
+  value(await post(scene));
+  await readSpend(scene.world);
+  const beaten = value(await scene.world.kernel.runs.beat(scene.host, { limit: 10 }));
+  expect(beaten.started.map((run) => run.itemId)).toEqual([scene.itemId]);
   expect(scene.world.adapters.connectors.reviews()).toHaveLength(1);
 }
 
@@ -208,8 +224,11 @@ describe('a review run reads the diff at the head and posts or withholds its rev
   it("a review run posts when its Reviewer's only review is on another head", () =>
     inWorld(otherHeadNotReused));
 
-  it('the beat does not start a second review of a head its Reviewer already reviewed', () =>
+  it('the beat does not start a second review of a head its Reviewer asked to change', () =>
     inWorld(noSecondReview));
+
+  it('PE-10 the beat sends the Reviewer back to submit a head it approved, without a second review', () =>
+    inWorld(backToSubmit));
 
   it('a review run reads the diff of the head against the base, and only the run host may ask', () =>
     inWorld(readsTheDiff));

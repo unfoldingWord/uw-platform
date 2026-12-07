@@ -1,3 +1,4 @@
+import { declarationInstructions, ledgerInstructions } from '@uw/harness';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testServer } from '@uw/db/test-database';
 import { seedPage } from '@uw/db/test-seed';
@@ -23,7 +24,31 @@ import {
   summary,
   itemLearning,
   laterTiers,
+  labelled,
+  entryFor,
 } from '../testing/context-rig.ts';
+
+const uuid = (): string => crypto.randomUUID();
+const unrecorded = { ledger: null, plan: null, premise: null };
+const formats = {
+  declaration: declarationInstructions().join('\n'),
+  ledger: ledgerInstructions().join('\n'),
+};
+const ledgerPage = '00000000-0000-4000-8000-0000000019e1';
+const planPage = '00000000-0000-4000-8000-0000000019f1';
+const hiddenPlan = '00000000-0000-4000-8000-0000000019f2';
+const confirmer = `human:${EDITOR.id}`;
+
+function ledgerEntry(id: string, label: string, confirmedBy: string | null = null) {
+  return {
+    id,
+    statement: `Statement ${id}`,
+    label,
+    source: 'requester',
+    confirmed_by: confirmedBy,
+    as_of: '2026-12-01',
+  };
+}
 
 function freshRig(): () => Rig {
   let current: Rig | null = null;
@@ -55,6 +80,8 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
+        ...unrecorded,
+        formats,
       });
     });
 
@@ -63,8 +90,7 @@ describe.skipIf(!testServer)(
       const [itemId] = r.itemIds;
       const otherArea = {
         page: summary(PAGE.otherAreaLearning, 'learning', '30-39'),
-        confidence: 'observed',
-        asOf: '2026-09-10',
+        ...labelled('item', 'observed', '2026-09-10'),
       };
       const seen = async (tool: Tool) => (await tool('resolve_context', { itemId }))['learnings'];
       expect(await seen(await runner(r, EDITOR.email))).toEqual([itemLearning, ...laterTiers]);
@@ -84,7 +110,8 @@ describe.skipIf(!testServer)(
   },
 );
 
-const areaOnly = [laterTiers[1], laterTiers[0], itemLearning];
+const atArea = (entry: object | undefined) => ({ ...entry, tier: 'area' });
+const areaOnly = [laterTiers[1], laterTiers[0], itemLearning].map(atArea);
 
 async function seedBulkLearnings(r: Rig, count: number): Promise<void> {
   for (let n = 1; n <= count; n += 1) {
@@ -115,6 +142,8 @@ describe.skipIf(!testServer)(
         policies: [],
         decisions: [],
         measures: [],
+        ...unrecorded,
+        formats,
       });
     });
 
@@ -124,10 +153,12 @@ describe.skipIf(!testServer)(
       expect(await reader('resolve_context', { itemId: r.packageItems.paged })).toEqual({
         instructions: null,
         package: [summary(PAGE.item), summary(PAGE.strategy, 'product_strategy')],
-        learnings: [itemLearning, laterTiers[1], laterTiers[0]],
+        learnings: [itemLearning, laterTiers[1], atArea(laterTiers[0])],
         policies: [],
         decisions: [],
         measures: [],
+        ...unrecorded,
+        formats,
       });
     });
 
@@ -154,6 +185,74 @@ describe.skipIf(!testServer)(
   },
 );
 
+describe.skipIf(!testServer)('PE-19 resolve_context answers the item ledger', () => {
+  const rig = freshRig();
+
+  it('PE-19 answers the labelled entries of the live ledger whose subject is the item', async () => {
+    const r = rig();
+    const itemId = r.packageItems.bare;
+    const reader = await viewer(r, VIEWER_80);
+    expect((await reader('resolve_context', { itemId }))['ledger']).toBeNull();
+    const entries = [
+      ledgerEntry('audience', 'confirmed', confirmer),
+      ledgerEntry('when', 'unknown'),
+    ];
+    const frontmatter = { subject: { item: itemId, page: null }, entries };
+    await seedPage(
+      r.db,
+      page(ledgerPage, { type: 'evidence_ledger', status: 'draft', frontmatter }),
+    );
+    expect((await reader('resolve_context', { itemId }))['ledger']).toEqual({
+      page: { ...summary(ledgerPage, 'evidence_ledger'), status: 'draft' },
+      entries: entries.map((entry) => ({
+        id: entry.id,
+        statement: entry.statement,
+        label: entry.label,
+        source: 'requester',
+        confirmedBy: entry.confirmed_by,
+        asOf: '2026-12-01',
+      })),
+    });
+  });
+});
+
+describe.skipIf(!testServer)('PE-11 resolve_context answers the item plan', () => {
+  const rig = freshRig();
+
+  it('PE-11 answers the live plan whose item is this one, only to a caller who may read it', async () => {
+    const r = rig();
+    const itemId = r.packageItems.bare;
+    const [otherItem] = r.itemIds;
+    const reader = await viewer(r, VIEWER_80);
+    expect((await reader('resolve_context', { itemId }))['plan']).toBeNull();
+    const frontmatter = (item: string) => ({
+      item,
+      risk_tier: 'low',
+      risk_domains: [],
+      files: ['apps/run-host.ts'],
+    });
+    const bodyMd = '## What will change\n\nWire the run host.\n';
+    await seedPage(
+      r.db,
+      page(planPage, { type: 'plan', frontmatter: frontmatter(itemId), bodyMd }),
+    );
+    await seedPage(
+      r.db,
+      page(hiddenPlan, {
+        type: 'plan',
+        jdArea: '30-39',
+        frontmatter: frontmatter(otherItem ?? ''),
+        bodyMd,
+      }),
+    );
+    expect((await reader('resolve_context', { itemId }))['plan']).toEqual({
+      ...summary(planPage, 'plan'),
+      bodyMd,
+    });
+    expect((await reader('resolve_context', { itemId: otherItem }))['plan']).toBeNull();
+  });
+});
+
 describe.skipIf(!testServer)('AB-5 resolve_context fills 20 learnings past invalid ones', () => {
   const rig = freshRig();
   it('leaves out learnings without confidence or as_of before taking 20', async () => {
@@ -174,6 +273,52 @@ describe.skipIf(!testServer)('AB-5 resolve_context fills 20 learnings past inval
     expect([found.length, found[0], found.at(-1)]).toEqual([20, '2026-09-30', '2026-08-04']);
   });
 });
+
+describe.skipIf(!testServer)(
+  'PE-8 resolve_context leaves out a superseded learning and labels the rest',
+  () => {
+    const rig = freshRig();
+
+    it('PE-8 drops an active learning a newer active learning supersedes and labels the newer one', async () => {
+      const r = rig();
+      const [older, newer, kept, proposed] = [uuid(), uuid(), uuid(), uuid()];
+      const seeds: readonly [string, Partial<Parameters<typeof page>[1]>, Body][] = [
+        [older, {}, learning('2026-08-01', 'assumed')],
+        [
+          newer,
+          {},
+          {
+            ...learning('2026-08-02', 'observed'),
+            supersedes: [older],
+            contradicts: true,
+            review_by: '2027-01-01',
+          },
+        ],
+        [kept, {}, learning('2026-08-03', 'inferred')],
+        [
+          proposed,
+          { status: 'suggested' },
+          { ...learning('2026-08-04', 'assumed'), supersedes: [kept] },
+        ],
+      ];
+      for (const [id, change, frontmatter] of seeds) {
+        const slug = `superseding-${id.slice(0, 8)}`;
+        await seedPage(r.db, page(id, { type: 'learning', slug, frontmatter, ...change }));
+      }
+      const reader = await viewer(r, VIEWER_80);
+      const { learnings } = await reader('resolve_context', { itemId: r.packageItems.bare });
+      expect(entryFor(learnings, older)).toBeUndefined();
+      expect(entryFor(learnings, kept)).toBeDefined();
+      expect(entryFor(learnings, newer)).toEqual({
+        page: { ...summary(newer, 'learning'), slug: `superseding-${newer.slice(0, 8)}` },
+        ...labelled('area', 'observed', '2026-08-02'),
+        reviewBy: '2027-01-01',
+        supersedes: [older],
+        contradicts: true,
+      });
+    });
+  },
+);
 
 async function seedTasks(r: Rig): Promise<readonly Body[]> {
   const tasks: Body[] = [];

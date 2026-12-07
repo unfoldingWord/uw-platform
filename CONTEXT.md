@@ -280,6 +280,18 @@ _Avoid_: sandbox mode, cloud Builder
 The spend guard over AI Gateway's cost: it holds new hosted claims at 75 percent of the cap and hibernates running hosted runs at 90.
 _Avoid_: budget, limiter
 
+**Persona budget**:
+A hosted persona's monthly spend allowance, `budget.monthly_minor` on its page: once the metered and compute cost of its runs on the workflow since the first of the UTC month reaches it, it starts and claims no hosted run until the month turns (`persona_budget_spent`). Zero allows no hosted run.
+_Avoid_: quota, limit, cap (the cap is the breaker's)
+
+**Workflow budget**:
+An optional monthly spend allowance on one workflow, set or cleared by an area admin: once the cost of every run of the workflow this month reaches it, no hosted run starts there until the month turns (`workflow_budget_spent`). Without one, only the breaker's cap applies.
+_Avoid_: harness quota, project budget (that is the budget module's)
+
+**Automation cost**:
+What every run of one workflow cost this month and last month, metered model and compute cost apart from subscription tokens, shown on its Flow screen against its workflow budget.
+_Avoid_: AI spend (that is the breaker's reading over the whole platform), run cost
+
 **Egress proxy**:
 The platform hook a sandbox's outbound traffic passes through: it injects the model key, routes the MCP host, and refuses everything else.
 _Avoid_: firewall, gateway (that is a Store gateway or AI Gateway)
@@ -297,7 +309,7 @@ The kernel giving an item to a named person, with no lease, so no agent can clai
 _Avoid_: escalation (that is the dashboard's rate), reassignment, takeover (that is a gate decision)
 
 **Verb**:
-One tool on the MCP surface, from the one registry published by `packages/contracts`. `approve`, `merge`, `deploy`, `publish` and advancing past a human gate are not verbs; they do not exist for any agent identity.
+One tool on the MCP surface, from the one registry published by `packages/contracts`. `approve`, `merge`, `deploy`, `publish` and advancing past a human gate are not verbs (the **forbidden verbs**), and neither are posting a journal entry, sending donor email, filing with an authority or changing a collection's definition (the **forbidden actions**); they do not exist for any agent identity, under any spelling.
 _Avoid_: tool (as the noun in prose; tool is the MCP wire word), command (that is a person's action), capability (that is the delegation's word)
 
 **MCP surface**:
@@ -341,24 +353,48 @@ One row of `gate_decisions`: a person's approve, reject, take over or override a
 _Avoid_: approval (that is one kind of decision), sign-off, review
 
 **Learning**:
-A page of type `learning`: a measured fact or working rule with a confidence label (`observed`, `confirmed`, `inferred`, `assumed`), an as-of date and what it supersedes Close refuses an item that attaches neither a learning nor a signed `nothing_learned`.
+A page of type `learning`: a measured fact or working rule with a confidence label (`observed`, `confirmed`, `inferred`, `assumed`), an as-of date, what it supersedes, its **learning kind** and the decision pages it **modifies** (`modifies`, each a decision the writer can read). Close refuses an item that attaches neither a learning nor a signed `nothing_learned`.
 _Avoid_: note, insight, lesson, memory (the plan's phrase is institutional memory; a learning is one unit of it)
+
+**Learning kind**:
+Where a learning came from: `lesson` (the default), `post_mortem`, `audit_finding` or `pivot`. A post-mortem, an audit finding or a pivot is filed once, as a learning linked to the decision it modifies.
+_Avoid_: category (that is a JD category), type (that is the page type)
+
+**Learning tier**:
+How close a learning in `resolve_context` sits to the item: `item` (a child of the item's page), `stage` (a child of the stage's instructions page) or `area` (any other learning of the harness's area). Learnings are answered by tier, then newest first.
+_Avoid_: level (that is a policy's), risk tier, cascade tier
 
 **Confirmation**:
 A person turning a `suggested` learning, skill, policy, charter or decision page `active` at the version they read, with `write` on its area. Agents cannot confirm. A persona is not confirmed but activated.
 _Avoid_: approval (that is a gate decision), activation (that is for personas), sign-off
 
 **Contradiction**:
-A learning whose `supersedes` names a learning that is not retired. The flag `contradicts` sits on the newer learning, derived by the page writer on every write; the older one carries no mark.
+A learning whose `supersedes` names a learning that is not retired. The flag `contradicts` sits on the newer learning, derived by the page writer on every write; the older one carries no mark. A live learning flagged `contradicts` whose superseded learning is still not retired is counted by the `contradictions` indicator and marked on its page until the older one is retired.
 _Avoid_: conflict, clash, override
 
 **Stale learning**:
-A `suggested` or `active` learning labelled `assumed` or `inferred` whose review date (`review_by`, else `as_of` plus 90 days) has passed. Counted by the `stale_learnings` indicator and listed by the stale-confidence report.
+A `suggested` or `active` learning whose `review_by` date has passed, whatever its confidence, or one labelled `assumed` or `inferred` with no `review_by` whose `as_of` plus 90 days has passed. Counted by the `stale_learnings` indicator and listed by the stale-confidence report, each row linked to its page. On an active one a person with `write` on its area says it **still holds** (`reconfirm_learning`: `confirmed`, as of today, with a `review_by` 90 days on, when it is stale again) or **retires** it (`retire_learning`).
 _Avoid_: expired learning, outdated, old
 
 **Skill**:
-A page of type `skill`: a procedure in the agentskills.io format that any compliant runner can load. Per-stage instructions pages are skills. The **synced harness skill** is checked into the repo so a local session knows the flow.
+A page of type `skill`: a procedure in the agentskills.io format that any compliant runner can load. Per-stage instructions pages are skills. A skill page downloads as its **SKILL.md** file, and a SKILL.md whose frontmatter holds only `name` and `description` can be added as a suggested skill page. The **synced harness skill** is checked into the repo so a local session knows the flow.
 _Avoid_: prompt, playbook, instructions (as a noun; an instructions page is a skill)
+
+**Evidence ledger**:
+A page of type `evidence_ledger` that an intake persona keeps while it interviews a requester: a `subject` (an item, a page or both) and a list of entries, each a statement with a **ledger label**, a source (`page:<id>`, `item:<id>` or `requester`), a confirmer when confirmed, and an as-of date. One live ledger for each item, held by a unique index. Its subject is an item or page that exists, that the writer may write and that sits in the ledger's own area, and it is fixed once any entry is confirmed. Every save is checked: an `observed` entry cites a record of the kind it names that the writer can read, a `confirmed` entry names the person who confirmed it, and only that person adds or changes a confirmed entry, so an agent never confirms.
+_Avoid_: notes, findings, discovery doc, requirements (the ledger records what is known and how, not what to build)
+
+**Ledger label**:
+How an evidence ledger entry is known: `observed`, `confirmed`, `inferred`, `assumed` or `unknown`. The first four are the evidence labels a learning also uses; `unknown` is the ledger's alone and marks a question still open. A learning's confidence never takes `unknown`.
+_Avoid_: confidence (that is a learning's), status, certainty
+
+**Settled ledger**:
+An evidence ledger the one submitting can read, with at least one entry, no `unknown` entry, and cited records that all exist, are live and can be read by the one submitting. The `evidence_settled` validator holds an item at its stage's exit until its ledger is settled, naming the closed reason (`ledger_missing`, `unknown_entry`, `cited_page_missing`, `cited_page_retired`, `cited_page_unreadable`, `cited_item_missing`, `cited_item_unreadable`, `ledger_unreadable`, `ledger_empty`); an unreadable ledger is held before any entry is read, naming none. This is the planning pass of guided discovery.
+_Avoid_: complete, approved, signed off
+
+**Intake persona**:
+The persona of guided discovery: it interviews the requester in plain questions and keeps the item's evidence ledger. A fixture offered on the New Agent screen, in no template, with capability `none`, so it works only when someone starts a run.
+_Avoid_: triage bot, interviewer, scout (that is a step of Builder's run)
 
 **Measurement**:
 A row of `measurements` read at Validate: web analytics, list aggregates, manual entries. In v1 nothing that carries donor identity.
@@ -545,8 +581,16 @@ _Avoid_: template (alone, that is a stage graph or a knowledge page tagged templ
 _Avoid_: inline database, linked view, embed (alone, that is another page's text)
 
 **Task**:
-A row of `tasks`: a unit of a person's work in a JD area, with a status, assignees, priority, tags, a due date, an optional parent page and a source. Listed by the tasks collection.
+A row of `tasks`: a unit of a person's work in a JD area, with a status, assignees, priority, tags, a due date, an optional parent page and a source. Listed by the tasks collection. A new task is assigned to its maker.
 _Avoid_: item (that is a harness's), to-do, ticket, card
+
+**Checklist**:
+The `- [ ]` and `- [x]` lines of a task's description. Not a field of its own: ticking an item rewrites its line.
+_Avoid_: subtasks, todo list
+
+**Task line**:
+The one-line form of a task wherever it is listed outside its collection: a check, the title, due date in words, checklist progress, area and assignees.
+_Avoid_: task card, task row
 
 **Directory entry**:
 The directory fields of one person (role, team, employment, joined date, contact details, compliance), a row of `directory_entries` owned by the people module. The directory collection lists people with these fields; a person's row page is their profile (ADR 0025).
@@ -699,8 +743,12 @@ A named figure read from observations by a rule from a closed set (latest, previ
 _Avoid_: KPI, formula, computed property (that is a collection's), indicator (that is health's)
 
 **Dashboard**:
-A page of type `dashboard`: panels over metrics for one context, saved by an agent with `save_dashboard` and made active by a person. Home, Agent Queues, the persona view and the Measures screen are screens, not dashboards; the seeded area home "00 Dashboard for unfoldingWord" is a knowledge page, not a dashboard.
+A page of type `dashboard`: panels over metrics for one context, saved by an agent with `save_dashboard` and made active by a person. Home, Agent Queues, the persona view and the Dashboards screen are screens, not dashboards; the seeded area home "00 Dashboard for unfoldingWord" is a knowledge page, not a dashboard.
 _Avoid_: report (that is an export or a compliance artifact), board (that is a layout)
+
+**Dashboard request**:
+A knowledge page tagged `dashboard-request`, made from New Dashboard, holding what a person wants a dashboard to show and its context, enqueued as an item in a workflow for its agents to build.
+_Avoid_: prompt, chat, ticket
 
 **Dashboard context**:
 The saved set of resources a dashboard describes: the organization, a page with or without its descendants, a named set, or the page it is shown on. It selects; it never grants access.
@@ -751,6 +799,88 @@ _Avoid_: image privacy, photo tier
 **Story use**:
 One line of the append-only `story_uses` log: which story, at which version, went into which channel, by which kind of rendering (a markdown export, a PDF of a page or a binder, an agent read), where, by whom and when. Every story expression with a day told counts as a use too. A page's Print as PDF is a use at `platform`. Withdrawing consent drops the story to `internal` and answers with every recorded use and every expression, the **withdrawal report**; a stored PDF that drew the story into a wider channel can no longer be downloaded.
 _Avoid_: view (that is a page view), impression, citation
+
+## Comms
+
+**Meeting**:
+A page of type `meeting`: its body is the agenda and the notes, and its calendar facts (times, organizer, attendees, the entity it serves and its Zoom and calendar ids) live beside it in the `meetings` table, never in its frontmatter, so no page save can edit them into authority. The meeting page shows those facts, its recording, transcript, decisions and tasks, assembled when it is read (ADR 0059).
+_Avoid_: call, event (that is a calendar event), session
+
+**Transcript**:
+A page of type `transcript`: one speaker turn per line, `**<label>** [hh:mm:ss] text`, written once from Zoom's transcript of a meeting and never changed; line N is the stable reference to what was said. Only the speaker mapping in its frontmatter and its status can change, and the database refuses any change to its body or type (ADR 0061).
+_Avoid_: minutes (those are the meeting page's notes), captions, log
+
+**Recording**:
+One file Zoom recorded for a meeting, audio or video, copied into the platform's file store under a 4 GiB cap: a row of `meeting_recordings` with its state (`pending`, `copying`, `stored`, `too_large`, `failed`, `not_wired`). A stored recording never changes; one too large stays in Zoom. It is never a page file.
+_Avoid_: video (alone, audio is a recording too), attachment, media
+
+**Calendar event**:
+One event of a watched calendar, mirrored by its event id into the `calendar_events` read model with its attendees. A private event is never stored. Calendar times win over the meeting's own.
+_Avoid_: meeting (that is the page), appointment, invite
+
+**Withheld event**:
+A calendar event row whose details the platform no longer holds, because the event turned private, came without a valid time, or a complete full scan no longer listed it: its summary, links, organizer, attendees and Zoom id are blank, and nothing new is derived from it. What its meeting already captured stays (ADR 0062).
+_Avoid_: deleted event, hidden event, redacted event
+
+**Calendar walk**:
+One sync of a watched calendar from its first page to the page that carries a new sync token, possibly over several runs: claimed by one run at a time under a lease, with its page cursor saved after every page. A second run on a claimed calendar is busy and moves nothing (ADR 0062).
+_Avoid_: pass (alone), job, crawl
+
+**Full scan**:
+A calendar walk that lists the whole calendar with no sync token, started by a 410 or by the nightly job. Only a complete full scan withdraws the rows it did not list; a partial one withdraws nothing (ADR 0062).
+_Avoid_: full sync, resync (alone), reindex
+
+**Watched calendar**:
+A Google calendar an area admin has asked the platform to follow: a row of `calendar_sources` with its area, an optional default entity and the person watching it, whose re-read grants the sync acts under. A watcher who loses write pauses it.
+_Avoid_: calendar subscription, calendar feed, integration
+
+**Zulip channel**:
+The Zulip stream mapped to a JD area, where the bot posts and reads. Not a render channel (that is where a story rendering is seen).
+_Avoid_: stream (Zulip's older word), channel (alone, outside Comms code)
+
+**Topic link**:
+The link between one page and one Zulip topic in its area's Zulip channel: a row of `page_topic_links`. A page topic never contains `/`, so it can never take a harness item's Zulip topic.
+_Avoid_: thread link, binding, subscription
+
+**Channel notice**:
+What the platform posts to a Zulip topic: one fixed sentence from a closed registry and a link, never a title, a body or a credential (ADR 0058). Sent through the notifier's `announce`.
+_Avoid_: message, post (alone), notification (that is a wake)
+
+**Chat filing**:
+One bot-addressed Zulip message with a word (`task`, `intake`, `idea`, `decision`, `action`, `help`) and what came of it: a row of the append-only `chat_filings` table with the message id and outcome, never the message text. The bot files suggestions only; nothing is decided from chat (ADR 0057).
+_Avoid_: bot command (alone), chat message, slash command
+
+**Capture**:
+A `decision` or `action` line from chat, or a transcript line, written to its linked page under `## Decisions` or `## Action items`: an edit of an open page, or a review set on a gated one.
+_Avoid_: quote, clip, import
+
+**Certain join**:
+A link between a meeting and a calendar event, a Zoom meeting, a series or an entity that follows from ids alone (an event's page id, a Zoom meeting id within two hours, an agenda link, a series, a calendar's default entity, a topic link), made with no model and run unattended.
+_Avoid_: match, auto-link, heuristic
+
+**Link suggestion**:
+A proposed link from a meeting to the entity it serves, made by the correlator or an agent: a row of `meeting_link_suggestions` with its confidence in basis points and why. At 8500 or more the correlator's link applies with an Undo; from 5000 it waits for a person; an agent's always waits. Accepted, rejected and undone are final.
+_Avoid_: recommendation, guess, correlation (alone)
+
+**Correlator**:
+The persona the meeting assist run speaks as when it proposes links and action items, run only on a person's request, with no tools.
+_Avoid_: matcher, linker bot, assistant
+
+**Intake item**:
+A page of type `intake` with `kind: 'request'`: something asked of an area, filed from chat, the web or an agent, always `suggested` until a person confirms or retires it.
+_Avoid_: ticket, request page, issue
+
+**Idea**:
+An intake item with `kind: 'idea'`: a parking-lot thought, filed and confirmed the same way.
+_Avoid_: suggestion (that is a status or a review set), proposal
+
+**Conversation**:
+The comments on one page, in order, wherever they were written: the web, the MCP surface or a bot-addressed message in the page's linked Zulip topic. Each turn says where it came from (`via`). Zulip stays the record of the chat; only addressed messages become turns.
+_Avoid_: thread (alone), discussion, chat
+
+**Channel drift**:
+A difference between the people who may read an area and the members of its Zulip channel, found nightly or on request and kept in the restricted `channel_checks` table, whose names only area admins read. The platform reports it and never changes membership.
+_Avoid_: sync error, mismatch, membership sync
 
 ## What GitHub says
 

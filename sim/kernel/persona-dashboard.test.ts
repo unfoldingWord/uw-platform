@@ -4,11 +4,14 @@ import type { RunRow } from '@uw/harness';
 import { afterAll, describe, expect, it } from 'vitest';
 import { simCaller, simPerson } from '../fixtures.ts';
 import { readSpend } from '../fixtures.ts';
+import { rewritePageFrontmatter } from '@uw/db/test-seed';
 import {
+  beatOf,
   builderFrontmatter,
   runWorld,
   seedPersona,
   startOn,
+  stepOn,
   systemCaller,
   value,
   type RunWorld,
@@ -122,6 +125,28 @@ async function figures(scene: RunWorld): Promise<void> {
   expect(dashboard.today).toBe('2026-10-01');
 }
 
+function budgetOf(scene: RunWorld, monthlyMinor: number) {
+  return rewritePageFrontmatter(
+    scene.world.database.db,
+    scene.pageId,
+    builderFrontmatter(scene, { budget: { monthly_minor: monthlyMinor, currency: 'USD' } }),
+  );
+}
+
+async function monthAgainstBudget(scene: RunWorld): Promise<void> {
+  await readSpend(scene.world);
+  const { runId } = value(await startOn(scene));
+  await budgetOf(scene, 6);
+  const beat = await beatOf(scene);
+  value(await stepOn(scene, beat, { runId, step: 'work' }));
+  const under = value(await dashboardOf(scene)).spend;
+  expect([under.monthMinor, under.budgetMinor, under.budgetSpent]).toEqual([3, 6, false]);
+  value(await stepOn(scene, beat, { runId, step: 'work' }));
+  scene.world.adapters.clock.set(new Date('2026-10-20T09:00:00.000Z'));
+  const spent = value(await dashboardOf(scene)).spend;
+  expect([spent.costMinor, spent.monthMinor, spent.budgetSpent]).toEqual([0, 6, true]);
+}
+
 async function delegationsShown(scene: RunWorld): Promise<void> {
   const admin = value(await dashboardOf(scene, scene.owner));
   expect(admin.delegations.count).toBe(1);
@@ -224,6 +249,8 @@ describe('the persona dashboard', () => {
     inWorld(playLinks));
   it('PE-4 the dashboard shows runs today by host and engine, spend with subscription tokens apart, escalation rate, gate refusals, writes and the last runs', () =>
     inWorld(figures));
+  it('HE-11 PE-4 the dashboard shows the month-to-date run cost against the monthly budget and whether it is spent', () =>
+    inWorld(monthAgainstBudget));
   it('PE-4 the dashboard lists the delegations the persona runs under to an admin and counts them for others', () =>
     inWorld(delegationsShown));
   it('the dashboard lists at most 50 live delegations and counts them all', () =>

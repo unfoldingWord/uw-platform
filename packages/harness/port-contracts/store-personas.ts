@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Identity } from '@uw/contracts';
 import type { Store } from '../ports.ts';
 import type { SeededPage } from './store-gateways.ts';
+import { describeStoreLedgers } from './store-ledgers.ts';
 import { seedHarness, uid } from './store-gateway-fixtures.ts';
 
 export type PageVersionRow = {
@@ -12,10 +13,18 @@ export type PageVersionRow = {
   readonly frontmatterStatus: unknown;
 };
 
+export type PageRewrite = {
+  readonly bodyMd?: string;
+  readonly frontmatter?: Readonly<Record<string, unknown>>;
+  readonly status?: 'draft' | 'suggested' | 'active' | 'retired';
+};
+
 type PersonasSubject = () => {
   readonly store: Store;
   seedPage(page: SeededPage): Promise<void>;
   pageVersions(pageId: string): Promise<readonly PageVersionRow[]>;
+  snapshotPage(pageId: string): Promise<void>;
+  rewritePage(pageId: string, change: PageRewrite): Promise<void>;
 };
 
 const admin = 'human:00000000-0000-4000-8000-000000000001' as Identity;
@@ -106,32 +115,38 @@ function describeFlip(subject: PersonasSubject): void {
   });
 }
 
+async function projectionPages(
+  subject: PersonasSubject,
+): Promise<readonly [SeededPage, SeededPage]> {
+  await subject().store.transaction((tx) => seedHarness(tx, 0x6100, 'gateway-personas-proj'));
+  const active = { status: 'active' } as const;
+  const one = pageOf(0x6100, 1, active, { identity: 'agent:proj', status: 'active' });
+  const two = pageOf(0x6100, 2, active, { identity: 'agent:proj', status: 'active' });
+  for (const page of [one, two]) {
+    await subject().seedPage(page);
+    await subject().snapshotPage(page.id);
+  }
+  return [one, two];
+}
+
 function describeProjectionUpsert(subject: PersonasSubject): void {
   it('the projection upserts on identity, moves a page to a new identity, and answers the active page', async () => {
-    await subject().store.transaction((tx) => seedHarness(tx, 0x6100, 'gateway-personas-proj'));
-    const one = pageOf(
-      0x6100,
-      1,
-      { status: 'active' },
-      { identity: 'agent:proj', status: 'active' },
-    );
-    const two = pageOf(
-      0x6100,
-      2,
-      { status: 'active' },
-      { identity: 'agent:proj', status: 'active' },
-    );
-    for (const page of [one, two]) await subject().seedPage(page);
+    const [one, two] = await projectionPages(subject);
     const identity = 'agent:proj' as Identity;
     const renamed = 'agent:proj-renamed' as Identity;
     const harnessId = uid(0x6100);
     const read = await subject().store.transaction(async (tx) => {
-      await tx.personas.write.upsert({ identity, harnessId, pageId: one.id });
+      await tx.personas.write.upsert({ identity, harnessId, pageId: one.id, activatedVersion: 1 });
       const first = await tx.personas.read.active(identity, harnessId);
-      await tx.personas.write.upsert({ identity, harnessId, pageId: two.id });
+      await tx.personas.write.upsert({ identity, harnessId, pageId: two.id, activatedVersion: 1 });
       const second = await tx.personas.read.byIdentity(identity);
       const active = await tx.personas.read.active(identity, harnessId);
-      await tx.personas.write.upsert({ identity: renamed, harnessId, pageId: two.id });
+      await tx.personas.write.upsert({
+        identity: renamed,
+        harnessId,
+        pageId: two.id,
+        activatedVersion: 1,
+      });
       return {
         first: first?.id,
         second,
@@ -143,10 +158,10 @@ function describeProjectionUpsert(subject: PersonasSubject): void {
     });
     expect(read).toEqual({
       first: one.id,
-      second: { identity, harnessId, pageId: two.id },
+      second: { identity, harnessId, pageId: two.id, activatedVersion: 1 },
       active: two.id,
       old: null,
-      moved: { identity: renamed, harnessId, pageId: two.id },
+      moved: { identity: renamed, harnessId, pageId: two.id, activatedVersion: 1 },
       missing: null,
     });
   });
@@ -175,10 +190,18 @@ function describeProjectionDrops(subject: PersonasSubject): void {
     });
     const harnessId = uid(0x6180);
     const rows = droppedRows();
-    for (const [, page] of rows) await subject().seedPage(page);
+    for (const [, page] of rows) {
+      await subject().seedPage(page);
+      await subject().snapshotPage(page.id);
+    }
     const read = await subject().store.transaction(async (tx) => {
       for (const [identity, page] of rows) {
-        await tx.personas.write.upsert({ identity, harnessId, pageId: page.id });
+        await tx.personas.write.upsert({
+          identity,
+          harnessId,
+          pageId: page.id,
+          activatedVersion: 1,
+        });
       }
       const active = (identity: string, harness = harnessId) =>
         tx.personas.read.active(identity as Identity, harness).then((page) => page?.id ?? null);
@@ -215,11 +238,94 @@ function describePersonasOf(subject: PersonasSubject): void {
   });
 }
 
+const pinned = 'agent:pinned' as Identity;
+
+async function activatedPage(
+  subject: PersonasSubject,
+  base: number,
+  page: Partial<SeededPage>,
+): Promise<SeededPage> {
+  await subject().store.transaction((tx) =>
+    seedHarness(tx, base, `gateway-personas-${base.toString(16)}`),
+  );
+  const seeded = pageOf(base, 1, page, { identity: pinned });
+  await subject().seedPage(seeded);
+  await subject().store.transaction(async (tx) => {
+    await tx.pages.write.activatePersona({
+      pageId: seeded.id,
+      expectedVersion: 1,
+      editSource: admin,
+      traceId,
+    });
+    await tx.personas.write.upsert({
+      identity: pinned,
+      harnessId: uid(base),
+      pageId: seeded.id,
+      activatedVersion: 2,
+    });
+  });
+  return seeded;
+}
+
+function pinnedOn(subject: PersonasSubject, base: number) {
+  return subject().store.transaction((tx) => tx.personas.read.active(pinned, uid(base)));
+}
+
+function describeActivatedVersion(subject: PersonasSubject): void {
+  it('a run reads the activated version, not text written to the page directly afterwards', async () => {
+    const page = await activatedPage(subject, 0x6280, { bodyMd: 'the activated text' });
+    const frontmatter = {
+      ...personaFrontmatter(0x6280, pinned),
+      status: 'active',
+      toolset: ['read_page', 'write_page'],
+    };
+    await subject().rewritePage(page.id, { bodyMd: 'text nobody activated', frontmatter });
+    const facts = await pinnedOn(subject, 0x6280);
+    expect(facts).toMatchObject({ id: page.id, version: 2, bodyMd: 'the activated text' });
+    expect(facts?.frontmatter['toolset']).toEqual(['read_page']);
+    const live = await subject().store.transaction((tx) => tx.pages.read.facts([page.id]));
+    expect(live[0]).toMatchObject({ version: 3, bodyMd: 'text nobody activated' });
+    expect(
+      await subject().store.transaction((tx) => tx.personas.read.activatedVersion(page.id)),
+    ).toBe(2);
+  });
+
+  it('an edited persona waiting for activation keeps its activated version, and a retired one stops', async () => {
+    const page = await activatedPage(subject, 0x6800, { bodyMd: 'the activated text' });
+    await subject().rewritePage(page.id, { bodyMd: 'an edit', status: 'suggested' });
+    expect((await pinnedOn(subject, 0x6800))?.bodyMd).toBe('the activated text');
+    await subject().rewritePage(page.id, { status: 'retired' });
+    expect(await pinnedOn(subject, 0x6800)).toBeNull();
+  });
+}
+
+function describeReactivation(subject: PersonasSubject): void {
+  it('activatePersona flips an active page newer than its activated version, and only at the expected version', async () => {
+    const page = await activatedPage(subject, 0x6380, {});
+    const flip = (expectedVersion: number) =>
+      subject().store.transaction((tx) =>
+        tx.pages.write.activatePersona({
+          pageId: page.id,
+          expectedVersion,
+          editSource: admin,
+          traceId,
+        }),
+      );
+    expect(await flip(2)).toBeNull();
+    await subject().rewritePage(page.id, { bodyMd: 'a correction' });
+    expect(await flip(2)).toBeNull();
+    expect(await flip(3)).toMatchObject({ status: 'active', version: 4, bodyMd: 'a correction' });
+  });
+}
+
 export function describeStorePersonas(adapter: string, subject: PersonasSubject): void {
   describe(`DX-3 store pages and personas gateways on ${adapter}`, () => {
     describeFlip(subject);
+    describeActivatedVersion(subject);
+    describeReactivation(subject);
     describeProjectionUpsert(subject);
     describeProjectionDrops(subject);
     describePersonasOf(subject);
   });
+  describeStoreLedgers(adapter, subject);
 }

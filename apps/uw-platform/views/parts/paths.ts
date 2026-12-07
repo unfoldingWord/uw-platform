@@ -120,12 +120,28 @@ export function pageConfirmPath(pageId: string): string {
   return `${pagePath(pageId)}/confirm`;
 }
 
+export function pageLearningPath(pageId: string): string {
+  return `${pagePath(pageId)}/learning`;
+}
+
+export function pageSkillFilePath(pageId: string): string {
+  return `/api/pages/${segment(pageId)}/skill`;
+}
+
+export function newSkillPath(): string {
+  return '/wiki/skills/new';
+}
+
 export function pagePolicyPath(pageId: string): string {
   return `${pagePath(pageId)}/policy`;
 }
 
 export function wikiPoliciesPath(): string {
   return '/wiki/policies';
+}
+
+export function newPolicyPath(): string {
+  return '/wiki/policies/new';
 }
 
 export function pageReviewSetPath(pageId: string, reviewSetId: string): string {
@@ -253,6 +269,10 @@ export function measuresPath(): string {
   return '/measures';
 }
 
+export function newDashboardPath(): string {
+  return '/measures/new';
+}
+
 export function measureJsonPath(measureId: string): string {
   return `/api/measures/${segment(measureId)}`;
 }
@@ -305,4 +325,36 @@ export function teamChartsPath(): string {
 
 export function teamCommandsPath(): string {
   return '/api/team/commands';
+}
+
+export function meetingsPath(): string {
+  return '/meetings';
+}
+
+export function meetingNewPath(): string {
+  return '/meetings/new';
+}
+
+export function meetingLinksPath(): string {
+  return '/meetings/links';
+}
+
+export function suggestedTasksPath(): string {
+  return '/meetings/suggested';
+}
+
+export function intakePath(): string {
+  return '/meetings/intake';
+}
+
+export function commsChannelsPath(): string {
+  return '/meetings/channels';
+}
+
+export function commsSettingsPath(): string {
+  return '/meetings/settings';
+}
+
+export function commsCommandsPath(): string {
+  return '/api/comms/commands';
 }

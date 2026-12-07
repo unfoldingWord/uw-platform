@@ -198,7 +198,7 @@ async function submitAs(world: World, actor: Principal, itemId: string) {
 }
 
 async function advanceWakesHolder(world: World): Promise<void> {
-  const { harness, admin } = await createSimHarness(world, software);
+  const { harness, admin } = await createSimHarness(world, software, { exitChecks: 'none' });
   const editor = await simPerson(world, 2, [
     { role: 'editor', scopeKind: 'jd_area', scopeArea: '80-89' },
   ]);
@@ -220,6 +220,9 @@ async function failureAfterCommit(world: World): Promise<void> {
     ...world.adapters,
     notifier: {
       notify: async () => {
+        throw new Error('notifier down');
+      },
+      announce: async () => {
         throw new Error('notifier down');
       },
     },

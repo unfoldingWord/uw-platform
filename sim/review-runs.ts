@@ -25,6 +25,7 @@ type ReviewSetup = {
   readonly engine?: 'openrouter-messages' | 'claude-messages';
   readonly provider?: string | null;
   readonly approveAt?: ApproveAt;
+  readonly checkLoop?: boolean;
 };
 
 const reviewerPage = '00000000-0000-4000-8000-000000009801';
@@ -55,8 +56,11 @@ async function itemAtCheck(scene: Omit<RunWorld, 'itemId' | 'pageId' | 'persona'
   return itemId;
 }
 
-async function delegatedReviewer(world: World, capability: 'review' | 'build') {
-  const { harness, admin } = await createSimHarness(world, software);
+async function delegatedReviewer(world: World, capability: 'review' | 'build', checkLoop: boolean) {
+  const { harness, admin } = await createSimHarness(world, software, {
+    exitChecks: 'none',
+    checkLoop,
+  });
   await readSpend(world);
   const owner = await simPerson(world, 4, [
     { role: 'admin', scopeKind: 'jd_area', scopeArea: '80-89' },
@@ -84,7 +88,7 @@ function personaOf(scene: { readonly owner: RunWorld['owner'] }): RunWorld['pers
 
 export async function reviewWorld(world: World, setup: ReviewSetup = {}): Promise<ReviewWorld> {
   const capability = setup.capability ?? 'review';
-  const base = await delegatedReviewer(world, capability);
+  const base = await delegatedReviewer(world, capability, setup.checkLoop ?? false);
   const itemId = await itemAtCheck(base);
   await seedPersona(base, {
     id: reviewerPage,

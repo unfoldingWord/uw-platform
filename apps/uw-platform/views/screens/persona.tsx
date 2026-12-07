@@ -4,6 +4,7 @@ import { formatMoney } from '@uw/core/money';
 import type { KernelOutcome, PersonaDashboard } from '@uw/harness';
 import { Badge } from '@uw/ui/components/badge.tsx';
 import { fieldLabel } from '@uw/ui/components/field.tsx';
+import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { DocumentShape } from '@uw/ui/shapes/document.tsx';
 import type { AppEnv } from '../../deps.ts';
@@ -13,6 +14,7 @@ import { Checks, JobCard } from '../parts/agent-card.tsx';
 import { engineWord, runShapeWord } from '../parts/agent-words.ts';
 import { agentsPath } from '../parts/paths.ts';
 import type { SavedToolset } from '../parts/persona-controls.tsx';
+import { StepPrompts } from '../parts/step-prompts.tsx';
 import { waitingCount } from '../parts/waiting-count.ts';
 import { workflowCrumbs, workflowTabs } from '../parts/workflow-tabs.ts';
 import { Delegations, LastRuns, PersonaKpis } from '../parts/persona-figures.tsx';
@@ -63,6 +65,22 @@ function Property(props: { readonly label: string; readonly children: Child }) {
   );
 }
 
+function MonthlyBudget(props: { readonly dashboard: PersonaDashboard }) {
+  const { spend } = props.dashboard;
+  const money = (amountMinor: number) => formatMoney({ amountMinor, currency: spend.currency });
+  return (
+    <div data-persona-budget class="flex w-full min-w-0 flex-col gap-1">
+      <span>{money(spend.budgetMinor)}</span>
+      <span class="text-text-3">{`${money(spend.monthMinor)} spent this month`}</span>
+      {spend.budgetSpent ? (
+        <div data-budget-spent>
+          <Note tone="held">Budget spent: it starts no hosted run until next month</Note>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Owner(props: { readonly owner: string; readonly holding: Holding | null }) {
   const { holding } = props;
   if (holding === null) return null;
@@ -101,7 +119,7 @@ function Rail(props: { readonly dashboard: PersonaDashboard; readonly holding: H
         <span class="font-mono break-all">{frontmatter.model}</span>
       </Property>
       <Property label="Monthly budget">
-        {formatMoney({ amountMinor: frontmatter.budget.monthly_minor, currency: 'USD' })}
+        <MonthlyBudget dashboard={dashboard} />
       </Property>
     </div>
   );
@@ -117,6 +135,7 @@ function Body(props: {
     <>
       <Checks dashboard={dashboard} />
       <JobCard dashboard={dashboard} requestId={crypto.randomUUID()} saved={props.saved} />
+      <StepPrompts dashboard={dashboard} />
       <Section title="Today">
         <PersonaKpis dashboard={dashboard} />
       </Section>

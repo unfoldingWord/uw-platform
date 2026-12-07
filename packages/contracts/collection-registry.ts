@@ -78,6 +78,13 @@ import {
 } from './collection-reads.ts';
 import { collectionFrontmatterSchema } from './page-types.ts';
 import { taskPrioritySchema } from './closed-sets.ts';
+import {
+  checkTaskItemCommandSchema,
+  commentTaskCommandSchema,
+  taskCommentSchema,
+  taskFileReplySchema,
+  taskFileSchema,
+} from './task-commands.ts';
 
 export const collectionSchemaRegistry: Record<string, ZodType> = {
   'collection-key': collectionKeySchema,
@@ -133,6 +140,11 @@ export const collectionSchemaRegistry: Record<string, ZodType> = {
   'save-view-command': saveViewCommandSchema,
   'delete-view-command': deleteViewCommandSchema,
   'save-template-command': saveTemplateCommandSchema,
+  'comment-task-command': commentTaskCommandSchema,
+  'check-task-item-command': checkTaskItemCommandSchema,
+  'task-comment': taskCommentSchema,
+  'task-file': taskFileSchema,
+  'task-file-reply': taskFileReplySchema,
   'collection-command': collectionCommandSchema,
   'collection-command-name': collectionCommandNameSchema,
   'collection-command-accepted': collectionCommandAcceptedSchema,

@@ -15,6 +15,7 @@ export const AGENT_PLANE_INDICATORS = [
   'gate_refusals_week',
   'agent_writes',
   'stale_learnings',
+  'contradictions',
   'github_sweep',
   'reviewer_refutes',
   ...BALL_INDICATORS,
@@ -150,6 +151,16 @@ function staleIndicator({ staleLearnings }: PlaneTotals): HealthIndicator {
   };
 }
 
+function contradictionIndicator({ contradictions }: PlaneTotals): HealthIndicator {
+  const { count, capped } = contradictions;
+  const status = count > 0 || capped ? 'amber' : 'ok';
+  return {
+    name: 'contradictions',
+    status,
+    detail: `${counted(count, capped)} contradict a learning that is not retired`,
+  };
+}
+
 type SweepBucket =
   'ok' | 'never' | 'failed' | 'stale' | 'capped' | 'deferred' | 'stalled' | 'behind';
 
@@ -243,6 +254,7 @@ export async function agentPlaneIndicators(
     refusalsIndicator(totals),
     writesIndicator(totals),
     staleIndicator(totals),
+    contradictionIndicator(totals),
     sweepIndicator(repos, at),
     refutesIndicator(totals),
     silenceIndicator(found, at),

@@ -8,6 +8,7 @@ import { describeStoreBoundedReads } from './store-bounded-reads.ts';
 import { describeStoreUiReads } from './store-ui-reads.ts';
 import { describeStoreFailedFor } from './store-failed-for.ts';
 import { describeStoreViews } from './store-views.ts';
+import { describeStoreRunSpend } from './store-run-spend.ts';
 import { describeStoreMeasurements } from './store-measurements.ts';
 import { describeStoreFreeze } from './store-freeze.ts';
 import { describeStoreFixClaim } from './store-fix-claim.ts';
@@ -15,7 +16,7 @@ import { describeStoreJoining } from './store-joining.ts';
 import { describeStoreObservability } from './store-observability.ts';
 import { describeStoreItemsEpic } from './store-items-epic.ts';
 import { describeStoreNotReady } from './store-not-ready.ts';
-import { describeStorePersonas, type PageVersionRow } from './store-personas.ts';
+import { describeStorePersonas, type PageRewrite, type PageVersionRow } from './store-personas.ts';
 import { describeStoreAssistants } from './store-assistants.ts';
 
 export type StoreShape = { readonly concurrentConnections: boolean };
@@ -25,6 +26,8 @@ export type StoreSubject = {
   readonly expectedMigrations: readonly number[];
   seedPage(page: SeededPage): Promise<void>;
   pageVersions(pageId: string): Promise<readonly PageVersionRow[]>;
+  snapshotPage(pageId: string): Promise<void>;
+  rewritePage(pageId: string, change: PageRewrite): Promise<void>;
   advisoryLocksHeld(tx: StoreTransaction): Promise<number>;
   readonly lockWaiters?: LockWaiters;
   close(): Promise<void>;
@@ -298,6 +301,7 @@ export function describeStoreContract(
     describeStoreGateways(adapter, subject, shape.concurrentConnections);
     describeStoreRuns(adapter, subject);
     describeStoreViews(adapter, subject);
+    describeStoreRunSpend(adapter, subject);
     describeStoreFailedFor(adapter, subject);
     describeStoreBoundedReads(adapter, subject);
     describeStoreUiReads(adapter, subject);

@@ -37,6 +37,7 @@ export const propertyTypeSchema = z.enum([
   'phone',
   'checkbox',
   'files',
+  'area',
   'relation',
   'rollup',
   'computed',
@@ -131,6 +132,7 @@ export const propertyConfigSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('phone') }),
   z.strictObject({ type: z.literal('checkbox') }),
   z.strictObject({ type: z.literal('files') }),
+  z.strictObject({ type: z.literal('area') }),
   z.strictObject({ type: z.literal('relation'), relation: relationConfig }),
   z.strictObject({ type: z.literal('rollup'), rollup: rollupConfig }),
   z.strictObject({ type: z.literal('computed'), computed: computedConfig }),
@@ -157,6 +159,7 @@ export const storedTypes = [
   'phone',
   'checkbox',
   'files',
+  'area',
 ] as const;
 
 const storedTypeSet: ReadonlySet<string> = new Set(storedTypes);

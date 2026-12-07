@@ -466,6 +466,18 @@ describe('AB-3 every MCP handler goes through can()', () => {
   });
 });
 
+describe('AB-1 a hand-built handler under a forbidden action fails the static check', () => {
+  it.each([
+    'post_journal_entry',
+    'send_donor_email',
+    'file_with_authority',
+    'change_collection_definition',
+  ])('AB-1 flags a planted handler under the forbidden action %s', (name) => {
+    const text = filtered.replace("'search_pages'", `'${name}'`);
+    expect(skippingWith({ [rawVerb]: text })).toEqual([rawVerb]);
+  });
+});
+
 describe('PA-17 an assistant turn handler passes only for an assistant verb that reaches kernel.assistants', () => {
   it('PA-17 passes a planted turn handler for an assistant verb that reaches kernel.assistants', () => {
     const text = turnHandled(

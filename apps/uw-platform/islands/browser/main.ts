@@ -13,11 +13,14 @@ import { wireEditKey } from './edit-key.ts';
 import { wireLeaveEdit } from './leave-edit.ts';
 import { wireFavourite } from './favourite.ts';
 import { wirePassageComment } from './passage.ts';
+import { wirePickFilter } from './pick-filter.ts';
 import { wirePrint } from './print.ts';
 import { browserPush, wirePushControl } from './push-subscribe.ts';
 import { wireQuickSwitcher } from './quick-switcher.ts';
 import { createRefresher } from './refresh.ts';
 import { wireReveal } from './reveal.ts';
+import { wireTaskChecklist } from './task-checklist.ts';
+import { wireTaskFiles } from './task-files.ts';
 import { registerWorker } from './register.ts';
 
 const timers: LiveTimers = {
@@ -31,6 +34,13 @@ const openTab = (href: string): void => void window.open(href, '_blank', 'noopen
 function wireKeys(page: Document): void {
   wireEditKey(page, go);
   wireLeaveEdit(page, { go, confirm: (question) => window.confirm(question) });
+  wireNavigating(page);
+}
+
+function wireTasks(page: Document, deps: Parameters<typeof wireTaskChecklist>[1]): void {
+  wireTaskChecklist(page, deps);
+  wireTaskFiles(page, { ...deps, confirm: (question) => window.confirm(question) });
+  wirePickFilter(page);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -44,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   wireCommandForms(document, commandDeps);
   wireBoards(document, commandDeps);
+  wireTasks(document, commandDeps);
   wireAutosubmit(document);
   wireDraftEditor(document, {
     fetch: send,
@@ -63,7 +74,6 @@ document.addEventListener('DOMContentLoaded', () => {
   wirePrint(document, () => window.print());
   wireFavourite(document, send);
   wireKeys(document);
-  wireNavigating(document);
   wirePassageComment(document, {
     selected: () => {
       const selection = window.getSelection();

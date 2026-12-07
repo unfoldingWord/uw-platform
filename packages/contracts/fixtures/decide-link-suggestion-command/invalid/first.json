@@ -1,0 +1,7 @@
+{
+  "command": "decide_link_suggestion",
+  "requestId": "00000000-0000-4000-8000-000000254900",
+  "suggestionId": "00000000-0000-4000-8000-000000254003",
+  "decision": "accept",
+  "actor": "agent:x"
+}

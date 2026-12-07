@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { assistantEvidence } from './assistant-evidence.ts';
 import { templateStageCountFits } from './assistants.ts';
 import {
+  budgetRefusalSchema,
   capabilityWordSchema,
   connectorSchema,
   costBasisSchema,
@@ -31,6 +32,7 @@ import {
   stageKeySchema,
   stageSchema,
   harnessTitleSchema,
+  workflowBudgetMinorSchema,
 } from './harness.ts';
 import { identitySchema } from './identity.ts';
 import { errorReasonSchema } from './outcomes.ts';
@@ -44,6 +46,7 @@ import {
   runStepCosts,
   runStepSchema,
 } from './runs.ts';
+import { oneLineReasonSchema } from './reasons.ts';
 import { shadowVerdictValueSchema } from './shadow.ts';
 import { fullShaSchema, riskDeclarationSchema, shipRefusalSchema } from './ship-rule.ts';
 import { submitToGateResultSchema } from './verb-io.ts';
@@ -58,7 +61,15 @@ export const personaActivationRefusalSchema = z.enum([
   'dry_run_failed',
 ]);
 export const learningAttachedKindSchema = z.enum(['learning', 'revision']);
-export const handOffReasonSchema = z.enum(['review_rounds_exhausted', 'engine_refused']);
+export const handOffReasonSchema = z.enum([
+  'review_rounds_exhausted',
+  'engine_refused',
+  'review_unreadable',
+  'plan_unreadable',
+]);
+export type HandOffReason = z.infer<typeof handOffReasonSchema>;
+export const loopReasonSchema = z.enum(['checks_not_green', 'changes_requested']);
+export type LoopReason = z.infer<typeof loopReasonSchema>;
 
 const id = z.uuid();
 const instant = z.iso.datetime();
@@ -82,10 +93,11 @@ const nonBlank = z
   .string()
   .max(2000)
   .refine((value) => value.trim().length > 0, 'a reason is not blank');
-const oneLine = z
-  .string()
-  .max(200)
-  .refine((value) => value.trim().length > 0 && !/[\r\n]/.test(value), 'one line of reason');
+const oneLine = oneLineReasonSchema;
+
+export const premiseSchema = z.enum(['holds', 'held']);
+export const premiseReportSchema = z.strictObject({ premise: premiseSchema, reason: oneLine });
+export type PremiseReport = z.infer<typeof premiseReportSchema>;
 
 const breakerEvidence = z.strictObject({
   spentMinor: z.number().int().min(0),
@@ -133,6 +145,8 @@ const runEvidence = {
   }),
   run_prompted: z.strictObject({ runId: id, message: z.string().min(1).max(4000) }),
   premise_held: z.strictObject({ runId: id.nullable(), reason: oneLine }),
+  premise_verified: z.strictObject({ runId: id.nullable(), reason: oneLine }),
+  plan_attached: z.strictObject({ pageId: id, runId: id.nullable() }),
 };
 
 export const delegatedMergeSchema = z.strictObject({
@@ -177,7 +191,11 @@ const itemEvidence = {
   branch_abandoned: z.strictObject({ head: head.nullable() }),
   branch_adopted: z.strictObject({ head: head.nullable() }),
   stage_advanced: z.strictObject({ from: stage, to: stage.nullable() }),
-  loop_edge_taken: z.strictObject({ from: stage, to: stage }),
+  loop_edge_taken: z.strictObject({
+    from: stage,
+    to: stage,
+    reason: loopReasonSchema.nullable().default(null),
+  }),
   label_removed: z.strictObject({
     issue: issueRefSchema,
     label: z.string().min(1).max(50),
@@ -314,6 +332,14 @@ const harnessEvidence = {
   harness_paused: z.strictObject({ stage: stage.nullable() }),
   harness_resumed: z.strictObject({ stage: stage.nullable() }),
   hosted_builder_set: z.strictObject({ enabled: z.boolean() }),
+  workflow_budget_set: z.strictObject({ monthlyMinor: workflowBudgetMinorSchema.nullable() }),
+  budget_refused: z.strictObject({
+    why: budgetRefusalSchema,
+    persona: personaIdentitySchema,
+    spentMinor: z.number().int().min(0),
+    budgetMinor: z.number().int().min(0),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+  }),
   fix_claim_set: z.strictObject({ enabled: z.boolean() }),
   title_set: z.strictObject({ from: harnessTitleSchema, to: harnessTitleSchema }),
   comment_recorded: z.strictObject({

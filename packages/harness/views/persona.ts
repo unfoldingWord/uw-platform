@@ -17,6 +17,7 @@ import { formatDate } from '@uw/core/dates';
 import { allowed, isAgent, readsDelegation } from '../access.ts';
 import type { Caller } from '../caller.ts';
 import { accepted, refused, type KernelOutcome } from '../outcome.ts';
+import { budgetSpent, monthWindows, spentMinorOf } from '../runs/budget.ts';
 import { activationChecks, type ActivationCheck } from '../personas/checks.ts';
 import { toolsetOptions } from '../personas/toolset-options.ts';
 import type { PersonaFrontmatter } from '../personas/types.ts';
@@ -43,6 +44,8 @@ export type PersonaDashboard = {
     readonly version: number;
     readonly jdArea: string;
   };
+  readonly activatedVersion: number | null;
+  readonly runningToolset: readonly string[] | null;
   readonly persona: Identity;
   readonly toolset: readonly string[];
   readonly harness: Harness;
@@ -58,6 +61,8 @@ export type PersonaDashboard = {
     readonly currency: 'USD';
     readonly subscriptionTokens: number;
     readonly budgetMinor: number;
+    readonly monthMinor: number;
+    readonly budgetSpent: boolean;
   };
   readonly escalation: { readonly ended: number; readonly escalated: number };
   readonly gateRefusals: number;
@@ -94,6 +99,8 @@ type Scene = {
   readonly frontmatter: PersonaFrontmatter;
   readonly harness: Harness;
   readonly principal: Principal;
+  readonly activatedVersion: number | null;
+  readonly running: PageFacts | null;
 };
 
 const LAST_RUNS = 5;
@@ -129,7 +136,10 @@ async function sceneOf(
   const parsed = personaFrontmatterSchema.safeParse(page.frontmatter);
   if (!parsed.success) return null;
   const harness = await readableHarness(ports, tx, caller, parsed.data.harness, at);
-  return harness === null ? null : { page, frontmatter: parsed.data, harness, principal };
+  if (harness === null) return null;
+  const activatedVersion = await tx.personas.read.activatedVersion(page.id);
+  const running = await tx.personas.read.activatedPage(page.id);
+  return { page, frontmatter: parsed.data, harness, principal, activatedVersion, running };
 }
 
 function runsToday(day: PersonaDay): PersonaDashboard['runsToday'] {
@@ -178,13 +188,28 @@ async function delegationsOf(tx: StoreTransaction, scene: Scene, at: Date) {
   return { count, live: shown };
 }
 
+function newerThanActivated({ page, activatedVersion }: Scene): boolean {
+  return activatedVersion !== null && page.version > activatedVersion;
+}
+
+function awaitingActivation(scene: Scene): boolean {
+  const { status } = scene.page;
+  return status === 'suggested' || (status === 'active' && newerThanActivated(scene));
+}
+
+function runningToolset(scene: Scene): readonly string[] | null {
+  if (scene.running === null || !newerThanActivated(scene)) return null;
+  const parsed = personaFrontmatterSchema.safeParse(scene.running.frontmatter);
+  return parsed.success ? parsed.data.toolset : null;
+}
+
 function abilities(scene: Scene, at: Date) {
   const { principal, page, harness } = scene;
   const person = !isAgent(principal);
   const writes = person && allowed(principal, 'write', page, at);
   const admin = person && allowed(principal, 'admin', harness, at);
   return {
-    canActivate: page.status === 'suggested' && writes && admin,
+    canActivate: awaitingActivation(scene) && writes && admin,
     canEdit: writes && admin,
     toolsetOptions: writes ? toolsetOptions(principal, page.jdArea, at) : null,
   };
@@ -200,7 +225,7 @@ function checksOf(scene: Scene, canEdit: boolean, at: Date) {
   });
 }
 
-async function figures(tx: StoreTransaction, scene: Scene, since: Date) {
+async function figures(tx: StoreTransaction, scene: Scene, since: Date, at: Date) {
   const identity = scene.frontmatter.identity;
   const harnessId = scene.harness.id;
   const day = await tx.harnessRuns.read.personaDay({ identity, harnessId, since });
@@ -217,7 +242,19 @@ async function figures(tx: StoreTransaction, scene: Scene, since: Date) {
     since: null,
     limit: LAST_RUNS,
   });
-  return { day, events, last };
+  const month = await tx.harnessRuns.read.spendFor({
+    harnessId,
+    persona: identity,
+    since: monthWindows(at).month,
+    until: null,
+  });
+  return { day, events, last, monthMinor: spentMinorOf(month) };
+}
+
+function budgetOf(frontmatter: PersonaFrontmatter, monthMinor: number) {
+  const budgetMinor = frontmatter.budget.monthly_minor;
+  const hosted = frontmatter.run_shape === 'workflow-run';
+  return { budgetMinor, monthMinor, budgetSpent: hosted && budgetSpent(monthMinor, budgetMinor) };
 }
 
 async function refutesOf(
@@ -241,6 +278,11 @@ async function refutesOf(
   };
 }
 
+function pageSummary(page: PageFacts): PersonaDashboard['page'] {
+  const { id, title, status, version, jdArea } = page;
+  return { id, title, status, version, jdArea };
+}
+
 export async function personaView(
   ports: ScenePorts,
   tx: StoreTransaction,
@@ -252,18 +294,14 @@ export async function personaView(
   const scene = await sceneOf(ports, tx, caller, pageId, at);
   if (scene === null) return refused('page_not_found', { pageId });
   const since = startOfDay(at);
-  const { day, events, last } = await figures(tx, scene, since);
+  const { day, events, last, monthMinor } = await figures(tx, scene, since, at);
   const counts = (name: EventName) => events.get(name) ?? 0;
   const { page, frontmatter } = scene;
   const able = abilities(scene, at);
   return accepted({
-    page: {
-      id: page.id,
-      title: page.title,
-      status: page.status,
-      version: page.version,
-      jdArea: page.jdArea,
-    },
+    page: pageSummary(page),
+    activatedVersion: scene.activatedVersion,
+    runningToolset: runningToolset(scene),
     persona: frontmatter.identity,
     toolset: frontmatter.toolset,
     harness: scene.harness,
@@ -274,7 +312,7 @@ export async function personaView(
       computeMinor: day.computeMinor,
       currency: 'USD',
       subscriptionTokens: day.subscriptionTokens,
-      budgetMinor: frontmatter.budget.monthly_minor,
+      ...budgetOf(frontmatter, monthMinor),
     },
     escalation: { ended: day.ended, escalated: day.escalated + counts('handed_to_person') },
     gateRefusals: counts('gate_refused_to_agent') + counts('checks_failed'),

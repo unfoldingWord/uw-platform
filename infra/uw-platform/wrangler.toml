@@ -48,6 +48,7 @@ VAPID_PUBLIC_KEY = "set-at-go-live"
 VAPID_SUBJECT = "set-at-go-live"
 ZULIP_SITE = "set-at-go-live"
 ZULIP_BOT_EMAIL = "set-at-go-live"
+ZULIP_BOT_USER_ID = "set-at-go-live"
 ZULIP_ADMIN_EMAIL = "set-at-go-live"
 ASSISTANT_WEBHOOK_BASE = "set-at-go-live"
 GOOGLE_WORKSPACE_DOMAIN = "unfoldingword.org"
@@ -122,6 +123,16 @@ name = "measure-run-staging"
 binding = "MEASURE_RUN"
 class_name = "MeasureRun"
 
+[[env.staging.workflows]]
+name = "meeting-artifacts-staging"
+binding = "MEETING_ARTIFACTS"
+class_name = "MeetingArtifactsRun"
+
+[[env.staging.workflows]]
+name = "meeting-assist-staging"
+binding = "MEETING_ASSIST"
+class_name = "MeetingAssistRun"
+
 [[env.staging.containers]]
 class_name = "ClaudeCodeSandbox"
 image = "../containers/claude-code/Dockerfile"
@@ -169,6 +180,7 @@ VAPID_PUBLIC_KEY = "set-at-go-live"
 VAPID_SUBJECT = "set-at-go-live"
 ZULIP_SITE = "set-at-go-live"
 ZULIP_BOT_EMAIL = "set-at-go-live"
+ZULIP_BOT_USER_ID = "set-at-go-live"
 ZULIP_ADMIN_EMAIL = "set-at-go-live"
 ASSISTANT_WEBHOOK_BASE = "set-at-go-live"
 GOOGLE_WORKSPACE_DOMAIN = "unfoldingword.org"
@@ -242,6 +254,16 @@ class_name = "AssistantTurn"
 name = "measure-run-production"
 binding = "MEASURE_RUN"
 class_name = "MeasureRun"
+
+[[env.production.workflows]]
+name = "meeting-artifacts-production"
+binding = "MEETING_ARTIFACTS"
+class_name = "MeetingArtifactsRun"
+
+[[env.production.workflows]]
+name = "meeting-assist-production"
+binding = "MEETING_ASSIST"
+class_name = "MeetingAssistRun"
 
 [[env.production.containers]]
 class_name = "ClaudeCodeSandbox"

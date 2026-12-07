@@ -117,3 +117,18 @@ describe('AB-8 a missing verb opens one item per persona page and verb', () => {
     ]);
   });
 });
+
+describe('AB-8 a forbidden action of PRD 4.2 is refused and opens no item', () => {
+  it.each([
+    'post_journal_entry',
+    'send_donor_email',
+    'file_with_authority',
+    'change_collection_definition',
+    'update_collection_definition',
+  ])('refuses %s forbidden_verb and leaves the software workflow empty', async (verb) => {
+    const seen = await attempts([verb], []);
+    expect(seen.reasons).toEqual(['forbidden_verb']);
+    expect(seen.items).toEqual([]);
+    expect(itemIdsOf(seen.failures)).toEqual([null]);
+  });
+});

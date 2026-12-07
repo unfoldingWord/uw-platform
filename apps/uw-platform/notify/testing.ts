@@ -114,6 +114,7 @@ export function zulipEnv(channels: Readonly<Record<string, string>>): Record<str
   return {
     ZULIP_SITE: zulipSite,
     ZULIP_BOT_EMAIL: 'harness-bot@chat.example.org',
+    ZULIP_BOT_USER_ID: '7001',
     ZULIP_BOT_API_KEY: 'fixture-api-key',
     ZULIP_CHANNELS: JSON.stringify(channels),
   };

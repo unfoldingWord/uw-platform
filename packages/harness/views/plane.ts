@@ -124,6 +124,7 @@ export async function planeTotals(tx: StoreTransaction, at: Date): Promise<Plane
   const spend = await tx.harnessRuns.read.spendSince(month);
   const counts = await tx.harnessRuns.read.runCountsSince(today);
   const stale = await tx.pages.read.staleLearnings(formatDate(at), PLANE_LIMIT);
+  const contradicted = await tx.pages.read.contradictions(PLANE_LIMIT);
   return {
     at,
     spend: { ...spend, currency: 'USD', since: month },
@@ -131,6 +132,7 @@ export async function planeTotals(tx: StoreTransaction, at: Date): Promise<Plane
     liveDelegations: await liveDelegations(tx, at),
     ...(await eventTotals(tx, at)),
     staleLearnings: { count: stale.length, capped: stale.length === PLANE_LIMIT },
+    contradictions: { count: contradicted.length, capped: contradicted.length === PLANE_LIMIT },
     reviewerRefutes: await refuteTotals(tx, at),
   };
 }

@@ -10,6 +10,24 @@ export const riskDomainsSchema = z
   .array(riskDomainSchema)
   .refine((domains) => new Set(domains).size === domains.length, 'risk domains are a set');
 export const evidenceLabelSchema = z.enum(['observed', 'confirmed', 'inferred', 'assumed']);
+export const ledgerLabelSchema = z.enum([
+  'observed',
+  'confirmed',
+  'inferred',
+  'assumed',
+  'unknown',
+]);
+export const ledgerHoldSchema = z.enum([
+  'ledger_missing',
+  'unknown_entry',
+  'cited_page_missing',
+  'cited_page_retired',
+  'cited_page_unreadable',
+  'cited_item_missing',
+  'cited_item_unreadable',
+  'ledger_unreadable',
+  'ledger_empty',
+]);
 export const roleSchema = z.enum(['admin', 'editor', 'viewer']);
 export const scopeSchema = z.enum(['org', 'jd_area']);
 export const classificationSchema = z.enum(['public', 'internal', 'restricted', 'sensitive']);
@@ -37,6 +55,8 @@ export const intakeViaSchema = z.enum(['import', 'kickstart', 'enqueue_epic']);
 export const findingWeightSchema = z.enum(['real', 'plausible', 'theoretical']);
 export const approveAtSchema = z.enum(['zero_findings', 'no_real_or_plausible']);
 export const learningSourceSchema = z.enum(['platform', 'external']);
+export const learningKindSchema = z.enum(['lesson', 'post_mortem', 'audit_finding', 'pivot']);
+export const learningTierSchema = z.enum(['item', 'stage', 'area']);
 
 export const untrustedSourceSchema = z.enum([
   'pr_diff',
@@ -52,6 +72,9 @@ export const untrustedSourceSchema = z.enum([
   'web_page',
   'search_result',
   'flight_offer',
+  'transcript',
+  'chat_message',
+  'calendar_text',
 ]);
 export const gateDecisionSchema = z.enum(['approve', 'reject', 'take_over', 'override']);
 export const personStatusSchema = z.enum(['active', 'pending', 'disabled']);
@@ -86,6 +109,8 @@ export type DelegableTier = z.infer<typeof delegableTierSchema>;
 export type RiskDomain = z.infer<typeof riskDomainSchema>;
 export type RiskDomains = z.infer<typeof riskDomainsSchema>;
 export type EvidenceLabel = z.infer<typeof evidenceLabelSchema>;
+export type LedgerLabel = z.infer<typeof ledgerLabelSchema>;
+export type LedgerHold = z.infer<typeof ledgerHoldSchema>;
 export type Role = z.infer<typeof roleSchema>;
 export type Scope = z.infer<typeof scopeSchema>;
 export type Classification = z.infer<typeof classificationSchema>;
@@ -98,6 +123,8 @@ export type FindingWeight = z.infer<typeof findingWeightSchema>;
 export type ApproveAt = z.infer<typeof approveAtSchema>;
 export type UntrustedSource = z.infer<typeof untrustedSourceSchema>;
 export type LearningSource = z.infer<typeof learningSourceSchema>;
+export type LearningKind = z.infer<typeof learningKindSchema>;
+export type LearningTier = z.infer<typeof learningTierSchema>;
 export type GateDecision = z.infer<typeof gateDecisionSchema>;
 export type PersonStatus = z.infer<typeof personStatusSchema>;
 export type PrincipalKind = z.infer<typeof principalKindSchema>;
@@ -159,6 +186,9 @@ export const runFailureSchema = z.enum([
   'engine_refused',
   'finding_weight_missing',
   'checks_not_run_locally',
+  'scout_unreadable',
+  'review_unreadable',
+  'plan_unreadable',
 ]);
 export const runResultSchema = z.enum([
   'submitted',
@@ -169,6 +199,7 @@ export const runResultSchema = z.enum([
   'review_refused',
 ]);
 export const breakerLevelSchema = z.enum(['open', 'holding', 'pausing']);
+export const budgetRefusalSchema = z.enum(['persona_budget_spent', 'workflow_budget_spent']);
 export const reviewVerdictSchema = z.enum(['approve', 'request_changes']);
 
 export type RunHibernation = z.infer<typeof runHibernationSchema>;
@@ -176,4 +207,5 @@ export type RunStop = z.infer<typeof runStopSchema>;
 export type RunFailure = z.infer<typeof runFailureSchema>;
 export type RunResult = z.infer<typeof runResultSchema>;
 export type BreakerLevel = z.infer<typeof breakerLevelSchema>;
+export type BudgetRefusal = z.infer<typeof budgetRefusalSchema>;
 export type ReviewVerdict = z.infer<typeof reviewVerdictSchema>;

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { schemaRegistry } from './registry.ts';
 import { verbIo } from './verb-io.ts';
-import { FORBIDDEN_VERBS, verbNames, type VerbName } from './verb-names.ts';
+import { FORBIDDEN_ACTIONS, FORBIDDEN_VERBS, verbNames, type VerbName } from './verb-names.ts';
 import { findVerb, verbGrantSchema, verbManifest, verbRegistry } from './verbs.ts';
 
 const fixtureRoot = join(import.meta.dirname, 'verb-fixtures');
@@ -43,6 +43,17 @@ const storyVerbs = [
   'list_stories',
 ];
 
+const commsVerbs = [
+  'list_meetings',
+  'read_meeting',
+  'read_transcript',
+  'suggest_meeting_link',
+  'suggest_meeting_task',
+  'file_intake',
+  'read_conversation',
+  'add_to_conversation',
+];
+
 const measureAndChartVerbs = [...measureVerbs, 'render_chart'];
 
 function names(): string[] {
@@ -72,6 +83,8 @@ const firstVerbs = [
   'claim_item',
   'submit_to_gate',
   'record_run_step',
+  'record_premise',
+  'attach_plan',
   'get_health',
   'set_reminder',
   'cancel_reminder',
@@ -89,14 +102,18 @@ const firstVerbs = [
 ];
 
 describe('CT-2 the verb registry', () => {
-  it('registers the thirteen verbs of PRD section 8.2, attach_file, render_pdf, the four collection verbs, the thirteen assistant verbs, the seven measure verbs, render_chart and the four story verbs', () => {
-    expect(names()).toEqual([...firstVerbs, ...measureAndChartVerbs, ...storyVerbs]);
+  it('registers the thirteen verbs of PRD section 8.2, record_premise and attach_plan, attach_file, render_pdf, the four collection verbs, the thirteen assistant verbs, the seven measure verbs, render_chart, the four story verbs and the eight comms verbs', () => {
+    expect(names()).toEqual([...firstVerbs, ...measureAndChartVerbs, ...storyVerbs, ...commsVerbs]);
     expect(names()).toEqual([...verbNames]);
   });
 
   it('exports the forbidden verbs and registers none of them', () => {
     expect([...FORBIDDEN_VERBS]).toEqual(['approve', 'merge', 'deploy', 'publish', 'advance']);
     expect(FORBIDDEN_VERBS.filter((name) => findVerb(name) !== undefined)).toEqual([]);
+  });
+
+  it('registers none of the forbidden actions', () => {
+    expect(FORBIDDEN_ACTIONS.filter((name) => findVerb(name) !== undefined)).toEqual([]);
   });
 
   it('does not register resolve_policies under that name', () => {
@@ -245,11 +262,56 @@ describe('ADR 0041 the story verbs in the verb registry', () => {
   });
 });
 
+describe('ADR 0057/0060 comms', () => {
+  it('ADR 0057 lets a reader read meetings and conversations and an editor suggest', () => {
+    const grants = commsVerbs.map((name) => [name, findVerb(name)?.grant ?? null]);
+    expect(grants).toEqual([
+      ['list_meetings', null],
+      ['read_meeting', { scope: 'resource_area', role: 'viewer' }],
+      ['read_transcript', { scope: 'resource_area', role: 'viewer' }],
+      ['suggest_meeting_link', { scope: 'resource_area', role: 'editor' }],
+      ['suggest_meeting_task', { scope: 'resource_area', role: 'editor' }],
+      ['file_intake', { scope: 'resource_area', role: 'editor' }],
+      ['read_conversation', { scope: 'resource_area', role: 'viewer' }],
+      ['add_to_conversation', { scope: 'resource_area', role: 'viewer' }],
+    ]);
+  });
+
+  it('ADR 0060 has no verb that confirms a task, decides or undoes a link, requests assist, links a topic, watches a calendar, checks channels, creates a meeting or sends', () => {
+    const words = verbRegistry.filter((entry) =>
+      /confirm|decide|undo|dismiss|assist|link_topic|watch|channel|create_meeting|send|post_/.test(
+        entry.name,
+      ),
+    );
+    expect(words).toEqual([]);
+  });
+
+  it('ADR 0059 refuses a state or a confidence on a link an agent suggests', () => {
+    const input = verbIo.suggest_meeting_link.input;
+    const link = {
+      meetingPageId: '00000000-0000-4000-8000-000000254001',
+      entityPageId: '00000000-0000-4000-8000-000000254002',
+      why: 'The agenda names the program.',
+    };
+    expect(input.safeParse(link).success).toBe(true);
+    for (const field of ['state', 'confidence', 'confidenceBp', 'decidedBy']) {
+      expect(input.safeParse({ ...link, [field]: 'applied' }).success).toBe(false);
+    }
+    expect(Object.keys(input.shape)).toEqual(['meetingPageId', 'entityPageId', 'why']);
+  });
+
+  it('ADR 0057 lands every comms suggestion suggested or pending, never decided', () => {
+    expect(verbIo.suggest_meeting_task.output.shape.status.value).toBe('suggested');
+    expect(verbIo.file_intake.output.shape.status.value).toBe('suggested');
+    expect(verbIo.suggest_meeting_link.output.shape.state.value).toBe('pending');
+  });
+});
+
 describe('CT-2 the verb manifest is contract data', () => {
   it('is plain JSON-serialisable contract data', () => {
     const manifest = verbManifest();
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
-    expect(manifest).toHaveLength(44);
+    expect(manifest).toHaveLength(54);
   });
 
   it('serialises the registry with its Zod schemas stripped', () => {

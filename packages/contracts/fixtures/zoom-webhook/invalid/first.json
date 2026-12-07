@@ -1,0 +1,21 @@
+{
+  "event": "meeting.started",
+  "event_ts": 1790000000000,
+  "payload": {
+    "account_id": "acct",
+    "object": {
+      "uuid": "uuid-1==",
+      "id": 81234567890,
+      "topic": "Weekly sync",
+      "recording_files": [
+        {
+          "id": "f-1",
+          "meeting_id": "uuid-1==",
+          "file_type": "M4A",
+          "file_size": 1024,
+          "status": "completed"
+        }
+      ]
+    }
+  }
+}

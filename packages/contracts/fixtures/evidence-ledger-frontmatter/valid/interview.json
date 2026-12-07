@@ -1,0 +1,29 @@
+{
+  "subject": { "item": "00000000-0000-4000-8000-00000000a001", "page": null },
+  "entries": [
+    {
+      "id": "audience",
+      "statement": "The page is for translation teams starting a new project",
+      "label": "confirmed",
+      "source": "requester",
+      "confirmed_by": "human:00000000-0000-4000-8000-000000000001",
+      "as_of": "2026-12-01"
+    },
+    {
+      "id": "current-page",
+      "statement": "The current product page lists three resources",
+      "label": "observed",
+      "source": "page:00000000-0000-4000-8000-00000000a002",
+      "confirmed_by": null,
+      "as_of": "2026-12-01"
+    },
+    {
+      "id": "deadline",
+      "statement": "When the page must be live",
+      "label": "unknown",
+      "source": "requester",
+      "confirmed_by": null,
+      "as_of": "2026-12-01"
+    }
+  ]
+}

@@ -68,7 +68,7 @@ export function builderFrontmatter(
     engine: 'claude-messages',
     model: 'claude-sonnet-5',
     provider: null,
-    budget: { monthly_minor: 0, currency: 'USD' },
+    budget: { monthly_minor: 20000, currency: 'USD' },
     capability: 'build',
     requires_tools: [],
     ...change,
@@ -149,7 +149,7 @@ async function delegated(
   template: Template,
   options: WorldOptions,
 ): Promise<Delegated> {
-  const { harness, admin } = await createSimHarness(world, template);
+  const { harness, admin } = await createSimHarness(world, template, { exitChecks: 'none' });
   if (options.spendReading !== false) await readSpend(world);
   const owner = await simPerson(world, 4, [
     { role: 'admin', scopeKind: 'jd_area', scopeArea: '80-89' },
@@ -242,7 +242,7 @@ export type ParkedRun = RunWorld & { readonly runId: string; readonly beat: Call
 export function stepOn(
   scene: Pick<RunWorld, 'world' | 'itemId'>,
   beat: Caller,
-  input: { readonly runId: string; readonly step: 'read' | 'scout' | 'work' | 'submit' },
+  input: { readonly runId: string; readonly step: 'read' | 'scout' | 'plan' | 'work' | 'submit' },
 ) {
   return scene.world.kernel.items.recordRunStep(beat, {
     itemId: scene.itemId,

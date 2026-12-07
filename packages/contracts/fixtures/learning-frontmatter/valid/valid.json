@@ -5,5 +5,7 @@
   "review_by": null,
   "contradicts": false,
   "source": "platform",
-  "pull_request": null
+  "pull_request": null,
+  "kind": "lesson",
+  "modifies": []
 }

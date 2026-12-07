@@ -8,9 +8,10 @@ type Streak = {
   readonly count: number;
   readonly last: string | null;
   readonly runs: ReadonlySet<unknown>;
+  readonly held: boolean;
 };
 
-const none: Streak = { count: 0, last: null, runs: new Set() };
+const none: Streak = { count: 0, last: null, runs: new Set(), held: false };
 
 export function setsHead(event: HarnessEvent): boolean {
   if (event.name === 'branch_adopted') return true;
@@ -18,7 +19,12 @@ export function setsHead(event: HarnessEvent): boolean {
 }
 
 function counted(streak: Streak, event: HarnessEvent): Streak {
-  return { ...streak, count: streak.count + 1, last: event.at };
+  return { ...streak, count: streak.count + 1, last: event.at, held: false };
+}
+
+function ended(streak: Streak, event: HarnessEvent): Streak {
+  const fruitlessEnd = fruitless.has(event.evidence['result']) || streak.held;
+  return fruitlessEnd ? counted(streak, event) : { ...none, runs: streak.runs };
 }
 
 function leaseLost(streak: Streak, event: HarnessEvent): boolean {
@@ -40,9 +46,9 @@ function next(streak: Streak, event: HarnessEvent, persona: Identity): Streak {
   if (event.actor !== persona) return streak;
   if (event.name === 'run_started') return started(streak, event, persona);
   if (event.name === 'run_failed') return counted(streak, event);
+  if (event.name === 'checks_failed') return { ...streak, held: true };
   if (event.name !== 'run_completed') return streak;
-  if (!fruitless.has(event.evidence['result'])) return { ...none, runs: streak.runs };
-  return counted(streak, event);
+  return ended(streak, event);
 }
 
 export function backingOff(events: readonly HarnessEvent[], persona: Identity, at: Date): boolean {
@@ -54,8 +60,20 @@ export function backingOff(events: readonly HarnessEvent[], persona: Identity, a
 
 const reviewed: ReadonlySet<unknown> = new Set(['review_posted', 'review_withheld']);
 
+const APPROVAL_GONE = 'reviewer_approved_head: no_reviewer_approval';
+
+function approvalGone(event: HarnessEvent, persona: Identity): boolean {
+  const failures = event.evidence['failures'];
+  return (
+    event.name === 'checks_failed' &&
+    event.actor === persona &&
+    Array.isArray(failures) &&
+    failures.includes(APPROVAL_GONE)
+  );
+}
+
 function reviewedNext(done: boolean, event: HarnessEvent, persona: Identity): boolean {
-  if (setsHead(event)) return false;
+  if (setsHead(event) || approvalGone(event, persona)) return false;
   if (event.actor !== persona || event.name !== 'run_completed') return done;
   return done || reviewed.has(event.evidence['result']);
 }
@@ -64,9 +82,30 @@ export function reviewedAtHead(events: readonly HarnessEvent[], persona: Identit
   return events.reduce<boolean>((done, event) => reviewedNext(done, event, persona), false);
 }
 
-export function refusedByEngine(events: readonly HarnessEvent[]): boolean {
+function verdictOf(event: HarnessEvent): unknown {
+  const review = event.evidence['review'];
+  return typeof review === 'object' && review !== null && 'verdict' in review
+    ? review.verdict
+    : null;
+}
+
+function approvedNext(approved: boolean, event: HarnessEvent, persona: Identity): boolean {
+  if (setsHead(event) || approvalGone(event, persona)) return false;
+  if (event.name === 'loop_edge_taken') return false;
+  if (event.actor !== persona || event.name !== 'run_completed') return approved;
+  if (event.evidence['result'] !== 'review_posted') return approved;
+  return verdictOf(event) === 'approve';
+}
+
+export function approvedAtHead(events: readonly HarnessEvent[], persona: Identity): boolean {
+  return events.reduce<boolean>((approved, event) => approvedNext(approved, event, persona), false);
+}
+
+const handedToPerson: ReadonlySet<unknown> = new Set(['engine_refused', 'review_unreadable']);
+
+export function waitingOnPerson(events: readonly HarnessEvent[]): boolean {
   const refusal = events.findLastIndex(
-    (event) => event.name === 'run_failed' && event.evidence['why'] === 'engine_refused',
+    (event) => event.name === 'run_failed' && handedToPerson.has(event.evidence['why']),
   );
   return (
     refusal !== -1 && !events.slice(refusal + 1).some((event) => event.actor.startsWith('human:'))

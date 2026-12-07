@@ -16,12 +16,15 @@ import { pgConstraint, pgErrorCode } from '@uw/db/errors';
 import { contentRefusal } from './content-checks.ts';
 import { derivedFrontmatter, personaLanding } from './derive.ts';
 import { filedOutsideItsArea } from './filing.ts';
+import { LEDGER_SUBJECT_INDEX } from './ledger-subject.ts';
 import { isGatedType, returnsToSuggested } from './gating.ts';
 import { readPage, toPage, type PageRow } from './page-row.ts';
 import { parentRefusal } from './parents.ts';
 import { embedsItself, rebuildLinks, resolveBody } from './links.ts';
 import { provenanceOf, type ExternalWriter } from './provenance.ts';
 import { REPLAY_INDEX, replayOf } from './replay.ts';
+import { isPlan, planFixed } from './plan-fixed.ts';
+import { isTranscript, refusedTranscriptChange, transcriptFixed } from './transcript-fixed.ts';
 import { checkFrontmatter } from './validate.ts';
 
 export { readPage, readPageIn, toPage } from './page-row.ts';
@@ -135,11 +138,13 @@ export async function snapshotBy(
 }
 
 function conflictReason(error: unknown): ErrorReason | null {
+  if (refusedTranscriptChange(error)) return 'transcript_fixed';
   if (pgErrorCode(error) !== UNIQUE_VIOLATION) return null;
   const constraint = pgConstraint(error);
   if (constraint === PAGE_PRIMARY_KEY) return 'page_exists';
   if (constraint === SLUG_PER_AREA) return 'slug_taken';
   if (constraint === REPLAY_INDEX) return 'request_in_flight';
+  if (constraint === LEDGER_SUBJECT_INDEX) return 'ledger_subject_taken';
   return null;
 }
 
@@ -193,6 +198,8 @@ export function createPage(
 
 function reservedType(type: string): PageRefusal | null {
   if (type === ISSUE_MIRROR) return issueMirror;
+  if (isTranscript(type)) return transcriptFixed;
+  if (isPlan(type)) return planFixed;
   return writtenByItsRow(type) ? collectionRow : null;
 }
 
@@ -464,6 +471,8 @@ export function ordinaryEditStatus(
   return (stored) => {
     const wanted = requested(stored);
     if (stored.type === ISSUE_MIRROR) return issueMirror;
+    if (isTranscript(stored.type)) return transcriptFixed;
+    if (isPlan(stored.type)) return planFixed;
     if (actor.kind !== 'person' && isGatedType(stored.type)) return gatedForAgents;
     if (returnsToSuggested(stored.type, stored.status, wanted)) return 'suggested';
     return activates(stored.type, stored.status, wanted) ? activationRequired : wanted;

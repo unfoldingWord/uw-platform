@@ -1,3 +1,4 @@
+import type { PlanReport } from '@uw/contracts';
 import { isSystemPrincipal } from '../access.ts';
 import type { Caller } from '../caller.ts';
 import { refused, type KernelOutcome } from '../outcome.ts';
@@ -11,6 +12,8 @@ import {
   halt,
   hibernateAtGate,
   holdPremise,
+  attachPlan,
+  verifyPremise,
   type CompleteInput,
   type FailInput,
   type HaltReason,
@@ -36,6 +39,8 @@ export type RunCommands = {
   complete(caller: Caller, runId: string, input: CompleteInput): RunOutcome;
   fail(caller: Caller, runId: string, input: FailInput): RunOutcome;
   holdPremise(caller: Caller, runId: string, input: { readonly reason: string }): RunOutcome;
+  verifyPremise(caller: Caller, runId: string, input: { readonly reason: string }): RunOutcome;
+  attachPlan(caller: Caller, runId: string, input: { readonly report: PlanReport }): RunOutcome;
   halt(caller: Caller, runId: string, why: HaltReason): RunOutcome;
   stop(caller: Caller, input: StopInput): RunOutcome;
   prompt(caller: Caller, input: PromptInput): RunOutcome;
@@ -70,6 +75,12 @@ export function createRunCommands(ports: RunPorts): RunCommands {
     fail: hostOnly((caller, runId: string, input: FailInput) => fail(ports, caller, runId, input)),
     holdPremise: hostOnly((caller, runId: string, input: { readonly reason: string }) =>
       holdPremise(ports, caller, runId, input),
+    ),
+    verifyPremise: hostOnly((caller, runId: string, input: { readonly reason: string }) =>
+      verifyPremise(ports, caller, runId, input),
+    ),
+    attachPlan: hostOnly((caller, runId: string, input: { readonly report: PlanReport }) =>
+      attachPlan(ports, caller, runId, input),
     ),
     halt: hostOnly((caller, runId: string, why: HaltReason) => halt(ports, caller, runId, why)),
     stop: (caller, input) => stop(ports, caller, input),

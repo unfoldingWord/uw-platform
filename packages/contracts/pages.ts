@@ -25,6 +25,11 @@ export const pageTypes = [
   'measure',
   'dashboard',
   'impact_story',
+  'evidence_ledger',
+  'meeting',
+  'transcript',
+  'intake',
+  'plan',
 ] as const;
 
 export const collectionPageTypes = [
@@ -105,6 +110,20 @@ export const confirmPageCommandSchema = z.object({
   expectedVersion: z.number().int().min(1),
 });
 
+export const reconfirmLearningCommandSchema = z.strictObject({
+  command: z.literal('reconfirm_learning'),
+  requestId: z.uuid(),
+  pageId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+});
+
+export const retireLearningCommandSchema = z.strictObject({
+  command: z.literal('retire_learning'),
+  requestId: z.uuid(),
+  pageId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+});
+
 export const nameCategoryCommandSchema = z.object({
   command: z.literal('name_category'),
   requestId: z.uuid(),
@@ -166,3 +185,5 @@ export type Page = z.infer<typeof pageSchema>;
 export type CreatePageCommand = z.infer<typeof createPageCommandSchema>;
 export type UpdatePageCommand = z.infer<typeof updatePageCommandSchema>;
 export type ConfirmPageCommand = z.infer<typeof confirmPageCommandSchema>;
+export type ReconfirmLearningCommand = z.infer<typeof reconfirmLearningCommandSchema>;
+export type RetireLearningCommand = z.infer<typeof retireLearningCommandSchema>;

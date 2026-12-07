@@ -2,16 +2,25 @@ import { z } from 'zod';
 import { jdAreaSchema } from './areas.ts';
 import { assistantVerbIo } from './assistant-verb-io.ts';
 import { renderChartInputSchema, renderedChartSchema } from './chart-spec.ts';
-import { costBasisSchema, evidenceLabelSchema } from './closed-sets.ts';
+import {
+  costBasisSchema,
+  evidenceLabelSchema,
+  learningKindSchema,
+  learningTierSchema,
+  ledgerLabelSchema,
+} from './closed-sets.ts';
 import { healthReportSchema } from './health.ts';
 import { entityMeasureSchema, measureVerbIo } from './measure-verb-io.ts';
 import { fileContentTypes, fileSchema, MAX_AGENT_FILE_BASE64_LENGTH } from './page-reads.ts';
 import { pdfExportReplySchema, pdfTargetSchema } from './pdf-exports.ts';
 import { pullRequestRefSchema, stageKeySchema } from './harness.ts';
+import { planReportSchema } from './plans.ts';
+import { oneLineReasonSchema } from './reasons.ts';
 import { runStepCosts, runStepSchema } from './runs.ts';
 import { fullShaSchema } from './ship-rule.ts';
 import { renderChannelSchema } from './stories.ts';
 import { storyVerbIo } from './story-verb-io.ts';
+import { commsVerbIo } from './comms-verb-io.ts';
 import { policyEnforcementSchema, policyLevelSchema } from './policies.ts';
 import {
   frontmatterSchema,
@@ -45,6 +54,34 @@ const pageSummary = pageSchema.pick({
 const lease = z.object({
   leaseExpiresAt: z.iso.datetime().nullable(),
   leaseWarning: z.boolean(),
+});
+
+const contextLearningSchema = z.object({
+  page: pageSummary,
+  confidence: evidenceLabelSchema,
+  asOf: z.iso.date(),
+  reviewBy: z.iso.date().nullable(),
+  supersedes: z.array(z.uuid()),
+  contradicts: z.boolean(),
+  kind: learningKindSchema,
+  modifies: z.array(z.uuid()),
+  tier: learningTierSchema,
+});
+
+const contextLedgerSchema = z.object({
+  page: pageSummary,
+  entries: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        statement: z.string().min(1).max(2000),
+        label: ledgerLabelSchema,
+        source: z.string().min(1).max(60),
+        confirmedBy: z.string().min(1).nullable(),
+        asOf: z.iso.date(),
+      }),
+    )
+    .max(200),
 });
 
 export const recordRunStepReplySchema = lease.extend({
@@ -101,11 +138,16 @@ export const verbIo = {
   resolve_context: {
     input: z.object({ itemId: z.uuid(), channel }),
     output: z.object({
-      instructions: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
-      package: z.array(pageSummary),
-      learnings: z.array(
-        z.object({ page: pageSummary, confidence: evidenceLabelSchema, asOf: z.iso.date() }),
+      decisions: z.array(
+        z.object({
+          page: pageSummary,
+          level: policyLevelSchema,
+          decidedOn: z.iso.date(),
+          learnings: z.array(z.uuid()).max(20),
+        }),
       ),
+      plan: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
+      premise: z.object({ reason: z.string().min(1).max(200), at: z.iso.datetime() }).nullable(),
       policies: z.array(
         z.object({
           page: pageSummary,
@@ -115,10 +157,12 @@ export const verbIo = {
           effectiveUntil: z.iso.date().nullable(),
         }),
       ),
-      decisions: z.array(
-        z.object({ page: pageSummary, level: policyLevelSchema, decidedOn: z.iso.date() }),
-      ),
+      learnings: z.array(contextLearningSchema),
+      instructions: pageSummary.extend({ bodyMd: pageSchema.shape.bodyMd }).nullable(),
+      package: z.array(pageSummary),
       measures: z.array(entityMeasureSchema).max(20),
+      ledger: contextLedgerSchema.nullable(),
+      formats: z.object({ declaration: z.string().min(1), ledger: z.string().min(1) }),
     }),
   },
   query_entities: {
@@ -221,6 +265,18 @@ export const verbIo = {
     }),
     output: recordRunStepReplySchema,
   },
+  record_premise: {
+    input: z.strictObject({
+      itemId: z.uuid(),
+      runId: z.uuid(),
+      reason: oneLineReasonSchema,
+    }),
+    output: z.object({ itemId: z.uuid() }),
+  },
+  attach_plan: {
+    input: z.strictObject({ itemId: z.uuid(), runId: z.uuid(), plan: planReportSchema }),
+    output: z.object({ itemId: z.uuid() }),
+  },
   read_collection: {
     input: z.strictObject({ collection: collectionKeySchema }),
     output: collectionReplySchema,
@@ -265,4 +321,5 @@ export const verbIo = {
   ...measureVerbIo,
   render_chart: { input: renderChartInputSchema, output: renderedChartSchema },
   ...storyVerbIo,
+  ...commsVerbIo,
 } as const satisfies Record<VerbName, { input: z.ZodType; output: z.ZodType }>;

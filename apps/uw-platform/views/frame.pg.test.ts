@@ -69,7 +69,7 @@ async function unbuiltLeaveForMore(db: Database): Promise<void> {
   const nav = desktopNav(document);
   const more = nav.querySelector('[data-more]');
   expect(more?.querySelector('summary')?.textContent).toContain('More');
-  for (const label of ['Meetings', 'Ledger', 'Modules', 'Grants', 'Engagements', 'Development']) {
+  for (const label of ['Ledger', 'Modules', 'Grants', 'Engagements', 'Development']) {
     const row = [...nav.querySelectorAll('[aria-disabled="true"]')].find((element) =>
       element.textContent?.includes(label),
     );
@@ -84,6 +84,16 @@ async function unbuiltLeaveForMore(db: Database): Promise<void> {
   );
   expect(nav.querySelector('[data-area="20-29"]')).toBeNull();
   expect(nav.querySelector('[data-area="30-39"]')?.textContent).toContain('Infrastructure');
+}
+
+async function meetingsIsBuilt(db: Database): Promise<void> {
+  await parked(db);
+  const nav = desktopNav(documentOf((await getHtml(db, ROWAN, '/', {}, clock)).text));
+  const link = [...nav.querySelectorAll('a')].find((anchor) =>
+    anchor.textContent?.includes('Meetings'),
+  );
+  expect(link?.getAttribute('href')).toBe('/meetings');
+  expect(link?.closest('[data-more]')).toBeNull();
 }
 
 async function statusBarSays(db: Database): Promise<void> {
@@ -123,6 +133,8 @@ describe.skipIf(!testServer)('UI-5 the frame', () => {
     withAppDatabase(areasInPrototypeOrder));
   it('ADR 0029 every unbuilt module leaves its group for More, carries no pill and opens nothing, an all-unbuilt group is gone, and search is built', () =>
     withAppDatabase(unbuiltLeaveForMore));
+  it('#254 Meetings is built: the sidebar links it under unfoldingWord Home, not under More', () =>
+    withAppDatabase(meetingsIsBuilt));
   it('UI-5 the status bar says what loaded, what is open, what is on, the commit and where', () =>
     withAppDatabase(statusBarSays));
   it('UI-5 on a phone a header shows the mark, the page and the count waiting', () =>

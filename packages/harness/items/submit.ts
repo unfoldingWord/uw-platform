@@ -7,17 +7,19 @@ import {
   type Stage,
   type submitToGateResultSchema,
 } from '@uw/contracts';
-import { allowed } from '../access.ts';
+import { allowed, isAgent } from '../access.ts';
 import type { Caller } from '../caller.ts';
 import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.ts';
 import { factsFailure } from '../gates/facts-failure.ts';
 import { fullSha, sameRepository } from '../github/identifiers.ts';
 import type { Ports, PullRequestFacts, PullRequestRef, StoreTransaction } from '../ports.ts';
+import { readLedger, type LedgerReader } from '../ledger/read.ts';
 import { endRunDrafts } from '../runs/ends.ts';
 import { noteGateMet } from '../runs/gates-met.ts';
-import { runValidators } from '../validators/registry.ts';
+import { needsPullRequest, runValidators } from '../validators/registry.ts';
 import type { Attachment } from '../validators/context.ts';
 import { attachedPageIds } from '../validators/learning-attached.ts';
+import { attachedPlanIds } from '../validators/plan-attached.ts';
 import { fixRefusal, readFixDiffs, unreadFix, type FixDiffs } from './fix-submit.ts';
 import { attachWithin, isAttachRefusal } from './learning.ts';
 import { riskDraft } from './submit-risk.ts';
@@ -41,9 +43,12 @@ import {
   shipUnderDelegation,
   type DelegatedRead,
 } from '../gates/delegated-ship.ts';
+import { redRoundsAfter } from '../runs/rounds.ts';
 import {
   exitDrafts,
   isOccasionalTweak,
+  loopBack,
+  loopCovered,
   resolveExit,
   unattendedLoop,
   type Exit,
@@ -76,17 +81,22 @@ type Decision = {
 
 type Submission = {
   readonly item: ItemState;
+  readonly harness: Harness;
+  readonly facts: PullRequestFacts | null;
+  readonly stages: readonly Stage[];
   readonly stage: Stage;
   readonly exit: Exit;
   readonly tweak: boolean;
   readonly input: SubmitInput;
   readonly attaching: readonly Attachment[];
+  readonly reader: LedgerReader;
 };
 
 type Command = {
   readonly caller: Caller;
   readonly input: SubmitInput;
   readonly facts: PullRequestFacts | null;
+  readonly checked: PullRequestFacts | null;
   readonly lent: DelegatedRead | null;
   readonly fix: FixDiffs | null;
   readonly at: Date;
@@ -128,15 +138,31 @@ async function runChecks(tx: StoreTransaction, submission: Submission): Promise<
   const { item, stage } = submission;
   const { attaching } = submission;
   const events = await readAllEvents(tx, item.harnessId, item.itemId);
-  const facts = await tx.pages.read.facts(attachedPageIds(events, attaching));
+  const pageIds = [...attachedPageIds(events, attaching), ...attachedPlanIds(events)];
+  const facts = await tx.pages.read.facts(pageIds);
   const pages = new Map(facts.map((page) => [page.id, page]));
-  const failures = runValidators(stage.validators, { item, events, pages, attaching });
+  const ledger = await readLedger(tx, item.itemId, submission.reader);
+  const pullRequest = {
+    facts: submission.facts,
+    change: submission.input.change,
+    harness: submission.harness,
+  };
+  const failures = runValidators(stage.validators, {
+    item,
+    events,
+    pages,
+    attaching,
+    ledger,
+    pullRequest,
+    byPerson: !isAgent(submission.reader.actor),
+  });
   if (failures.length > 0) {
     return {
       result: 'checks_failed',
       drafts: [
         submittedDraft(submission, 'checks_failed'),
         draft('checks_failed', { stage: stage.key, failures: [...failures] }),
+        ...(await sentBack(tx, submission, { events, failures })),
       ],
       failures,
     };
@@ -148,6 +174,40 @@ async function runChecks(tx: StoreTransaction, submission: Submission): Promise<
     drafts: [submittedDraft(submission, 'advanced'), passed, ...exitDrafts(submission.exit)],
     failures: [],
   };
+}
+
+const redFailures: ReadonlySet<string> = new Set([
+  'checks_green: checks_not_green',
+  'checks_green: required_check_never_ran',
+]);
+
+type Failed = { readonly events: readonly HarnessEvent[]; readonly failures: readonly string[] };
+
+async function sentBack(
+  tx: StoreTransaction,
+  submission: Submission,
+  { events, failures }: Failed,
+): Promise<readonly EventDraft[]> {
+  const { item, stage, stages, reader } = submission;
+  const loopTo = loopBack(stages, stage);
+  const red = failures.some((failure) => redFailures.has(failure));
+  if (!red || loopTo === null || !loopCovered(reader.actor, item.delegationId)) return [];
+  const { rounds, exhausted } = redRoundsAfter(events, { stageKey: stage.key, loopTo: loopTo.key });
+  if (!exhausted) {
+    return [
+      draft('loop_edge_taken', { from: stage.key, to: loopTo.key, reason: 'checks_not_green' }),
+    ];
+  }
+  const delegation =
+    item.delegationId === null ? null : await tx.delegations.read.byId(item.delegationId);
+  if (delegation === null) return [];
+  return [
+    draft('handed_to_person', {
+      personId: delegation.personId,
+      why: 'review_rounds_exhausted',
+      rounds,
+    }),
+  ];
 }
 
 function parkedTweak(submission: Submission, after: readonly EventDraft[]): Decision {
@@ -330,7 +390,21 @@ async function submitIn(
   const chosen = await handlerOf(tx, command, { item, stage, context });
   if ('status' in chosen) return chosen;
   const tweak = isOccasionalTweak(exit);
-  const decision = await chosen.handler(tx, { item, stage, exit, tweak, input, attaching });
+  const reader = { actor: caller.actor, at };
+  const facts = command.checked;
+  const submission = {
+    item,
+    harness,
+    facts,
+    stages,
+    stage,
+    exit,
+    tweak,
+    input,
+    attaching,
+    reader,
+  };
+  const decision = await chosen.handler(tx, submission);
   const recording = { command, scene, context, decision, attaching };
   const recorded = await recordSubmission(tx, recording);
   return accepted(await delegatedAfter(ports, tx, { ...recording, recorded }));
@@ -393,21 +467,35 @@ async function submittedRun(
 
 type FactsRead = { readonly facts: PullRequestFacts | null } | { readonly refusal: Refused };
 
-async function harnessRepository(ports: SubmitPorts, itemId: string): Promise<string | null> {
+type FactsTarget = { readonly repository: string | null; readonly ref: PullRequestRef | null };
+
+async function heldPullRequest(
+  tx: StoreTransaction,
+  item: ItemState,
+  harness: Harness,
+): Promise<PullRequestRef | null> {
+  if (item.pullRequest === null) return null;
+  const stages = await tx.harnessStages.read.forHarness(harness.id);
+  const stage = stages.find((entry) => entry.key === item.stageKey);
+  const wanted = stage?.exitGate === 'checks' && needsPullRequest(stage.validators);
+  return wanted ? item.pullRequest : null;
+}
+
+async function factsTarget(ports: SubmitPorts, input: SubmitInput): Promise<FactsTarget> {
   return ports.store.transaction(async (tx) => {
-    const item = await tx.harnessItems.read.byId(itemId);
+    const item = await tx.harnessItems.read.byId(input.itemId);
     const harness = item === null ? null : await tx.harnesses.read.byId(item.harnessId);
-    return harness?.repository ?? null;
+    if (item === null || harness === null) return { repository: null, ref: null };
+    const ref = input.change?.pullRequest ?? (await heldPullRequest(tx, item, harness));
+    return { repository: harness.repository, ref };
   });
 }
 
 async function readFacts(ports: SubmitPorts, input: SubmitInput): Promise<FactsRead> {
-  const { change } = input;
-  if (change === null) return { facts: null };
-  const repository = await harnessRepository(ports, input.itemId);
-  if (!sameRepository(change.pullRequest.repo, repository)) return { facts: null };
+  const { repository, ref } = await factsTarget(ports, input);
+  if (ref === null || !sameRepository(ref.repo, repository)) return { facts: null };
   try {
-    return { facts: await ports.githubFacts.pullRequest(change.pullRequest) };
+    return { facts: await ports.githubFacts.pullRequest(ref) };
   } catch (error) {
     return { refusal: factsFailure(error) };
   }
@@ -426,11 +514,13 @@ export async function submit(
   if ('refusal' in read) return read.refusal;
   const lent = await delegatedPreRead(ports, caller, normalised.itemId);
   if (lent !== null && 'status' in lent) return lent;
-  const fix = await readFixDiffs(ports, normalised.itemId, normalised.change, read.facts);
+  const facts = normalised.change === null ? null : read.facts;
+  const fix = await readFixDiffs(ports, normalised.itemId, normalised.change, facts);
   const command = {
     caller,
     input: normalised,
-    facts: read.facts,
+    facts,
+    checked: read.facts,
     lent,
     fix,
     at: ports.clock.now(),

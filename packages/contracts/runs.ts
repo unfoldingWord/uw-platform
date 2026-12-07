@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { findingWeightSchema, reviewVerdictSchema } from './closed-sets.ts';
 import { verbNameSchema } from './verb-names.ts';
 
-export const runStepSchema = z.enum(['read', 'scout', 'work', 'submit']);
+export const runStepSchema = z.enum(['read', 'scout', 'plan', 'work', 'submit']);
 
 export const providerIdSchema = z.string().regex(/^[a-z0-9._-]{1,64}$/);
 export type ProviderId = z.infer<typeof providerIdSchema>;
@@ -22,6 +22,11 @@ export const readFindingSchema = z.strictObject({
   text: findingText,
   weight: findingWeightSchema.nullable(),
 });
+export const reviewReportSchema = z.strictObject({
+  verdict: reviewVerdictSchema,
+  findings: z.array(reviewFindingSchema).max(50),
+});
+export type ReviewReport = z.infer<typeof reviewReportSchema>;
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
 export type ReadFinding = z.infer<typeof readFindingSchema>;
 

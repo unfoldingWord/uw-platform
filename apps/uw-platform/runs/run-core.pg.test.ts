@@ -3,14 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { VerbName } from '@uw/contracts';
 import { systemPrincipal } from '@uw/core/principal';
 import type { Database } from '@uw/db/client';
-import {
-  ProviderMismatchError,
-  type Caller,
-  type PullRequestFacts,
-  type RunStart,
-} from '@uw/harness';
-import type { EngineWork, EngineWorkResult } from '../engines/seam.ts';
-import { platformStore } from '../ports/store.ts';
+import { ProviderMismatchError, type Caller, type RunStart } from '@uw/harness';
 import { accepted, allEvents, callerOf } from '../testing/commands.ts';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import {
@@ -23,84 +16,64 @@ import {
   startedRun,
   startRun,
   type HostRig,
-  type RigOptions,
-  type Script,
 } from '../testing/run-host.ts';
+import {
+  done,
+  head,
+  held,
+  holds,
+  itemRow,
+  onPullRequest,
+  runNames,
+  runRow,
+  runningAs,
+  scout,
+  worker,
+  type Calls,
+} from '../testing/run-core-rig.ts';
 import { runWorkflow } from './run-core.ts';
 
 const host: Caller = { actor: systemPrincipal(), traceId: randomUUID(), requestId: null };
-const head = `c0ffee${'0'.repeat(34)}`;
-const holds = '```harness-scout\npremise: holds\nreason: the plan still stands\n```';
-const held = '```harness-scout\npremise: held\nreason: the issue was closed upstream\n```';
-
-type Calls = { scout: number; work: number; works: EngineWork[]; scouts: EngineWork[] };
-
-function scout(calls: Calls, text = holds): Script {
-  return async (work) => {
-    calls.scout += 1;
-    calls.scouts.push(work);
-    return ended(text, { resolvedProvider: 'z-ai', resolvedModel: 'z-ai/glm-5.3-flash' });
-  };
-}
-
-function worker(calls: Calls, body: (work: EngineWork, n: number) => Promise<EngineWorkResult>) {
-  return async (work: EngineWork) => {
-    calls.work += 1;
-    calls.works.push(work);
-    return body(work, calls.work);
-  };
-}
-
-const done = () => Promise.resolve(ended('done'));
-
-async function running(
-  db: Database,
-  options: RigOptions,
-  work: (work: EngineWork, n: number) => Promise<EngineWorkResult> = done,
-  scoutText = holds,
-) {
-  const rig = await hostRig(db, host, options);
-  const calls: Calls = { scout: 0, work: 0, works: [], scouts: [] };
-  const engines = scriptedEngines({
-    'openrouter-messages': scout(calls, scoutText),
-    'claude-messages': worker(calls, work),
-  });
-  const runId = await startedRun(rig);
-  const start: RunStart = {
-    runId,
-    harnessId: rig.harnessId,
-    itemId: rig.itemId,
-    persona: 'agent:builder',
-    runShape: 'workflow-run',
-    engine: options.engine ?? 'claude-messages',
-    traceId: randomUUID(),
-  };
-  const steps = fakeSteps();
-  const deps = runDepsFor(rig, host, engines);
-  return { rig, steps, calls, runId, run: () => runWorkflow(start, steps, deps) };
-}
-
-function runRow(rig: HostRig, runId: string) {
-  return platformStore(rig.db).transaction((tx) => tx.harnessRuns.read.byId(runId));
-}
-
-function itemRow(rig: HostRig) {
-  return platformStore(rig.db).transaction((tx) => tx.harnessItems.read.byId(rig.itemId));
-}
-
-async function runNames(rig: HostRig): Promise<string[]> {
-  const events = await allEvents(rig.db, rig.harnessId);
-  return events.filter((event) => event.itemId === rig.itemId).map((event) => event.name);
-}
+const running = runningAs(host);
 
 async function namedSteps(db: Database): Promise<void> {
   const r = await running(db, {});
   expect(await r.run()).toBe('submitted');
-  expect(r.steps.names).toEqual(['read', 'scout', 'work', 'submit', 'close']);
+  expect(r.steps.names).toEqual(['read', 'work', 'submit', 'close']);
   const run = await runRow(r.rig, r.runId);
-  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout', 'work', 'submit']);
-  expect(run?.steps.map((step) => step.costMinor)).toEqual([null, 3, 3, null]);
+  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'work', 'submit']);
+  expect(run?.steps.map((step) => step.costMinor)).toEqual([null, 3, null]);
   expect(run).toMatchObject({ outcome: 'completed', costBasis: 'metered' });
+  expect(r.calls.scout).toBe(0);
+}
+
+async function scoutsOnlyAtScope(db: Database): Promise<void> {
+  const r = await running(db, { stage: 'scope' });
+  expect(await r.run()).toBe('submitted');
+  expect(r.steps.names).toEqual(['read', 'scout', 'verify premise', 'submit', 'close']);
+  const run = await runRow(r.rig, r.runId);
+  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout', 'submit']);
+  expect(r.calls).toMatchObject({ scout: 1, work: 0 });
+  expect(r.calls.scouts[0]?.checkout).toBeNull();
+  expect((await itemRow(r.rig))?.stageKey).toBe('plan');
+}
+
+const plan = {
+  input: {
+    changes: 'Wire the run host.',
+    files: ['apps/run-host.ts'],
+    proof: 'A run starts.',
+    riskTier: 'low',
+    riskDomains: [],
+  },
+};
+
+async function plansAndDoesNoWork(db: Database): Promise<void> {
+  const r = await running(db, { stage: 'plan' }, done, plan);
+  expect(await r.run()).toBe('submitted');
+  expect(r.steps.names).toEqual(['read', 'plan', 'attach plan', 'submit', 'close']);
+  expect(r.calls).toMatchObject({ scout: 1, work: 0 });
+  expect((await itemRow(r.rig))?.stageKey).toBe('build');
 }
 
 async function retriedStep(db: Database): Promise<void> {
@@ -109,18 +82,18 @@ async function retriedStep(db: Database): Promise<void> {
     return ended('done');
   });
   expect(await r.run()).toBe('submitted');
-  expect(r.calls).toMatchObject({ scout: 1, work: 2 });
+  expect(r.calls).toMatchObject({ scout: 0, work: 2 });
   expect(r.steps.names.filter((name) => name === 'read')).toHaveLength(1);
 }
 
 async function replayedAfterCrash(db: Database): Promise<void> {
   const r = await running(db, {});
-  r.steps.crashAfter = 'scout';
+  r.steps.crashAfter = 'work';
   void r.run();
   await r.steps.crashed;
-  expect(r.steps.names).toEqual(['read', 'scout']);
+  expect(r.steps.names).toEqual(['read', 'work']);
   expect(await r.run()).toBe('submitted');
-  expect(r.calls).toMatchObject({ scout: 1, work: 1 });
+  expect(r.calls).toMatchObject({ scout: 0, work: 1 });
 }
 
 async function exhausted(db: Database): Promise<void> {
@@ -201,7 +174,7 @@ async function runRecord(db: Database): Promise<void> {
   });
   expect(run).toMatchObject({
     model: 'claude-sonnet-5',
-    costMinor: 6,
+    costMinor: 3,
     gates: ['package'],
     outcome: 'completed',
   });
@@ -218,38 +191,13 @@ async function personaTools(db: Database): Promise<void> {
   const r = await running(db, { toolset });
   await r.run();
   expect(r.calls.works[0]?.toolset).toEqual(['read_page', 'submit_to_gate', 'write_page']);
+}
+
+async function scoutTools(db: Database): Promise<void> {
+  const toolset: VerbName[] = ['read_page', 'record_run_step', 'submit_to_gate', 'write_page'];
+  const r = await running(db, { toolset, stage: 'scope' });
+  await r.run();
   expect(r.calls.scouts[0]?.toolset).toEqual(['read_page']);
-}
-
-function factsFor(itemId: string): PullRequestFacts {
-  return {
-    ref: { repo: 'unfoldingWord/uw-platform', number: 7 },
-    state: 'open',
-    draft: false,
-    head,
-    headRef: `harness/${itemId}`,
-    headRepo: 'unfoldingWord/uw-platform',
-    base: '0'.repeat(40),
-    baseRef: 'main',
-    defaultBranch: 'main',
-    checks: [],
-    reviews: [],
-    files: null,
-    declaration: null,
-    closes: [],
-    comparison: null,
-    freshAt: new Date(),
-  };
-}
-
-async function onPullRequest(rig: HostRig): Promise<void> {
-  rig.facts = factsFor(rig.itemId);
-  const person = callerOf(rig.admin);
-  accepted(await rig.kernel.items.claim(person, { itemId: rig.itemId, delegationId: null }));
-  const change = { pullRequest: { repo: 'unfoldingWord/uw-platform', number: 7 }, head };
-  accepted(
-    await rig.kernel.items.submit(person, { itemId: rig.itemId, to: null, evidence: {}, change }),
-  );
 }
 
 async function mismatch(db: Database): Promise<void> {
@@ -329,7 +277,7 @@ async function codexReview(db: Database): Promise<void> {
 }
 
 async function heldPremise(db: Database): Promise<void> {
-  const r = await running(db, {}, done, held);
+  const r = await running(db, { stage: 'scope' }, done, held);
   expect(await r.run()).toBe('premise_held');
   expect(r.calls.work).toBe(0);
   expect(r.steps.names).not.toContain('work');
@@ -404,7 +352,7 @@ async function breakerAt(r: Ran, percent: number): Promise<void> {
 }
 
 async function pausedBeforeHold(db: Database): Promise<void> {
-  const r = await running(db, {}, done, held);
+  const r = await running(db, { stage: 'scope' }, done, held);
   pauseBefore(r, 'hold premise');
   r.steps.onWait = () => resumeHarness(r);
   expect(await r.run()).toBe('premise_held');
@@ -486,7 +434,7 @@ async function retriedSubmit(db: Database): Promise<void> {
   expect(await runWorkflow(start, steps, { ...deps, verbKernel })).toBe('submitted');
   expect(steps.names).toContain('submit again 1');
   const run = await runRow(rig, runId);
-  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'scout', 'work', 'submit']);
+  expect(run?.steps.map((step) => step.step)).toEqual(['read', 'work', 'submit']);
 }
 
 describe.skipIf(!testServer)('the run core when a pause or the breaker lands between steps', () => {
@@ -504,8 +452,14 @@ describe.skipIf(!testServer)('the run core when a pause or the breaker lands bet
 });
 
 describe.skipIf(!testServer)('the run core', () => {
-  it('HE-1 a run records read, scout, work and submit as named steps, each through record_run_step with its cost', () =>
+  it('HE-1 a run records read, work and submit as named steps, each through record_run_step with its cost', () =>
     withAppDatabase(namedSteps));
+
+  it('PE-9 a Builder run at Premise verified scouts and submits, and does no work', () =>
+    withAppDatabase(scoutsOnlyAtScope));
+
+  it('PE-9 a Builder run at Plan approved plans and does no work', () =>
+    withAppDatabase(plansAndDoesNoWork));
 
   it('HE-1 a step that fails is retried from that step without re-running the steps before it', () =>
     withAppDatabase(retriedStep));
@@ -527,6 +481,9 @@ describe.skipIf(!testServer)('the run core', () => {
 
   it("HE-3 the tools offered to the model are exactly the persona's toolset", () =>
     withAppDatabase(personaTools));
+
+  it('HE-3 the scout is offered only the read-only verbs of the toolset', () =>
+    withAppDatabase(scoutTools));
 
   it('HE-4 a provider mismatch fails the run provider_mismatch and posts no review', () =>
     withAppDatabase(mismatch));

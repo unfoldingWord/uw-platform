@@ -100,6 +100,16 @@ export const screens: readonly ScreenEntry[] = [
   },
   { name: 'wiki-new', file: 'apps/uw-platform/views/screens/wiki-new.tsx', path: '/wiki/new' },
   {
+    name: 'new-policy',
+    file: 'apps/uw-platform/views/screens/new-policy.tsx',
+    path: '/wiki/policies/new',
+  },
+  {
+    name: 'new-skill',
+    file: 'apps/uw-platform/views/screens/new-skill.tsx',
+    path: '/wiki/skills/new',
+  },
+  {
     name: 'page-manage',
     file: 'apps/uw-platform/views/screens/page-manage.tsx',
     path: '/pages/:pageId/manage',
@@ -177,6 +187,11 @@ export const screens: readonly ScreenEntry[] = [
     path: '/exports/:exportId',
   },
   { name: 'measures', file: 'apps/uw-platform/views/screens/measures.tsx', path: '/measures' },
+  {
+    name: 'new-dashboard',
+    file: 'apps/uw-platform/views/screens/new-dashboard.tsx',
+    path: '/measures/new',
+  },
   { name: 'stories', file: 'apps/uw-platform/views/screens/stories.tsx', path: '/stories' },
   { name: 'charts', file: 'apps/uw-platform/views/screens/charts.tsx', path: '/charts' },
   { name: 'chart', file: 'apps/uw-platform/views/screens/chart.tsx', path: '/charts/:chart' },
@@ -184,6 +199,33 @@ export const screens: readonly ScreenEntry[] = [
     name: 'team-charts',
     file: 'apps/uw-platform/views/screens/team-charts.tsx',
     path: '/team-charts',
+  },
+  { name: 'meetings', file: 'apps/uw-platform/views/screens/meetings.tsx', path: '/meetings' },
+  {
+    name: 'meeting-new',
+    file: 'apps/uw-platform/views/screens/meeting-new.tsx',
+    path: '/meetings/new',
+  },
+  {
+    name: 'meeting-links',
+    file: 'apps/uw-platform/views/screens/meeting-links.tsx',
+    path: '/meetings/links',
+  },
+  {
+    name: 'suggested-tasks',
+    file: 'apps/uw-platform/views/screens/suggested-tasks.tsx',
+    path: '/meetings/suggested',
+  },
+  { name: 'intake', file: 'apps/uw-platform/views/screens/intake.tsx', path: '/meetings/intake' },
+  {
+    name: 'comms-channels',
+    file: 'apps/uw-platform/views/screens/comms-channels.tsx',
+    path: '/meetings/channels',
+  },
+  {
+    name: 'comms-settings',
+    file: 'apps/uw-platform/views/screens/comms-settings.tsx',
+    path: '/meetings/settings',
   },
   {
     name: 'assistant',

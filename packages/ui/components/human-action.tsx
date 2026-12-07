@@ -9,7 +9,12 @@ export const humanButton =
 
 export const humanObject = 'ring-1 ring-human-line';
 
-const action = `inline-flex h-size-5 items-center justify-center gap-2 rounded-md border px-3 text-sm font-semibold whitespace-nowrap outline-offset-2 outline-accent-text transition-colors motion-reveal focus-visible:outline-2 aria-disabled:cursor-not-allowed ${humanButton}`;
+const actionBase =
+  'inline-flex items-center justify-center gap-2 rounded-md border font-semibold whitespace-nowrap outline-offset-2 outline-accent-text transition-colors motion-reveal focus-visible:outline-2 aria-disabled:cursor-not-allowed';
+
+const action = `${actionBase} h-size-5 px-3 text-sm ${humanButton}`;
+
+const quietAction = `${actionBase} h-size-4 px-2 text-xs border-human-line bg-human-soft text-human-text hover:border-human aria-disabled:hover:border-human-line`;
 
 export function HumanActionButton(props: {
   readonly itemId: string;
@@ -17,6 +22,7 @@ export function HumanActionButton(props: {
   readonly name: string;
   readonly value: string;
   readonly disabledReason?: string | null;
+  readonly quiet?: boolean;
 }) {
   const reason = props.disabledReason ?? null;
   const reasonId =
@@ -29,7 +35,7 @@ export function HumanActionButton(props: {
         value={props.value}
         aria-disabled={reason === null ? undefined : 'true'}
         aria-describedby={reasonId}
-        class={action}
+        class={props.quiet === true ? quietAction : action}
       >
         {props.label}
       </button>

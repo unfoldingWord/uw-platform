@@ -13,6 +13,9 @@ import { dashboardFrontmatterSchema } from './dashboards.ts';
 import { measureFrontmatterSchema } from './measures.ts';
 import { isCollectionPageType, pageTypes } from './pages.ts';
 import { impactStoryFrontmatterSchema } from './stories.ts';
+import { intakeFrontmatterSchema } from './comms.ts';
+import { planFrontmatterSchema } from './plans.ts';
+import { meetingFrontmatterSchema, transcriptFrontmatterSchema } from './meetings.ts';
 
 const persona = {
   identity: 'agent:builder',
@@ -37,15 +40,15 @@ describe('FD-9 the page-type registry', () => {
   });
 
   it('ADR 0036 registers resource, measure and dashboard, a resource as a collection row', () => {
-    expect(pageTypes.slice(-4, -1)).toEqual(['resource', 'measure', 'dashboard']);
+    expect(pageTypes.slice(-9, -6)).toEqual(['resource', 'measure', 'dashboard']);
     expect(isCollectionPageType('resource')).toBe(true);
     expect(isCollectionPageType('measure')).toBe(false);
     expect(pageTypeDefinition('measure')?.frontmatter).toBe(measureFrontmatterSchema);
     expect(pageTypeDefinition('dashboard')?.frontmatter).toBe(dashboardFrontmatterSchema);
   });
 
-  it('#201 registers impact_story last, never offline, its edits by an agent held as suggestions', () => {
-    expect(pageTypes.at(-1)).toBe('impact_story');
+  it('#201 registers impact_story after dashboard, never offline, its edits by an agent held as suggestions', () => {
+    expect(pageTypes.at(-6)).toBe('impact_story');
     expect(isCollectionPageType('impact_story')).toBe(false);
     expect(pageTypeDefinition('impact_story')).toMatchObject({
       frontmatter: impactStoryFrontmatterSchema,
@@ -68,6 +71,42 @@ describe('FD-9 the page-type registry', () => {
   it('knows no type outside the registry', () => {
     expect(pageTypeDefinition('memo')).toBeUndefined();
     expect(pageTypeDefinition('constructor')).toBeUndefined();
+  });
+});
+
+describe('#254 the comms page types', () => {
+  it('#254 registers meeting, transcript and intake before plan, a transcript never offline and never agent-suggested', () => {
+    expect(pageTypes.slice(-4, -1)).toEqual(['meeting', 'transcript', 'intake']);
+    expect(pageTypeDefinition('meeting')).toMatchObject({
+      frontmatter: meetingFrontmatterSchema,
+      classification: 'internal',
+      offlineEligibility: 'sync',
+    });
+    expect(pageTypeDefinition('transcript')).toMatchObject({
+      frontmatter: transcriptFrontmatterSchema,
+      classification: 'internal',
+      offlineEligibility: 'never',
+    });
+    expect(pageTypeDefinition('intake')).toMatchObject({
+      frontmatter: intakeFrontmatterSchema,
+      classification: 'internal',
+      offlineEligibility: 'sync',
+    });
+    expect(['meeting', 'transcript', 'intake'].filter(isCollectionPageType)).toEqual([]);
+  });
+});
+
+describe('PE-11 the plan page type', () => {
+  it('registers plan last, an internal page that syncs and is never agent-suggested', () => {
+    expect(pageTypes.at(-1)).toBe('plan');
+    expect(isCollectionPageType('plan')).toBe(false);
+    const definition = pageTypeDefinition('plan');
+    expect(definition).toMatchObject({
+      frontmatter: planFrontmatterSchema,
+      classification: 'internal',
+      offlineEligibility: 'sync',
+    });
+    expect(definition?.agentSuggests).toBeUndefined();
   });
 });
 
@@ -162,6 +201,31 @@ describe('the learning contradiction flag', () => {
     expect(learningFrontmatterSchema.safeParse({ ...learning, contradicts: 'yes' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('PE-16 a learning names its kind and the decisions it modifies', () => {
+  const learning = { confidence: 'observed', as_of: '2026-10-01', supersedes: [], review_by: null };
+  const decision = '00000000-0000-4000-8000-000000000a01';
+
+  it('PE-16 is a lesson modifying nothing by default', () => {
+    expect(learningFrontmatterSchema.parse(learning)).toMatchObject({
+      kind: 'lesson',
+      modifies: [],
+    });
+  });
+
+  it('PE-16 takes a post-mortem, an audit finding or a pivot and each decision once', () => {
+    for (const kind of ['lesson', 'post_mortem', 'audit_finding', 'pivot']) {
+      expect(learningFrontmatterSchema.safeParse({ ...learning, kind }).success).toBe(true);
+    }
+    expect(learningFrontmatterSchema.safeParse({ ...learning, kind: 'retro' }).success).toBe(false);
+    const twice = { ...learning, modifies: [decision, decision] };
+    expect(learningFrontmatterSchema.safeParse(twice).success).toBe(false);
+    const named = learningFrontmatterSchema.parse({ ...learning, modifies: [decision] });
+    expect(named.modifies).toEqual([decision]);
+    const notIds = { ...learning, modifies: ['decision-one'] };
+    expect(learningFrontmatterSchema.safeParse(notIds).success).toBe(false);
   });
 });
 

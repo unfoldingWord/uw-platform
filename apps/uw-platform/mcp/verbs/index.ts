@@ -15,6 +15,10 @@ import { findFlightsVerb, readWebPageVerb, searchWebVerb } from './assistant-res
 import { attachFileVerb } from './attach-file.ts';
 import { claimItem } from './claim-item.ts';
 import { createRowVerb, readCollectionVerb, readViewVerb, setPropertyVerb } from './collections.ts';
+import { addToConversationVerb, readConversationVerb } from './comms-conversation.ts';
+import { fileIntakeVerb } from './comms-intake.ts';
+import { suggestMeetingLinkVerb, suggestMeetingTaskVerb } from './comms-links.ts';
+import { readMeetingVerb, readTranscriptVerb } from './comms-meetings.ts';
 import { createTaskVerb } from './create-task.ts';
 import { getHealth } from './get-health.ts';
 import { pollQueue } from './poll-queue.ts';
@@ -32,8 +36,10 @@ import { runMeasureVerb } from './run-measure.ts';
 import { saveDashboardVerb } from './save-dashboard.ts';
 import { saveMeasureVerb } from './save-measure.ts';
 import { searchPagesVerb } from './search-pages.ts';
+import { listMeetingsVerb } from './list-meetings.ts';
 import { listStoriesVerb } from './list-stories.ts';
 import { addStoryExpressionVerb, readStoryVerb, updateStoryExpressionVerb } from './stories.ts';
+import { attachPlanVerb, recordPremiseVerb } from './stage-results.ts';
 import { submitToGate } from './submit-to-gate.ts';
 import { writePageVerb } from './write-page.ts';
 
@@ -42,6 +48,8 @@ const handlers: readonly VerbHandler[] = [
   claimItem,
   submitToGate,
   recordRunStep,
+  recordPremiseVerb,
+  attachPlanVerb,
   getHealth,
   searchPagesVerb,
   readPageVerb,
@@ -80,6 +88,14 @@ const handlers: readonly VerbHandler[] = [
   updateStoryExpressionVerb,
   readStoryVerb,
   listStoriesVerb,
+  listMeetingsVerb,
+  readMeetingVerb,
+  readTranscriptVerb,
+  suggestMeetingLinkVerb,
+  suggestMeetingTaskVerb,
+  fileIntakeVerb,
+  readConversationVerb,
+  addToConversationVerb,
 ];
 
 export const verbHandlers: ReadonlyMap<string, VerbHandler> = new Map(

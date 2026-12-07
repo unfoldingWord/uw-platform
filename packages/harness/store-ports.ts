@@ -85,6 +85,7 @@ export type HarnessesGateway = {
     setHostedBuilder(harnessId: string, enabled: boolean): Promise<boolean>;
     setShadow(harnessId: string, shadow: boolean): Promise<boolean>;
     setFixClaim(harnessId: string, enabled: boolean): Promise<boolean>;
+    setBudget(harnessId: string, monthlyMinor: number | null): Promise<boolean>;
     setTitle(harnessId: string, title: string): Promise<boolean>;
     setFreeze(harnessId: string, frozen: boolean, allow: readonly string[]): Promise<boolean>;
     setTemplate(harnessId: string, from: string, to: string): Promise<boolean>;
@@ -161,25 +162,45 @@ export type PersonaActivation = {
   readonly traceId: string;
 };
 export type PageTitle = { readonly id: string; readonly title: string };
+export type PlanWrite = {
+  readonly pageId: string;
+  readonly itemId: string;
+  readonly jdArea: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly frontmatter: Readonly<Record<string, unknown>>;
+  readonly bodyMd: string;
+  readonly editSource: Identity;
+  readonly traceId: string;
+};
 export type PagesGateway = {
   readonly read: {
     facts(pageIds: readonly string[]): Promise<readonly PageFacts[]>;
     staleLearnings(today: string, limit: number): Promise<readonly PageFacts[]>;
+    contradictions(limit: number): Promise<readonly PageFacts[]>;
     platformFor(jdArea: string): Promise<PageFacts | null>;
     skillsFor(jdArea: string): Promise<readonly PageTitle[]>;
     personasOf(harnessId: string): Promise<readonly PageFacts[]>;
+    ledgerFor(itemId: string): Promise<PageFacts | null>;
+    planFor(itemId: string): Promise<PageFacts | null>;
   };
-  readonly write: { activatePersona(activation: PersonaActivation): Promise<PageFacts | null> };
+  readonly write: {
+    activatePersona(activation: PersonaActivation): Promise<PageFacts | null>;
+    writePlan(plan: PlanWrite): Promise<PageFacts>;
+  };
 };
 export type PersonaRow = {
   readonly identity: Identity;
   readonly harnessId: string;
   readonly pageId: string;
+  readonly activatedVersion: number;
 };
 export type PersonasGateway = {
   readonly read: {
     byIdentity(identity: Identity): Promise<PersonaRow | null>;
     active(identity: Identity, harnessId: string): Promise<PageFacts | null>;
+    activatedPage(pageId: string): Promise<PageFacts | null>;
+    activatedVersion(pageId: string): Promise<number | null>;
   };
   readonly write: { upsert(row: PersonaRow): Promise<void> };
 };
@@ -345,6 +366,12 @@ export type RunSpend = {
   readonly computeMinor: number;
   readonly subscriptionTokens: number;
 };
+export type RunSpendQuery = {
+  readonly harnessId: string;
+  readonly persona: Identity | null;
+  readonly since: Date;
+  readonly until: Date | null;
+};
 export type ItemCost = {
   readonly itemId: string;
   readonly meteredMinor: number;
@@ -395,6 +422,7 @@ export type HarnessRunsGateway = {
       limit: number,
     ): Promise<readonly RunRow[]>;
     spendSince(since: Date): Promise<RunSpend>;
+    spendFor(query: RunSpendQuery): Promise<RunSpend>;
     runCountsSince(since: Date): Promise<readonly RunCount[]>;
     startedPerDay(harnessIds: readonly string[], since: Date): Promise<readonly DayCount[]>;
     startedPerDayByHarness(

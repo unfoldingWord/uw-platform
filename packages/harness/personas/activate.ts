@@ -8,6 +8,7 @@ import {
 } from '@uw/contracts';
 import { allowed } from '../access.ts';
 import { engineDescriptor } from '../engines.ts';
+import { restatedFormatMessage, restatedFormats } from '../github/formats.ts';
 import { lockKeys } from '../lock-keys.ts';
 import {
   createItem,
@@ -196,6 +197,13 @@ async function refuseReservedEngine(
   return refused('engine_not_available', { engine });
 }
 
+async function awaitingActivation(tx: StoreTransaction, page: PageFacts): Promise<boolean> {
+  if (page.status === 'suggested') return true;
+  if (page.status !== 'active') return false;
+  const activated = await tx.personas.read.activatedVersion(page.id);
+  return activated !== null && page.version > activated;
+}
+
 function verbsOf(frontmatter: PersonaFrontmatter): readonly string[] {
   return [...new Set([...frontmatter.requires_tools, ...frontmatter.toolset])];
 }
@@ -215,8 +223,13 @@ export async function activateIn(
   if (persona.page.version !== activation.expectedVersion) {
     return refused('stale_version', { pageId: persona.page.id, version: persona.page.version });
   }
-  if (persona.page.status !== 'suggested') {
+  if (!(await awaitingActivation(tx, persona.page))) {
     return refused('not_permitted', { why: 'not_suggested' });
+  }
+  const found = restatedFormats(persona.page.bodyMd);
+  const message = restatedFormatMessage(found);
+  if (message !== null) {
+    return refused('page_restates_answer_format', { pageId: persona.page.id, found, message });
   }
   const reserved = await refuseReservedEngine(ports, tx, activation, persona);
   if (reserved !== null) return reserved;
