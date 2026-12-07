@@ -9,7 +9,6 @@ import {
 } from '@uw/contracts';
 import { errorFields } from '@uw/core/log';
 import {
-  engineDescriptor,
   parseReviewVerdict,
   parseScoutVerdict,
   planReport,
@@ -22,6 +21,7 @@ import {
   stageStepOf,
   type LoopStep,
   type StageWork,
+  reportedBy,
   type ReportedBy,
   type TurnMessage,
 } from '@uw/harness';
@@ -368,10 +368,6 @@ function reviewAgain(by: ReportedBy): (first: EngineWorkResult) => Retry | null 
     if (reviewRead(first.text, first.reported ?? null) !== null) return null;
     return retryOf(first, reportReminder(by));
   };
-}
-
-function reportedBy(engine: Engine): ReportedBy {
-  return engineDescriptor(engine).kind === 'sandbox' ? 'answer' : 'tool';
 }
 
 function apiStep(deps: RunDeps, open: OpenStep): Pick<ModelPlan, 'engine' | 'model' | 'provider'> {

@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom';
 import { reasonText } from '@uw/ui/components/text.ts';
 import { describe, expect, it } from 'vitest';
 import { identitySchema, principalSchema, type Principal } from '@uw/contracts';
+import { stepInstructions } from '@uw/harness';
 import type { Database } from '@uw/db/client';
 import { seedBreakerReading, seedPage } from '@uw/db/test-seed';
 import { platformRuns } from '../ports/runs.ts';
@@ -38,6 +39,7 @@ async function personaPage(
   db: Database,
   harnessId: string,
   toolset: readonly string[] = ['read_page', 'claim_item'],
+  shape: Readonly<Record<string, string>> = {},
 ): Promise<string> {
   const pageId = randomUUID();
   await seedPage(db, {
@@ -45,7 +47,7 @@ async function personaPage(
     type: 'persona',
     status: 'suggested',
     jdArea: '80-89',
-    slug: 'persona-builder',
+    slug: `persona-${(shape['identity'] ?? 'agent:builder').slice('agent:'.length)}`,
     title: 'Builder',
     bodyMd: body,
     frontmatter: {
@@ -61,6 +63,7 @@ async function personaPage(
       capability: 'build',
       requires_tools: toolset,
       status: 'suggested',
+      ...shape,
     },
   });
   return pageId;
@@ -364,7 +367,53 @@ async function lookOfPersona(db: Database): Promise<void> {
   expect(document.querySelectorAll('main dl dt').length).toBeGreaterThanOrEqual(6);
 }
 
+function stepPromptsOf(document: Document) {
+  const section = document.querySelector('[data-step-prompts]');
+  const steps = [...(section?.querySelectorAll('[data-step-prompt]') ?? [])];
+  return {
+    section,
+    shown: steps.map((step) => [
+      step.getAttribute('data-step-prompt'),
+      step.querySelector('pre')?.textContent,
+    ]),
+  };
+}
+
+async function showsStepPrompts(db: Database): Promise<void> {
+  const made = await softwareHarness(db);
+  const builder = await personaPage(db, made.harnessId);
+  const reviewer = await personaPage(db, made.harnessId, ['read_page'], {
+    identity: 'agent:reviewer',
+    capability: 'review',
+    engine: 'claude-code-sandbox',
+  });
+  const outside = await personaPage(db, made.harnessId, ['read_page'], {
+    identity: 'agent:outside',
+    run_shape: 'external-run',
+    engine: 'external',
+  });
+  const read = async (pageId: string) =>
+    stepPromptsOf(documentOf((await getHtml(db, ROWAN, `/personas/${pageId}`)).text));
+
+  const built = await read(builder);
+  expect(built.section?.querySelector('h2')?.textContent).toBe('Step prompts');
+  expect(built.section?.textContent).toContain("Set by the platform. They can't be edited here.");
+  expect(built.section?.querySelectorAll('input, textarea, select, button')).toHaveLength(0);
+  expect(built.shown).toEqual(
+    (['scout', 'plan', 'work'] as const).map((step) => [step, stepInstructions(step).join('\n')]),
+  );
+
+  const reviewed = await read(reviewer);
+  expect(reviewed.shown).toEqual([['review', stepInstructions('review', 'answer').join('\n')]]);
+
+  const external = await read(outside);
+  expect(external.shown).toEqual([]);
+  expect(external.section?.textContent).toContain('the platform sends it no step prompts');
+}
+
 describe.skipIf(!testServer)('the persona view', () => {
+  it('PE-15 a persona page shows the step prompts its runs use, read-only, from the text a run sends', () =>
+    withAppDatabase(showsStepPrompts));
   it('the persona view declares both colour schemes and names every control, and Kindle marks only its human actions, Activate and Save', () =>
     withAppDatabase(rendersCleanly));
   it('PE-4 a persona page opens on its dashboard', () => withAppDatabase(opensOnDashboard));

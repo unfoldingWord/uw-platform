@@ -14,6 +14,7 @@ import { Checks, JobCard } from '../parts/agent-card.tsx';
 import { engineWord, runShapeWord } from '../parts/agent-words.ts';
 import { agentsPath } from '../parts/paths.ts';
 import type { SavedToolset } from '../parts/persona-controls.tsx';
+import { StepPrompts } from '../parts/step-prompts.tsx';
 import { waitingCount } from '../parts/waiting-count.ts';
 import { workflowCrumbs, workflowTabs } from '../parts/workflow-tabs.ts';
 import { Delegations, LastRuns, PersonaKpis } from '../parts/persona-figures.tsx';
@@ -134,6 +135,7 @@ function Body(props: {
     <>
       <Checks dashboard={dashboard} />
       <JobCard dashboard={dashboard} requestId={crypto.randomUUID()} saved={props.saved} />
+      <StepPrompts dashboard={dashboard} />
       <Section title="Today">
         <PersonaKpis dashboard={dashboard} />
       </Section>
