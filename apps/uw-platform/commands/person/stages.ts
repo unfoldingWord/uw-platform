@@ -67,6 +67,15 @@ export const setHostedBuilderCommand = commandHandler({
     fromKernel(await kernel.stages.setHostedBuilder(caller, { harnessId, enabled: body.enabled })),
 });
 
+export const setDispatchAllowedCommand = commandHandler({
+  name: 'set_dispatch_allowed',
+  action: 'admin',
+  run: async ({ harness, pages }, body: CommandBody<'set_dispatch_allowed'>) => {
+    if (harness === null) return { ok: false, reason: 'harness_not_found' };
+    return pages.setDispatchAllowed(harness, body.allowed);
+  },
+});
+
 export const setWorkflowBudgetCommand = commandHandler({
   name: 'set_workflow_budget',
   action: 'admin',

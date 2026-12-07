@@ -196,6 +196,7 @@ const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
   ['set_stage_rules', (given) => ({ stages: rowsOf(given).map(stageRuleOf) })],
   ['set_shadow', switched('shadow')],
   ['set_hosted_builder', switched('enabled')],
+  ['set_dispatch_allowed', switched('allowed')],
   ['set_workflow_budget', (given) => ({ monthlyMinor: minorOf(given.get('monthlyDollars')) })],
   ['set_freeze', (given) => ({ ...switched('frozen')(given), allow: [] })],
   ['pause', stageKeyOnly],

@@ -17,7 +17,7 @@ import { draftChoices, type Choice } from '../parts/draft-words.ts';
 import { renderScreen, screenKernel, screenRefusal } from '../parts/frame.tsx';
 import { moduleCodes, pageNames } from '../parts/names.ts';
 import { idParam } from '../parts/params.ts';
-import { controlsPath, queuePath } from '../parts/paths.ts';
+import { controlsPath, pagePath, queuePath } from '../parts/paths.ts';
 import { waitingCount } from '../parts/waiting-count.ts';
 import { workflowCrumbs, workflowTabs } from '../parts/workflow-tabs.ts';
 import { notFound } from './not-found.tsx';
@@ -250,17 +250,56 @@ function StageRules(props: { readonly view: StageControlsView }) {
 }
 
 type Switch = {
-  readonly key: 'builder' | 'shadow' | 'freeze';
+  readonly key: 'dispatch' | 'builder' | 'shadow' | 'freeze';
   readonly command: string;
   readonly field: string;
   readonly title: string;
-  readonly about: string;
+  readonly about: Child;
   readonly on: boolean;
+  readonly fixed?: boolean;
 };
+
+const link =
+  'font-semibold text-accent-text no-underline outline-offset-2 outline-accent-text hover:underline focus-visible:outline-2';
+
+function dispatchAbout(dispatch: StageControlsView['dispatch']): Child {
+  if (dispatch.state === 'no_repository') {
+    return 'This workflow names no repository, so there is no code for agents to work on.';
+  }
+  if (dispatch.state === 'list_not_active' && dispatch.pageId !== null) {
+    return (
+      <>
+        {"The area's list of repositories is waiting for a person to confirm it. "}
+        <a href={pagePath(dispatch.pageId)} class={link}>
+          Open the list
+        </a>
+      </>
+    );
+  }
+  return "Off: agents can't claim any item on this workflow. The list is shared by every workflow in this area.";
+}
+
+function dispatchSwitch(view: StageControlsView): Switch {
+  const { dispatch } = view;
+  const toggles = dispatch.state === 'allowed' || dispatch.state === 'not_allowed';
+  return {
+    key: 'dispatch',
+    command: 'set_dispatch_allowed',
+    field: 'allowed',
+    title:
+      dispatch.repository === null
+        ? 'Agents may work on code'
+        : `Agents may work on ${dispatch.repository}`,
+    about: dispatchAbout(dispatch),
+    on: dispatch.state === 'allowed',
+    fixed: !toggles,
+  };
+}
 
 function switchesOf(view: StageControlsView): readonly Switch[] {
   const { harness } = view;
   return [
+    dispatchSwitch(view),
     {
       key: 'builder',
       command: 'set_hosted_builder',
@@ -300,7 +339,7 @@ function SwitchState(props: { readonly item: Switch }) {
 
 function SwitchToggle(props: { readonly view: StageControlsView; readonly item: Switch }) {
   const { view, item } = props;
-  if (!view.admin) return null;
+  if (!view.admin || item.fixed === true) return null;
   return (
     <CommandForm harnessId={view.harness.id} command={item.command}>
       <input type="hidden" name={item.field} value={item.on ? 'false' : 'true'} />

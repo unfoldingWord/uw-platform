@@ -35,6 +35,7 @@ const actions = {
   discard_workflow_draft: 'admin',
   publish_workflow_draft: 'admin',
   set_hosted_builder: 'admin',
+  set_dispatch_allowed: 'admin',
   activate_persona: 'admin',
   record_measurement: 'write',
   set_shadow: 'admin',
