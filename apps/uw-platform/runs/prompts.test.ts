@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   declarationInstructions,
+  personaSteps,
+  reportedBy,
   scanFences,
   scoutInstructions,
+  stepInstructions,
   untrusted,
   verdictInstructions,
+  type ReportedBy,
+  type StageWork,
 } from '@uw/harness';
 import { promptSourceOf, reviewSourceOf, type ReadText } from './prompt-source.ts';
 import { fixPrompt, planPrompt, reviewPrompt, scoutPrompt, workPrompt } from './prompts.ts';
@@ -164,4 +169,40 @@ describe('PE-16 every step prompt has the agent read the decisions first', () =>
       );
     },
   );
+});
+
+describe('PE-15 each step prompt is built from the lines the persona page shows', () => {
+  const source = promptSourceOf(fromIssue, itemId);
+  const review = reviewSourceOf(fromIssue, itemId, diff);
+  const built: readonly (readonly [StageWork, ReportedBy, string])[] = [
+    ['scout', 'tool', scoutPrompt(source)],
+    ['plan', 'tool', planPrompt(source)],
+    ['work', 'tool', workPrompt(source)],
+    ['fix', 'tool', fixPrompt(source)],
+    ['review', 'tool', reviewPrompt(review)],
+    ['review', 'answer', reviewPrompt(review, 'answer')],
+  ];
+
+  it.each(built)('the %s prompt reported by %s ends with its step lines', (step, by, prompt) => {
+    const lines = stepInstructions(step, by).join('\n');
+    expect(lines.length).toBeGreaterThan(0);
+    expect(prompt.endsWith(`\n${lines}`)).toBe(true);
+  });
+
+  it('a sandbox engine reports a review as an answer, any other as a tool call', () => {
+    expect(reportedBy('claude-code-sandbox')).toBe('answer');
+    expect(reportedBy('claude-messages')).toBe('tool');
+    expect(stepInstructions('review', 'answer')).not.toEqual(stepInstructions('review', 'tool'));
+  });
+
+  it('a persona runs the steps its capability reaches, and none when it runs outside the platform', () => {
+    expect(personaSteps('build', 'workflow-run')).toEqual(['scout', 'plan', 'work']);
+    expect(personaSteps('review', 'workflow-run')).toEqual(['review']);
+    expect(personaSteps('fix', 'workflow-run')).toEqual(['fix']);
+    expect(personaSteps('iterate', 'workflow-run')).toEqual(['work']);
+    expect(personaSteps('merge', 'workflow-run')).toEqual(['work']);
+    expect(personaSteps('none', 'workflow-run')).toEqual([]);
+    expect(personaSteps('assist', 'workflow-run')).toEqual([]);
+    expect(personaSteps('build', 'external-run')).toEqual([]);
+  });
 });

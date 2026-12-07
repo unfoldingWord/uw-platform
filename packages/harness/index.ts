@@ -47,6 +47,7 @@ export type { EngineDescriptor } from './engines.ts';
 export { runShapes, workflowRunSteps } from './runs/shapes.ts';
 export { PLAN_STAGE, SCOUT_STAGE, stageStepOf } from './runs/stage-step.ts';
 export type { StageWork } from './runs/stage-step.ts';
+export { personaSteps, reportedBy, stepInstructions } from './runs/step-instructions.ts';
 export type { PollItem } from './reads/poll.ts';
 export { stagePageLimit, unattendedWithoutDelegation } from './reads/scene.ts';
 export {
