@@ -69,14 +69,7 @@ import {
   overrideCommandSchema,
   templateKeySchema,
 } from './commands.ts';
-import {
-  delegatedMergeSchema,
-  handOffReasonSchema,
-  learningAttachedKindSchema,
-  personaActivationRefusalSchema,
-  premiseReportSchema,
-  premiseSchema,
-} from './event-evidence.ts';
+import { evidenceSchemaRegistry } from './evidence-registry.ts';
 import { eventNameSchema, eventSchema, newEventSchema } from './events.ts';
 import { planFrontmatterSchema, planReportSchema } from './plans.ts';
 import { gateViewSchema } from './gate-view.ts';
@@ -246,6 +239,7 @@ export const schemaRegistry: Record<string, ZodType> = {
   ...measureSchemaRegistry,
   ...storySchemaRegistry,
   ...learningSchemaRegistry,
+  ...evidenceSchemaRegistry,
   ...commsSchemaRegistry,
   ...chartSchemaRegistry,
   command: commandSchema,
@@ -458,16 +452,10 @@ export const schemaRegistry: Record<string, ZodType> = {
   'full-sha': fullShaSchema,
   'ship-rule-input': shipRuleInputSchema,
   'delegated-ship': delegatedShipSchema,
-  'delegated-merge': delegatedMergeSchema,
   'protected-path': protectedPathSchema,
   'protected-paths': protectedPathsSchema,
   'ship-rule-outcome': shipRuleOutcomeSchema,
   'task-status': closedSets.taskStatusSchema,
-  'persona-activation-refusal': personaActivationRefusalSchema,
-  'learning-attached-kind': learningAttachedKindSchema,
-  'hand-off-reason': handOffReasonSchema,
-  premise: premiseSchema,
-  'premise-report': premiseReportSchema,
   'plan-report': planReportSchema,
   'plan-frontmatter': planFrontmatterSchema,
   'service-client-id': serviceClientIdSchema,

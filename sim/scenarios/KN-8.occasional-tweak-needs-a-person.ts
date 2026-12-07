@@ -92,7 +92,7 @@ export const scenario = defineScenario({
     const taken = recorded.events.filter((event) => event.name === 'loop_edge_taken');
     assert.deepEqual(
       taken.map((event) => event.evidence),
-      [{ from: 'scope', to: 'package' }],
+      [{ from: 'scope', to: 'package', reason: null }],
     );
     return { state: { stage: approved.item.stageKey, decisions: recorded.decisions.length } };
   },

@@ -77,6 +77,16 @@ describe('PE-10 the Reviewer comes back to submit a head it approved', () => {
     expect(approvedAtHead([posted('approve'), newHead], reviewer)).toBe(false);
   });
 
+  it('forgets the approval once a failed Check sends the item back, and does not review that head again', () => {
+    const looped = event('loop_edge_taken', reviewer, {
+      from: 'check',
+      to: 'build',
+      reason: 'checks_not_green',
+    });
+    expect(approvedAtHead([posted('approve'), looped], reviewer)).toBe(false);
+    expect(reviewedAtHead([posted('approve'), looped], reviewer)).toBe(true);
+  });
+
   it('backs off after a submit its checks held, and not after one that went through', () => {
     const now = new Date(at);
     expect(backingOff([posted('approve'), ...heldAtCheck], reviewer, now)).toBe(true);

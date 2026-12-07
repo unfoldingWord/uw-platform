@@ -51,6 +51,15 @@ describe.each([
   });
 });
 
+describe('PE-10 a failed Check goes back to Commits to PR, in software only', () => {
+  it('has Check feed Commits to PR in software, and no feed in BML', () => {
+    const feedsOf = (template: typeof software) =>
+      template.stages.find((stage) => stage.key === 'check')?.feeds;
+    expect(feedsOf(software)).toEqual(['build']);
+    expect(feedsOf(bml)).toEqual([]);
+  });
+});
+
 describe('KN-15 every validator key a template names exists', () => {
   it.each([software, bml])('$key', (template) => {
     for (const stage of template.stages) {

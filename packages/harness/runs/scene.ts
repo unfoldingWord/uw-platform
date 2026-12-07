@@ -104,7 +104,7 @@ async function stopForLapse(
   return refused('delegation_lapsed', { delegationId: held.delegationId, why });
 }
 
-function leaseLive(item: ItemState, run: RunRow, at: Date): boolean {
+export function leaseLive(item: ItemState, run: RunRow, at: Date): boolean {
   return heldByRun(item, run) && item.leaseExpiresAt !== null && !leaseLapsed(item, at);
 }
 

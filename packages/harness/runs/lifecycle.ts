@@ -115,12 +115,40 @@ export function hibernateAtGate(
 
 type LeadingDrafts = (item: ItemState) => readonly EventDraft[];
 
+type Trailing = { readonly item: ItemState; readonly run: RunRow; readonly at: Date };
+
 export type TrailingDrafts = (
   tx: StoreTransaction,
-  held: { readonly item: ItemState; readonly run: RunRow },
+  held: Trailing,
 ) => Promise<readonly EventDraft[]>;
 
-type Surrounding = { readonly before: LeadingDrafts; readonly after?: TrailingDrafts };
+export type Stale = {
+  readonly why: RunStop;
+  readonly refusal: Refused;
+  readonly keepClaim: boolean;
+};
+
+export type Currency = (tx: StoreTransaction, held: Trailing) => Promise<Stale | null>;
+
+type Surrounding = {
+  readonly before: LeadingDrafts;
+  readonly after?: TrailingDrafts;
+  readonly current?: Currency;
+};
+
+function freed(held: Held, stale: Stale): readonly EventDraft[] {
+  if (stale.keepClaim) return [];
+  return stale.why === 'lease_expired' ? lapsedLease(held) : released(held.item, held.run);
+}
+
+async function stopStale(tx: StoreTransaction, held: Held, stale: Stale): Promise<Refused> {
+  const { run, context } = held;
+  await endRun(tx, held, ended(run, { outcome: 'stopped' }, context.at), [
+    ...freed(held, stale),
+    draft('run_stopped', { runId: run.id, why: stale.why }),
+  ]);
+  return stale.refusal;
+}
 
 export function completeAfter(
   ports: HostPorts,
@@ -133,7 +161,10 @@ export function completeAfter(
       return refused('not_permitted', { why: 'item_parked' });
     }
     const { run, context } = held;
-    const after = input.after === undefined ? [] : await input.after(tx, held);
+    const trailing = { item: held.item, run, at: context.at };
+    const stale = input.current === undefined ? null : await input.current(tx, trailing);
+    if (stale !== null) return stopStale(tx, held, stale);
+    const after = input.after === undefined ? [] : await input.after(tx, trailing);
     return endRun(tx, held, ended(run, { outcome: 'completed' }, context.at), [
       ...input.before(held.item),
       draft('run_completed', {

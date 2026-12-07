@@ -91,6 +91,7 @@ function verdictOf(event: HarnessEvent): unknown {
 
 function approvedNext(approved: boolean, event: HarnessEvent, persona: Identity): boolean {
   if (setsHead(event) || approvalGone(event, persona)) return false;
+  if (event.name === 'loop_edge_taken') return false;
   if (event.actor !== persona || event.name !== 'run_completed') return approved;
   if (event.evidence['result'] !== 'review_posted') return approved;
   return verdictOf(event) === 'approve';

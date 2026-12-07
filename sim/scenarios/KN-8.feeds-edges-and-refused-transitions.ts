@@ -79,7 +79,7 @@ async function loopBack(scene: Cast): Promise<void> {
   );
   const taken = events.filter((event) => event.name === 'loop_edge_taken');
   assert.equal(taken.length, 1);
-  assert.deepEqual(taken[0]?.evidence, { from: 'plan', to: 'scope' });
+  assert.deepEqual(taken[0]?.evidence, { from: 'plan', to: 'scope', reason: null });
 }
 
 async function refuseAndTweak(scene: Cast) {
