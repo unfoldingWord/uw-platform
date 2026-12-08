@@ -8,8 +8,8 @@ import { slowPostgres } from '../testing/slow-postgres.ts';
 import { getHtml } from '../testing/views.ts';
 import { pagePath } from './parts/paths.ts';
 
-const WHOLE_PAGE_QUERIES = 35;
-const MAIN_FRAGMENT_QUERIES = 20;
+const WHOLE_PAGE_QUERIES = 36;
+const MAIN_FRAGMENT_QUERIES = 21;
 const REPLY_DELAY_MS = 40;
 const WHOLE_PAGE_REPLIES = 28;
 const MAIN_FRAGMENT_REPLIES = 20;

@@ -348,8 +348,11 @@ export async function pageScreen(c: Context<AppEnv>): Promise<Response> {
   if (screen === null) return screenRefusal(c);
   const pageId = idParam(c.req.param('pageId'));
   if (pageId === null) return notFound(c);
-  const shown = await shownPage(c, screen, pageId);
-  if (shown === null) return notFound(c);
+  const [read, shown] = await Promise.all([
+    screen.kernel.views.page(screen.caller, { pageId }, { at: screen.at }),
+    shownPage(c, screen, pageId),
+  ]);
+  if (read.status !== 'accepted' || shown === null) return notFound(c);
   const away = await elsewhere(c, shown);
   if (away !== null) return away;
   const filed = filedOf(c, screen, shown.page);

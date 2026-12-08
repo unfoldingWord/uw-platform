@@ -186,7 +186,11 @@ export async function pageScreenSpec(
   if (category === null || database === null || !wholePage(c)) return spec;
   const { page, ancestors } = shown;
   const current = { id: page.id, title: page.title, topId: ancestors[0]?.id ?? page.id };
-  const here = { category, current, ...(pages === undefined ? {} : { pages }) };
+  const here = {
+    category,
+    current,
+    ...(pages === undefined ? {} : { listing: Promise.resolve(pages) }),
+  };
   const branch = await wikiBranch(database.db, screen.caller.actor, screen.at, here);
   return { ...spec, current: pagePath(shown.page.id), branch };
 }
