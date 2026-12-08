@@ -113,7 +113,7 @@ function Body(props: { readonly scene: CollectionScene }) {
   if (scene.view === null) {
     return (
       <EmptyState
-        title="This collection has no saved view yet."
+        title="This collection has no saved view yet"
         text="Save a view under Properties to see its rows here."
       />
     );
@@ -121,7 +121,7 @@ function Body(props: { readonly scene: CollectionScene }) {
   if (scene.refusal !== null || scene.layout === null) {
     return (
       <EmptyState
-        title={`This view cannot be shown to you: ${reasonText(scene.refusal ?? 'not_permitted').toLowerCase()}.`}
+        title={`This view cannot be shown to you: ${reasonText(scene.refusal ?? 'not_permitted').toLowerCase()}`}
       />
     );
   }

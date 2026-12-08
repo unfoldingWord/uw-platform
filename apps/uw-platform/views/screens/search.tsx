@@ -189,7 +189,7 @@ function Results(props: { readonly asked: Asked; readonly results: readonly Sear
   if (props.results.length === 0) {
     return (
       <EmptyState
-        title="No page you can read matches those words."
+        title="No page you can read matches those words"
         text="Try fewer or other words, or search every area and kind of page."
       />
     );

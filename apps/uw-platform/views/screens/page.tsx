@@ -112,7 +112,7 @@ function History(props: {
   }));
   const columns = [
     { key: 'version', label: 'Version', numeric: true },
-    { key: 'when', label: 'Saved' },
+    { key: 'when', label: 'Saved', date: true },
     { key: 'who', label: 'By' },
     { key: 'title', label: 'Title' },
   ];

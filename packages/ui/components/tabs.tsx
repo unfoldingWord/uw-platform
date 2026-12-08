@@ -16,7 +16,7 @@ export function Tabs(props: { readonly label?: string; readonly tabs: readonly T
   return (
     <nav
       aria-label={props.label ?? 'Views'}
-      class="flex gap-5 overflow-x-auto border-b border-line-soft"
+      class="flex flex-wrap gap-x-5 border-b border-line-soft md:flex-nowrap md:overflow-x-auto"
     >
       {props.tabs.map((entry) => {
         const href = safeHref(entry.href);

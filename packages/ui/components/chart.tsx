@@ -140,8 +140,17 @@ function dailyOption(series: DailySeries): EChartsCoreOption {
   };
 }
 
+export function readableOnPhone(svg: string): string {
+  return svg.replace(
+    'class="block h-auto w-full"',
+    'class="block h-auto w-full min-w-flow md:min-w-0"',
+  );
+}
+
 export function dailyChartSvg(series: DailySeries): string {
-  return forStrictCsp(renderSvg(dailyOption(series), 1080, 220), series.id, series.label);
+  return readableOnPhone(
+    forStrictCsp(renderSvg(dailyOption(series), 1080, 220), series.id, series.label),
+  );
 }
 
 export type Spark = {

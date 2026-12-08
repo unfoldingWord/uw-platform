@@ -23,12 +23,12 @@ const link =
   'font-semibold text-text no-underline outline-offset-2 outline-accent-text hover:text-accent-text hover:underline focus-visible:outline-2';
 
 const columns = [
-  { key: 'name', label: 'Credential' },
-  { key: 'area', label: 'Area' },
-  { key: 'owner', label: 'Owner' },
-  { key: 'rotate', label: 'Rotate by' },
-  { key: 'expires', label: 'Expires' },
-  { key: 'used', label: 'Last used' },
+  { key: 'name', label: 'Credential', wide: 'narrow' as const },
+  { key: 'area', label: 'Area', wide: 'narrow' as const },
+  { key: 'owner', label: 'Owner', wide: 'narrow' as const },
+  { key: 'rotate', label: 'Rotate by', date: true },
+  { key: 'expires', label: 'Expires', date: true },
+  { key: 'used', label: 'Last used', date: true },
   { key: 'status', label: 'Status' },
 ];
 
@@ -91,7 +91,7 @@ export async function credentialsScreen(c: Context<AppEnv>): Promise<Response> {
       <Section title="Credentials" sub="What you can see" flush>
         {lines.length === 0 ? (
           <EmptyState
-            title="No credentials to show."
+            title="No credentials to show"
             text="A credential appears here once you hold a grant on its area."
           />
         ) : (

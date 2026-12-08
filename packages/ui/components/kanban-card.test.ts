@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { jsx } from 'hono/jsx';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { KanbanCard } from './kanban-card.tsx';
+import { FactList, KanbanCard } from './kanban-card.tsx';
 
 async function dom(element: ReturnType<typeof jsx>): Promise<Document> {
   const markup = await element.toString();
@@ -100,5 +100,14 @@ describe('the kanban card passes axe-core', () => {
     );
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
     window.close();
+  });
+});
+
+describe('the roomy fact list', () => {
+  it('sets every label in one fixed column, so the values line up across groups', async () => {
+    const document = await dom(
+      jsx(FactList, { roomy: true, facts: [{ label: 'Owner', value: 'Ana' }] }),
+    );
+    expect(document.querySelector('dl')?.getAttribute('class')).toContain('grid-cols-fact');
   });
 });

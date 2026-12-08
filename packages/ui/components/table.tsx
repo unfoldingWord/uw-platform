@@ -35,7 +35,7 @@ export function Table(props: {
 }) {
   const frame = props.bare === true ? '' : '';
   return (
-    <div class={`overflow-x-auto ${frame}`}>
+    <div class={`relative overflow-x-auto ${frame}`}>
       <table class="w-full border-collapse text-sm text-text">
         <caption class="sr-only">{props.caption}</caption>
         <thead>

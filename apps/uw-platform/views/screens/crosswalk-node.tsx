@@ -17,7 +17,7 @@ import { notFound } from './not-found.tsx';
 
 function AreaTable(props: { readonly node: CascadeNodeReply }) {
   if (props.node.areas.length === 0) {
-    return <EmptyState title="No area you can read relates to this node yet." />;
+    return <EmptyState title="No area you can read relates to this node yet" />;
   }
   const columns = [
     { key: 'area', label: 'Area' },
@@ -30,7 +30,10 @@ function AreaTable(props: { readonly node: CascadeNodeReply }) {
         {areaLabel(area.jdArea)}
       </a>
     ),
-    relations: area.links.map((link) => relationWord(link.relation)).join(', '),
+    relations:
+      area.links.length === 0
+        ? 'None'
+        : area.links.map((link) => relationWord(link.relation)).join(', '),
     placed: countWords(area.counts),
   }));
   return <Table caption="Areas" columns={columns} rows={rows} />;

@@ -97,7 +97,7 @@ function WhenFields(props: { readonly day: string }) {
 function MeetingForm(props: { readonly choices: Choices }) {
   const { choices } = props;
   return (
-    <PlatformCommandForm endpoint={commsCommandsPath()} command={COMMAND} scope={SCOPE}>
+    <PlatformCommandForm endpoint={commsCommandsPath()} command={COMMAND} scope={SCOPE} stacked>
       <input type="hidden" name="pageId" value={crypto.randomUUID()} />
       <TextField name="title" label="Title" scope={SCOPE} required maxLength={200} />
       <SelectField

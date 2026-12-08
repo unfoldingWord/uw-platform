@@ -24,7 +24,7 @@ export function Lanes(props: { readonly label: string; readonly children?: Child
       role="region"
       aria-label={props.label}
       tabindex={0}
-      class="flex min-w-0 items-start gap-3 overflow-x-auto pb-2 outline-offset-2 outline-accent-text focus-visible:outline-2"
+      class="relative flex min-w-0 items-start gap-3 overflow-x-auto pb-2 outline-offset-2 outline-accent-text focus-visible:outline-2"
     >
       {props.children}
     </div>

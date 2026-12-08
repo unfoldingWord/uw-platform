@@ -76,7 +76,7 @@ function UploadControl(props: { readonly pageId: string }) {
     <div
       data-upload=""
       data-page={props.pageId}
-      class="sticky bottom-4 z-10 flex max-w-full min-w-0 flex-wrap items-center gap-2 self-start rounded-full bg-surface px-2 py-1 shadow-3"
+      class="z-10 flex max-w-full md:sticky md:bottom-4 min-w-0 flex-wrap items-center gap-2 self-start rounded-full bg-surface px-2 py-1 shadow-3"
     >
       <label for={id} class={uploadLabel}>
         <Icon name="paperclip" size={1} />

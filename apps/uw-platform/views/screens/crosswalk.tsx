@@ -109,7 +109,7 @@ function TierLinks(props: { readonly reply: CrosswalkReply }) {
 }
 
 function MapTable(props: { readonly links: readonly AreaLink[] }) {
-  if (props.links.length === 0) return <EmptyState title="No relation is declared yet." />;
+  if (props.links.length === 0) return <EmptyState title="No relation is declared yet" />;
   const columns = [
     { key: 'area', label: 'Area' },
     { key: 'relation', label: 'Relation' },
@@ -177,7 +177,7 @@ export async function crosswalkScreen(c: Context<AppEnv>): Promise<Response> {
       <Section title="Areas and the cascade" actions={<TierLinks reply={reply} />}>
         {reply.rows.length === 0 ? (
           <EmptyState
-            title="You can read no area yet."
+            title="You can read no area yet"
             text="Areas you hold a grant on will appear here."
           />
         ) : (

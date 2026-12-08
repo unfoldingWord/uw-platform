@@ -21,7 +21,7 @@ const columns = [
   { key: 'level', label: 'Level' },
   { key: 'consent', label: 'Consent' },
   { key: 'told', label: 'Expressions', numeric: true },
-  { key: 'last', label: 'Last told' },
+  { key: 'last', label: 'Last told', date: true },
   { key: 'flags', label: 'Flags' },
   { key: 'review', label: 'Review on' },
 ];
@@ -81,7 +81,7 @@ function Listing(props: { readonly lines: readonly StoryLine[] }) {
     <Section title="Stories" flush>
       {props.lines.length === 0 ? (
         <EmptyState
-          title="No stories to show."
+          title="No stories to show"
           text="An impact story appears here once someone files one in an area you can read."
         />
       ) : (

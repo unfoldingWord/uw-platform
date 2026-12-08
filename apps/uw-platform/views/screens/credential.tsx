@@ -133,7 +133,7 @@ function Bindings(props: { readonly seen: Seen; readonly managed: Managed }) {
   return (
     <Section title="Where it can be used" sub="A workflow and a connector, and nowhere else">
       {rows.length === 0 ? (
-        <EmptyState title="Bound nowhere, so nothing can use it." />
+        <EmptyState title="Bound nowhere, so nothing can use it" />
       ) : (
         <Table caption="Where it can be used" columns={bindingColumns} rows={rows} bare />
       )}
@@ -147,7 +147,7 @@ function Bindings(props: { readonly seen: Seen; readonly managed: Managed }) {
 const grantColumns = [
   { key: 'person', label: 'Person' },
   { key: 'by', label: 'Given by' },
-  { key: 'ends', label: 'Ends' },
+  { key: 'ends', label: 'Ends', date: true },
   { key: 'status', label: 'Status' },
   { key: 'change', label: 'Change' },
 ];
@@ -183,7 +183,7 @@ function Grants(props: { readonly seen: Seen; readonly managed: Managed }) {
   return (
     <Section title="Reveal grants" sub="Who may see the value, and until when">
       {rows.length === 0 ? (
-        <EmptyState title="Nobody holds a reveal grant." />
+        <EmptyState title="Nobody holds a reveal grant" />
       ) : (
         <Table caption="Reveal grants" columns={grantColumns} rows={rows} bare />
       )}
@@ -199,7 +199,7 @@ function Grants(props: { readonly seen: Seen; readonly managed: Managed }) {
 }
 
 const logColumns = [
-  { key: 'at', label: 'When' },
+  { key: 'at', label: 'When', date: true },
   { key: 'who', label: 'Who' },
   { key: 'what', label: 'What' },
   { key: 'outcome', label: 'Outcome' },

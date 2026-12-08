@@ -92,10 +92,23 @@ function sanitised(source: string, hooks: RenderHooks, depth: number): Root {
   return pipeline.runSync(pipeline.parse(source));
 }
 
+const yamlKey = /^[\w-]+:/;
+
+function frontmatterAsCode(source: string): string {
+  const lines = source.split('\n');
+  if (lines[0] !== '---' || !yamlKey.test(lines[1] ?? '')) return source;
+  const end = lines.indexOf('---', 1);
+  if (end === -1) return source;
+  const block = lines.slice(1, end);
+  if (!block.every((line) => line === '' || yamlKey.test(line) || /^[\s-]/.test(line)))
+    return source;
+  return ['```yaml', ...block, '```', ...lines.slice(end + 1)].join('\n');
+}
+
 export function renderMarkdown(source: string, hooks: RenderHooks = noHooks): Rendered {
   const headings: Heading[] = [];
   const finish = unified().use(rehypeSlug).use(collectHeadings(headings)).use(rehypeStringify);
-  const tree = sanitised(source, hooks, 0);
+  const tree = sanitised(frontmatterAsCode(source), hooks, 0);
   finish.runSync(tree);
   return { html: finish.stringify(tree), headings };
 }

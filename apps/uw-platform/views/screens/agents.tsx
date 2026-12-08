@@ -74,7 +74,7 @@ function AgentList(props: { readonly view: AgentsView }) {
     <Section title="Agents on this workflow" sub="Open an agent to see what it may do">
       {rows.length === 0 ? (
         <EmptyState
-          title="No agents on this workflow yet."
+          title="No agents on this workflow yet"
           text="An admin of the area adds one from a template agent."
         />
       ) : (

@@ -70,9 +70,12 @@ export function FactList(props: {
   readonly roomy?: boolean;
 }) {
   if (props.facts.length === 0) return null;
-  const size = props.roomy === true ? 'gap-x-4 gap-y-3 text-sm' : 'gap-x-3 gap-y-1 text-xs';
+  const size =
+    props.roomy === true
+      ? 'grid-cols-fact gap-x-4 gap-y-3 text-sm'
+      : 'grid-cols-label gap-x-3 gap-y-1 text-xs';
   return (
-    <dl class={`m-0 grid grid-cols-label ${size}`}>
+    <dl class={`m-0 grid ${size}`}>
       {props.facts.map((fact) => (
         <>
           <dt class="text-text-3">{fact.label}</dt>

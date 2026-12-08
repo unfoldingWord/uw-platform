@@ -18,7 +18,7 @@ const columns = [
   { key: 'title', label: 'Name' },
   { key: 'area', label: 'Area' },
   { key: 'state', label: 'State' },
-  { key: 'next', label: 'Next run' },
+  { key: 'next', label: 'Next run', date: true },
 ];
 
 const statusWords: Readonly<Record<string, string>> = {
@@ -62,7 +62,7 @@ function Listing(props: {
   return (
     <Section title={props.title} flush>
       {props.lines.length === 0 ? (
-        <EmptyState title={`No ${props.title.toLowerCase()} to show.`} text={props.empty} />
+        <EmptyState title={`No ${props.title.toLowerCase()} to show`} text={props.empty} />
       ) : (
         <Table caption={props.title} columns={columns} rows={props.lines.map(rowOf)} bare />
       )}
@@ -95,7 +95,7 @@ export async function measuresScreen(c: Context<AppEnv>): Promise<Response> {
       <Listing
         title="Dashboards"
         lines={lines.filter((line) => line.type === 'dashboard')}
-        empty="Ask for one with New Dashboard, and an agent builds it."
+        empty="Ask for one with New dashboard, and an agent builds it."
       />
       <Listing
         title="Measures"

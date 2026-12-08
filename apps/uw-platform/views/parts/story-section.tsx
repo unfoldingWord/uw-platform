@@ -250,7 +250,7 @@ function tellingsOf(state: StoryState): Landed[] {
 
 function Uses(props: { readonly state: StoryState }) {
   const columns = [
-    { key: 'when', label: 'When' },
+    { key: 'when', label: 'When', date: true },
     { key: 'kind', label: 'Use' },
     { key: 'channel', label: 'Channel' },
     { key: 'where', label: 'Where' },

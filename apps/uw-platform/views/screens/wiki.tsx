@@ -160,7 +160,7 @@ function WikiRail(props: { readonly rail: Rail }) {
           ))}
         </RailList>
       )}
-      <p class="m-0 text-sm text-text-3">
+      <p class="m-0 text-sm text-text-3 pointer-coarse:hidden">
         Know the name? Press Ctrl or Cmd with O to jump to any page.
       </p>
     </>

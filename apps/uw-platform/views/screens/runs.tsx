@@ -21,9 +21,9 @@ const link =
 
 const columns = [
   { key: 'agent', label: 'Agent' },
-  { key: 'item', label: 'Item' },
+  { key: 'item', label: 'Item', wide: 'narrow' as const },
   { key: 'status', label: 'Status' },
-  { key: 'started', label: 'Started' },
+  { key: 'started', label: 'Started', date: true },
   { key: 'cost', label: 'Cost', numeric: true },
 ];
 
@@ -54,7 +54,7 @@ function RecentRuns(props: { readonly view: RunsView }) {
   return (
     <Section title="Recent runs" sub="Newest first. Open a run to see each step it took">
       {rows.length === 0 ? (
-        <EmptyState title="No agent has run on this workflow yet." />
+        <EmptyState title="No agent has run on this workflow yet" />
       ) : (
         <Table caption="Recent runs" columns={columns} rows={rows} />
       )}

@@ -82,7 +82,7 @@ export function ShadowList(props: {
       }
     >
       {comparison.rows.length === 0 ? (
-        <EmptyState title="No shadow verdict has been recorded on this harness yet." />
+        <EmptyState title="No shadow verdict has been recorded on this harness yet" />
       ) : (
         <Table caption={caption} columns={columns} rows={comparison.rows.map(rowOf)} />
       )}
