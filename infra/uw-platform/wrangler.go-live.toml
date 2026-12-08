@@ -522,10 +522,6 @@ enabled = true
 [env.preview.placement]
 region = "aws:us-west-2"
 
-[[env.preview.hyperdrive]]
-binding = "HYPERDRIVE"
-id = "621c03bdb5ef4087a2a64f1e411779c8"
-
 [[env.preview.durable_objects.bindings]]
 name = "HARNESS_HUB"
 class_name = "HarnessHub"
@@ -533,10 +529,6 @@ class_name = "HarnessHub"
 [[env.preview.durable_objects.bindings]]
 name = "PAGE_DRAFT"
 class_name = "PageDraft"
-
-[[env.preview.r2_buckets]]
-binding = "FILES"
-bucket_name = "uw-files-staging"
 
 [env.preview.browser]
 binding = "BROWSER"

@@ -5,7 +5,7 @@ import { readThroughValue } from '../read-through.ts';
 import { expressionOf } from './derived.ts';
 import { compileFilter, type Compiled } from './filters.ts';
 import { compileGroup, compileSorts, type CompiledGroup } from './order.ts';
-import { accessOf, areaClause, rowId, rowOwner, type Scope } from './scope.ts';
+import { accessOf, areaClause, rowAreaGrants, rowId, rowOwner, type Scope } from './scope.ts';
 
 export type RowsRequest = {
   readonly query: RowQuery;
@@ -45,6 +45,9 @@ function projected(scope: Scope, property: PropertyDefinition): SQL | null {
   const expr = expressionOf(scope, property);
   if (expr === null) return null;
   if (access === 'all') return expr.value;
+  if (access === 'by_row_area') {
+    return sql`(CASE WHEN ${rowAreaGrants(scope, property)} THEN ${expr.value} END)`;
+  }
   const me = scope.actor.personId;
   if (me === null) return null;
   return sql`(CASE WHEN ${rowOwner(scope)} = ${me}::uuid THEN ${expr.value} END)`;

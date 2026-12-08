@@ -51,7 +51,7 @@ jobs:
     needs: [staging-tip]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
       - name: Skip unless the staging direct connection is set
@@ -94,7 +94,7 @@ jobs:
       SHA: ${{ github.event.workflow_run.head_sha }}
       STAGING_URL: https://uw-platform-staging.unfoldingword.workers.dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
       - name: Skip unless the Cloudflare API token is set
@@ -130,7 +130,7 @@ jobs:
       SHA: ${{ github.event.workflow_run.head_sha }}
       INGEST_URL: https://uw-ingest-staging.unfoldingword.workers.dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
       - id: gate

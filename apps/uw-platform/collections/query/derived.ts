@@ -1,7 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { CollectionDefinition, PropertyDefinition } from '@uw/contracts';
-import { propertyAccess } from '@uw/core/acl';
-import { areaClause, textArray, type Scope } from './scope.ts';
+import { accessOnEveryRow, areaClause, textArray, type Scope } from './scope.ts';
 import { columnExpr, frontmatterExpr, systemExpr, type Expr } from './sources.ts';
 
 type At = {
@@ -97,7 +96,7 @@ function rollupExpr(scope: Scope, at: At, property: PropertyDefinition): Expr | 
   if (fn === 'count') return number(sql`(SELECT count(*) FROM ${linked.from})`);
   const read = linked.target.properties.find((p) => p.key === targetKey);
   if (read === undefined) return null;
-  if (propertyAccess(scope.actor, read.rule, linked.target.jdArea, scope.at) !== 'all') return null;
+  if (accessOnEveryRow(scope, linked.target, read) !== 'all') return null;
   const inner = { definition: linked.target, alias: linked.alias, depth: at.depth + 1 };
   const expr = expressionAt(scope, inner, read);
   if (expr === null) return null;
@@ -114,7 +113,7 @@ function rollupExpr(scope: Scope, at: At, property: PropertyDefinition): Expr | 
 
 function inputAccess(scope: Scope, at: At, input: PropertyDefinition): string {
   if (at.depth === 0) return scope.access.get(input.key) ?? 'none';
-  return propertyAccess(scope.actor, input.rule, at.definition.jdArea, scope.at);
+  return accessOnEveryRow(scope, at.definition, input);
 }
 
 function inputsOf(scope: Scope, at: At, inputs: readonly string[]): Expr[] | null {

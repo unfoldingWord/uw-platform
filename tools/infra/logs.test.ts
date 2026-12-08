@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'smol-toml';
 import { describe, expect, it } from 'vitest';
 
@@ -46,6 +46,15 @@ describe('FD-11 log retention and shipping are declared', () => {
     expect(at(job, 'enabled')).toBe(true);
     expect(destination().protocol).toBe('r2:');
     expect(destination().hostname).toBe('uw-logs');
+  });
+
+  it('declares the bucket the job ships into: private, with no custom domain, under the lifecycle rule', () => {
+    const bucket = readJson('infra/logs/r2-bucket.json');
+    expect(at(bucket, 'name')).toBe(destination().hostname);
+    expect(at(bucket, 'public_access')).toBe(false);
+    expect(at(bucket, 'custom_domains')).toEqual([]);
+    expect(at(bucket, 'lifecycle')).toBe('r2-lifecycle.json');
+    expect(existsSync(`infra/logs/${String(at(bucket, 'lifecycle'))}`)).toBe(true);
   });
 
   it('holds no credential in the destination, only placeholders', () => {

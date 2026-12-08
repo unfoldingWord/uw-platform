@@ -7,14 +7,6 @@
       {
         "type": "public",
         "uri": "uw-platform.unfoldingword.workers.dev"
-      },
-      {
-        "type": "public",
-        "uri": "uw-platform-staging.unfoldingword.workers.dev"
-      },
-      {
-        "type": "public",
-        "uri": "uw-platform-pr-*.unfoldingword.workers.dev"
       }
     ],
     "allowed_idps": ["<google-idp-id>"],
@@ -33,6 +25,170 @@
       ]
     }
   ],
+  "mcp": {
+    "application": {
+      "name": "uw-platform MCP surface",
+      "type": "self_hosted",
+      "domain": "uw-platform.unfoldingword.workers.dev/mcp",
+      "destinations": [
+        {
+          "type": "public",
+          "uri": "uw-platform.unfoldingword.workers.dev/mcp"
+        }
+      ],
+      "allowed_idps": ["<google-idp-id>"],
+      "auto_redirect_to_identity": true,
+      "session_duration": "24h"
+    },
+    "policies": [
+      {
+        "name": "Anyone with a Google account",
+        "decision": "allow",
+        "include": [
+          {
+            "everyone": {}
+          }
+        ]
+      },
+      {
+        "name": "Agent service tokens",
+        "decision": "non_identity",
+        "include": [
+          {
+            "any_valid_service_token": {}
+          }
+        ]
+      }
+    ]
+  },
+  "staging": {
+    "application": {
+      "name": "uw-platform staging",
+      "type": "self_hosted",
+      "domain": "uw-platform-staging.unfoldingword.workers.dev",
+      "destinations": [
+        {
+          "type": "public",
+          "uri": "uw-platform-staging.unfoldingword.workers.dev"
+        }
+      ],
+      "allowed_idps": ["<google-idp-id>"],
+      "auto_redirect_to_identity": true,
+      "session_duration": "24h",
+      "same_site_cookie_attribute": "lax"
+    },
+    "policies": [
+      {
+        "name": "Anyone with a Google account",
+        "decision": "allow",
+        "include": [
+          {
+            "everyone": {}
+          }
+        ]
+      }
+    ],
+    "mcp": {
+      "application": {
+        "name": "uw-platform staging MCP surface",
+        "type": "self_hosted",
+        "domain": "uw-platform-staging.unfoldingword.workers.dev/mcp",
+        "destinations": [
+          {
+            "type": "public",
+            "uri": "uw-platform-staging.unfoldingword.workers.dev/mcp"
+          }
+        ],
+        "allowed_idps": ["<google-idp-id>"],
+        "auto_redirect_to_identity": true,
+        "session_duration": "24h"
+      },
+      "policies": [
+        {
+          "name": "Anyone with a Google account",
+          "decision": "allow",
+          "include": [
+            {
+              "everyone": {}
+            }
+          ]
+        },
+        {
+          "name": "Agent service tokens",
+          "decision": "non_identity",
+          "include": [
+            {
+              "any_valid_service_token": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "preview": {
+    "application": {
+      "name": "uw-platform preview",
+      "type": "self_hosted",
+      "domain": "uw-platform-pr-*.unfoldingword.workers.dev",
+      "destinations": [
+        {
+          "type": "public",
+          "uri": "uw-platform-pr-*.unfoldingword.workers.dev"
+        }
+      ],
+      "allowed_idps": ["<google-idp-id>"],
+      "auto_redirect_to_identity": true,
+      "session_duration": "24h",
+      "same_site_cookie_attribute": "lax"
+    },
+    "policies": [
+      {
+        "name": "Anyone with a Google account",
+        "decision": "allow",
+        "include": [
+          {
+            "everyone": {}
+          }
+        ]
+      }
+    ],
+    "mcp": {
+      "application": {
+        "name": "uw-platform preview MCP surface",
+        "type": "self_hosted",
+        "domain": "uw-platform-pr-*.unfoldingword.workers.dev/mcp",
+        "destinations": [
+          {
+            "type": "public",
+            "uri": "uw-platform-pr-*.unfoldingword.workers.dev/mcp"
+          }
+        ],
+        "allowed_idps": ["<google-idp-id>"],
+        "auto_redirect_to_identity": true,
+        "session_duration": "24h"
+      },
+      "policies": [
+        {
+          "name": "Anyone with a Google account",
+          "decision": "allow",
+          "include": [
+            {
+              "everyone": {}
+            }
+          ]
+        },
+        {
+          "name": "Agent service tokens",
+          "decision": "non_identity",
+          "include": [
+            {
+              "any_valid_service_token": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
   "health_bypass": {
     "application": {
       "name": "uw-platform health probe",
@@ -61,50 +217,6 @@
         "include": [
           {
             "everyone": {}
-          }
-        ]
-      }
-    ]
-  },
-  "mcp": {
-    "application": {
-      "name": "uw-platform MCP surface",
-      "type": "self_hosted",
-      "domain": "uw-platform.unfoldingword.workers.dev/mcp",
-      "destinations": [
-        {
-          "type": "public",
-          "uri": "uw-platform.unfoldingword.workers.dev/mcp"
-        },
-        {
-          "type": "public",
-          "uri": "uw-platform-staging.unfoldingword.workers.dev/mcp"
-        },
-        {
-          "type": "public",
-          "uri": "uw-platform-pr-*.unfoldingword.workers.dev/mcp"
-        }
-      ],
-      "allowed_idps": ["<google-idp-id>"],
-      "auto_redirect_to_identity": true,
-      "session_duration": "24h"
-    },
-    "policies": [
-      {
-        "name": "Anyone with a Google account",
-        "decision": "allow",
-        "include": [
-          {
-            "everyone": {}
-          }
-        ]
-      },
-      {
-        "name": "Agent service tokens",
-        "decision": "non_identity",
-        "include": [
-          {
-            "any_valid_service_token": {}
           }
         ]
       }

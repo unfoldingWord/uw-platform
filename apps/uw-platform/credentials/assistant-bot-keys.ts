@@ -1,6 +1,7 @@
 import { utf8 } from './base64.ts';
 import type { DataKeys } from './data-keys.ts';
 import { openValue, sealValue, type SealedValue } from './envelope.ts';
+import { exposeSecret, secretOf, spendSecret, type Secret } from './secret.ts';
 
 export type SealedBotKey = SealedValue;
 
@@ -23,12 +24,21 @@ export async function openBotKey(
   keys: DataKeys,
   owner: BotKeyOwner,
   sealed: SealedBotKey,
-): Promise<string | null> {
+): Promise<Secret<string> | null> {
   const opened = await openValue(keys, contextOf(owner), sealed);
-  if (!opened.ok) return null;
+  return opened.ok ? secretOf(opened.plaintext) : null;
+}
+
+export async function withBotKey<T>(
+  keys: DataKeys,
+  owner: BotKeyOwner & { readonly sealedKey: SealedBotKey },
+  use: (apiKey: string) => Promise<T>,
+): Promise<T | null> {
+  const key = await openBotKey(keys, owner, owner.sealedKey);
+  if (key === null) return null;
   try {
-    return new TextDecoder().decode(opened.plaintext);
+    return await use(exposeSecret(key));
   } finally {
-    opened.plaintext.fill(0);
+    spendSecret(key);
   }
 }

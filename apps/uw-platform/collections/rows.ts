@@ -61,10 +61,11 @@ async function templateOf(tx: Transaction, stored: StoredCollection, id: string 
 function checkAll(
   scope: Scope,
   values: Record<string, unknown>,
+  area: JdArea,
 ): { ok: true; valid: Valid[] } | { ok: false; done: Done } {
   const valid: Valid[] = [];
   for (const [key, value] of Object.entries(values)) {
-    const checked = checkValue(scope, key, value, null);
+    const checked = checkValue(scope, key, value, { area, ownerId: null });
     if (!checked.ok) return { ok: false, done: refusal(checked.reason) };
     valid.push(checked);
   }
@@ -291,7 +292,7 @@ export function createRow(
       const template = await templateOf(tx, stored, command.template);
       if (template === null) return refusal('template_not_found');
       const scope = await scopeOf(tx, stored, request.actor, request.at);
-      const checked = checkAll(scope, { ...template.values, ...command.values });
+      const checked = checkAll(scope, { ...template.values, ...command.values }, command.jdArea);
       if (!checked.ok) return checked.done;
       const creation = { tx, scope, command, request };
       if (stored.definition.rowSource === 'tasks') return createTaskRow(creation, checked.valid);
@@ -333,7 +334,8 @@ async function setOnPage(
   if (!can(request.actor, 'write', { kind: 'area', area: page.jdArea }, request.at)) {
     return refusal('not_permitted');
   }
-  const checked = checkValue(scope, command.property, command.value, null);
+  const row = { area: page.jdArea, ownerId: null };
+  const checked = checkValue(scope, command.property, command.value, row);
   if (!checked.ok) return refusal(checked.reason);
   const done = { ok: true as const, collection: scope.definition.key, rowId: page.id };
   if (checked.property.config.type === 'relation') {
@@ -371,7 +373,8 @@ async function setOnTask(
   if (task === null) return refusal('row_not_found');
   if (!can(request.actor, 'write', { kind: 'area', area: task.jdArea }, request.at))
     return refusal('not_permitted');
-  const checked = checkValue(scope, command.property, command.value, null);
+  const row = { area: task.jdArea, ownerId: null };
+  const checked = checkValue(scope, command.property, command.value, row);
   if (!checked.ok) return refusal(checked.reason);
   const column = taskColumnFor(checked, task.status, request.actor);
   if (typeof column !== 'string') return column;
@@ -392,7 +395,8 @@ async function setOnPerson(
   request: Request,
 ): Promise<Done> {
   if ((await personById(tx, command.rowId)) === null) return refusal('row_not_found');
-  const checked = checkValue(scope, command.property, command.value, command.rowId);
+  const row = { area: null, ownerId: command.rowId };
+  const checked = checkValue(scope, command.property, command.value, row);
   if (!checked.ok) return refusal(checked.reason);
   const column = columnOf(checked.property);
   if (column === null || column === 'display_name' || column === 'email')

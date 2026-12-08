@@ -1,0 +1,6 @@
+{
+  "name": "uw-logs",
+  "public_access": false,
+  "custom_domains": [],
+  "lifecycle": "r2-lifecycle.json"
+}
