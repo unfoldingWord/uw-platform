@@ -64,8 +64,12 @@ function readFrame(c: Context<AppEnv>, screen: ScreenKernel | null): Promise<Fra
   );
 }
 
-export function wholePage(c: Context<AppEnv>): boolean {
-  return c.req.method === 'GET' && c.req.header('x-uw-fragment') !== 'main';
+export function mainFragment(c: Context<AppEnv>): boolean {
+  return c.req.header('x-uw-fragment') === 'main';
+}
+
+function wholePage(c: Context<AppEnv>): boolean {
+  return c.req.method === 'GET' && !mainFragment(c);
 }
 
 const startedFrames = new WeakMap<Context<AppEnv>, Promise<Frame>>();
@@ -139,7 +143,7 @@ export async function renderScreen(
   c.header('cache-control', 'no-store');
   c.header('vary', 'x-uw-fragment');
   c.header('link', `<${appCssPath}>; rel=preload; as=style, <${islandsPath}>; rel=modulepreload`);
-  if (c.req.header('x-uw-fragment') === 'main') return c.html(main, status);
+  if (mainFragment(c)) return c.html(main, status);
   const frame = await (startedFrames.get(c) ?? readFrame(c, screenKernel(c)));
   const page = (
     <Shell

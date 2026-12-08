@@ -13,7 +13,7 @@ import { backlinksOf } from '../../pages/links.ts';
 import { listPages } from '../../pages/listing.ts';
 import { readPage } from '../../pages/store.ts';
 import { ancestorsAbove, type Ancestor } from '../../pages/tree.ts';
-import { wholePage, type ScreenKernel } from './frame.tsx';
+import { mainFragment, type ScreenKernel } from './frame.tsx';
 import { moduleCodes, pageNames } from './names.ts';
 import {
   agentQueuesPath,
@@ -183,7 +183,7 @@ export async function pageScreenSpec(
   const spec = pageSpec(shown, last);
   const database = c.get('database');
   const category = categoryOf(shown.page);
-  if (category === null || database === null || !wholePage(c)) return spec;
+  if (category === null || database === null || mainFragment(c)) return spec;
   const { page, ancestors } = shown;
   const current = { id: page.id, title: page.title, topId: ancestors[0]?.id ?? page.id };
   const here = {

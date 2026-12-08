@@ -110,6 +110,29 @@ async function refusedSaveKeepsWhatWasTyped(db: Database): Promise<void> {
   expect(documentOf(read.text).querySelector('[data-page-body] p')?.textContent).toBe('First.');
 }
 
+function hasWikiBranch(text: string, pageId: string): boolean {
+  const document = documentOf(text);
+  const policies = document.querySelector('nav a[href="/wiki/policies"]');
+  const here = document.querySelector(`nav a[href="/pages/${pageId}"]`);
+  return policies !== null && here?.getAttribute('aria-current') === 'page';
+}
+
+async function wikiBranchFollowsTheShell(db: Database): Promise<void> {
+  const made = await world(db);
+  const path = `/pages/${made.pageId}/edit`;
+  const read = await getHtml(db, made.editor, `/pages/${made.pageId}`);
+  expect(hasWikiBranch(read.text, made.pageId)).toBe(true);
+  await postForm(db, made.editor, path, form(1, 'First.'), ORIGIN);
+  const stale = await postForm(db, made.editor, path, form(1, 'Late.'), ORIGIN);
+  expect(stale.text).toContain('Someone saved a newer version');
+  expect(hasWikiBranch(stale.text, made.pageId)).toBe(true);
+  const fragment = await getHtml(db, made.editor, `/pages/${made.pageId}`, {
+    'x-uw-fragment': 'main',
+  });
+  expect(fragment.status).toBe(200);
+  expect(documentOf(fragment.text).querySelector('nav a[href="/wiki/policies"]')).toBeNull();
+}
+
 async function editorDecidesInTheBrowser(db: Database): Promise<void> {
   const made = await world(db);
   const markdown = 'Area is measured in m<sup>2</sup>.\n\n<!-- kept for the auditors -->';
@@ -141,4 +164,6 @@ describe.skipIf(!testServer)('#175 a page opens as a read view and is edited on 
 
   it('keeps what was typed when a save is refused, and leaves the page as it was', () =>
     withAppDatabase(refusedSaveKeepsWhatWasTyped));
+  it('draws the wiki sidebar wherever the whole shell is drawn, a refused save included', () =>
+    withAppDatabase(wikiBranchFollowsTheShell));
 });
