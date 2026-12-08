@@ -2,6 +2,7 @@ import type { ChartLineage, ChartTable } from '@uw/contracts';
 import { formatInstant } from '@uw/core/dates';
 import { formatCount } from '@uw/core/money';
 import { ButtonLink } from '@uw/ui/components/button.tsx';
+import { EmptyState } from '@uw/ui/components/empty-state.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { SpecChart } from '@uw/ui/components/spec-chart.tsx';
@@ -60,7 +61,14 @@ export function ChartPicture(props: {
       {drawn.drawing.notes.map((note) => (
         <Note>{note}</Note>
       ))}
-      <SpecChart {...drawn.drawing} />
+      {drawn.table.rows.length === 0 ? (
+        <EmptyState
+          title="Nothing to draw yet"
+          text="It is drawn once there is a row you can read."
+        />
+      ) : (
+        <SpecChart {...drawn.drawing} />
+      )}
     </Section>
   );
 }
@@ -103,7 +111,11 @@ export function ChartData(props: {
       headingId={(props.ids ?? singleChartIds).rows}
       flush
     >
-      <Table caption={`${drawn.spec.title}, the rows drawn`} columns={columns} rows={rows} bare />
+      {rows.length === 0 ? (
+        <p class="m-0 text-sm text-text-3">No rows were drawn.</p>
+      ) : (
+        <Table caption={`${drawn.spec.title}, the rows drawn`} columns={columns} rows={rows} bare />
+      )}
     </Section>
   );
 }

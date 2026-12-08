@@ -177,8 +177,10 @@ function Notices(props: { readonly shown: ShownPage; readonly extras: Extras }) 
         <Note>This page is retired. It is hidden from lists and search.</Note>
       ) : null}
       <Lapsed shown={shown} at={extras.at} />
-      <SuggestionsWaiting pageId={shown.page.id} suggestions={extras.suggestions} />
-      <ReviewSetsWaiting pageId={shown.page.id} sets={extras.reviewSets} />
+      <div class="flex flex-col gap-2 empty:hidden">
+        <SuggestionsWaiting pageId={shown.page.id} suggestions={extras.suggestions} />
+        <ReviewSetsWaiting pageId={shown.page.id} sets={extras.reviewSets} />
+      </div>
       {extras.policy === null ? null : <PolicyConflicts conflicts={extras.policy.conflicts} />}
       {extras.drafted ? (
         <Note>There is an unsaved draft of this page. You are reading it as last saved.</Note>

@@ -44,12 +44,16 @@ function Categories(props: { readonly home: AreaHome }) {
 
 type Shown = { readonly page: Page; readonly html: string } | null;
 
-function HomePage(props: { readonly shown: Shown; readonly admin: boolean }) {
+function HomePage(props: {
+  readonly shown: Shown;
+  readonly admin: boolean;
+  readonly filed: boolean;
+}) {
   const { shown, admin } = props;
   if (shown === null) {
     return (
       <Note>
-        {admin
+        {admin && props.filed
           ? 'This area has no home page yet. Open a page in it, choose Move, copy or retire, and make it the home page.'
           : 'This area has no home page yet.'}
       </Note>
@@ -119,7 +123,7 @@ export async function wikiAreaScreen(c: Context<AppEnv>): Promise<Response> {
         actions: shown === null ? undefined : <HomeActions shown={shown.page} admin={admin} />,
       }}
     >
-      <HomePage shown={shown} admin={admin} />
+      <HomePage shown={shown} admin={admin} filed={home.categories.length > 0} />
       <Categories home={home} />
     </ListShape>,
   );
