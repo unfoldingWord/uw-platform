@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Principal } from '@uw/contracts';
 import type { Database } from '@uw/db/client';
 import { collectionProperties, collections, pages, pageVersions } from '@uw/db/schema';
+import { collectionDefinitionSchema } from '@uw/contracts';
 import { pageVersion } from '../pages/history.ts';
 import { readPage } from '../pages/store.ts';
 import { testPortfolio } from '../testing/collection-definitions.ts';
@@ -110,7 +111,57 @@ async function keepsTheSecretWithheld(db: Database, { editor, finance, row }: Ri
   expect(granted.first).toMatchObject({ name: SECRET });
 }
 
+async function fillToTheLimit(db: Database): Promise<void> {
+  const [found] = await db
+    .select({ id: collections.id })
+    .from(collections)
+    .where(eq(collections.key, testPortfolio.key));
+  if (found === undefined) throw new Error('the test portfolio is not defined');
+  const present = await db
+    .select({ position: collectionProperties.position })
+    .from(collectionProperties)
+    .where(eq(collectionProperties.collectionId, found.id));
+  const last = Math.max(...present.map((row) => row.position));
+  const extra = Array.from({ length: 100 - present.length }, (_, n) => {
+    const key = `filler_${n.toString()}`;
+    const definition = {
+      key,
+      name: `Filler ${n.toString()}`,
+      config: { type: 'text' },
+      source: { kind: 'frontmatter' },
+      classification: 'internal',
+      rule: null,
+      required: false,
+      hide_when_empty: false,
+      section: null,
+      description: '',
+    };
+    return {
+      collectionId: found.id,
+      key,
+      type: 'text',
+      classification: 'internal',
+      position: last + 1 + n,
+      definition,
+    };
+  });
+  await db.insert(collectionProperties).values(extra);
+}
+
+async function loadsAFullCollection(db: Database, { editor, row }: Rig): Promise<void> {
+  await fillToTheLimit(db);
+  await expect(loadCollection(db, testPortfolio.key)).rejects.toThrow();
+  await migrate(db);
+  const loaded = await loadCollection(db, testPortfolio.key);
+  expect(loaded?.definition.properties).toHaveLength(101);
+  expect(collectionDefinitionSchema.safeParse(loaded?.definition).success).toBe(false);
+  expect((await frontmatterOf(db, editor, row)).current).not.toHaveProperty('name');
+}
+
 describe.skipIf(!testServer)('#297 a title restricted before titles became internal', () => {
+  it('loads a collection already at 100 properties after the upgrade, and a save of it is refused until one goes', () =>
+    withLegacyTitle(loadsAFullCollection));
+
   it('loads after the upgrade and still withholds its key from current and historical page reads', () =>
     withLegacyTitle(keepsTheSecretWithheld));
 });

@@ -19,6 +19,7 @@ import {
   propertyConfigSchema,
   propertyDefinitionSchema,
   collectionDefinitionSchema,
+  storedCollectionDefinitionSchema,
 } from './collections.ts';
 import { dateRangeValueSchema } from './collection-values.ts';
 import {
@@ -106,6 +107,7 @@ export const collectionSchemaRegistry: Record<string, ZodType> = {
   'property-config': propertyConfigSchema,
   'property-definition': propertyDefinitionSchema,
   'collection-definition': collectionDefinitionSchema,
+  'stored-collection-definition': storedCollectionDefinitionSchema,
   'date-range-value': dateRangeValueSchema,
   'date-unit': dateUnitSchema,
   'date-operand': dateOperandSchema,

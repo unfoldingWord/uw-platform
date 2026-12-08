@@ -209,29 +209,37 @@ export const propertyDefinitionSchema = z
     'a title is internal, since every reader of a row reads its title',
   );
 
-export const collectionDefinitionSchema = z
-  .strictObject({
-    key: collectionKeySchema,
-    name: label,
-    jdArea: jdAreaSchema,
-    rowSource: rowSourceSchema,
-    pageType: z.enum(collectionPageTypes).nullable(),
-    description: z.string().max(1000).default(''),
-    locked: z.boolean().default(false),
-    properties: z.array(propertyDefinitionSchema).min(1).max(100),
-  })
-  .refine(
-    (value) => (value.rowSource === 'pages') === (value.pageType !== null),
-    'a page collection names its page type, and only a page collection does',
-  )
-  .refine(
-    (value) => new Set(value.properties.map((p) => p.key)).size === value.properties.length,
-    'each property key once',
-  )
-  .refine(
-    (value) => value.properties.filter((p) => p.config.type === 'title').length === 1,
-    'a collection has exactly one title property',
-  );
+export const COLLECTION_PROPERTY_LIMIT = 100;
+
+function definitionWithin(limit: number) {
+  return z
+    .strictObject({
+      key: collectionKeySchema,
+      name: label,
+      jdArea: jdAreaSchema,
+      rowSource: rowSourceSchema,
+      pageType: z.enum(collectionPageTypes).nullable(),
+      description: z.string().max(1000).default(''),
+      locked: z.boolean().default(false),
+      properties: z.array(propertyDefinitionSchema).min(1).max(limit),
+    })
+    .refine(
+      (value) => (value.rowSource === 'pages') === (value.pageType !== null),
+      'a page collection names its page type, and only a page collection does',
+    )
+    .refine(
+      (value) => new Set(value.properties.map((p) => p.key)).size === value.properties.length,
+      'each property key once',
+    )
+    .refine(
+      (value) => value.properties.filter((p) => p.config.type === 'title').length === 1,
+      'a collection has exactly one title property',
+    );
+}
+
+export const collectionDefinitionSchema = definitionWithin(COLLECTION_PROPERTY_LIMIT);
+
+export const storedCollectionDefinitionSchema = definitionWithin(COLLECTION_PROPERTY_LIMIT + 1);
 
 export type CollectionKey = z.infer<typeof collectionKeySchema>;
 export type PropertyKey = z.infer<typeof propertyKeySchema>;
