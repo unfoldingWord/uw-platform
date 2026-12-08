@@ -7,14 +7,16 @@ import {
   type RowsReply,
 } from '@uw/contracts';
 import { KanbanCard, type ShownFact } from '@uw/ui/components/kanban-card.tsx';
+import { ListRow, RowList } from '@uw/ui/components/list-row.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { Table } from '@uw/ui/components/table.tsx';
 import { domId } from '@uw/ui/components/text.ts';
-import { CellValue, propertyValue, RowTitle } from './collection-cells.tsx';
+import { CellValue, isEmptyValue, propertyValue, RowTitle } from './collection-cells.tsx';
 import { CellPicker, currentChoices, merged } from './cell-picker.tsx';
 import { PropertyEditor, type Choice } from './collection-edit.tsx';
 import { drawnTable } from './collection-table.tsx';
 import { SearchAll, type Found } from './relation-picker.tsx';
+import { RowCheck } from './task-controls.tsx';
 import type { PersonChips } from './person.tsx';
 
 export type LayoutProps = {
@@ -29,6 +31,7 @@ export type LayoutProps = {
   readonly covers: ReadonlyMap<string, string>;
   readonly month: string;
   readonly sums: ReadonlyMap<string, number> | null;
+  readonly selected?: string | null | undefined;
 };
 
 const inlineTypes: ReadonlySet<string> = new Set([
@@ -152,31 +155,81 @@ export function rowFacts(layout: LayoutProps, row: CollectionRow): readonly Show
   }));
 }
 
-export function ListLayout(props: LayoutProps) {
-  const shown = shownProperties(props);
+const trailTypes: ReadonlySet<string> = new Set(['status', 'select', 'multi_select', 'person']);
+
+function Shown(props: {
+  readonly layout: LayoutProps;
+  readonly row: CollectionRow;
+  readonly property: PropertyDefinition;
+}) {
   return (
-    <ul
-      aria-label={props.definition.name}
-      class="m-0 flex list-none flex-col divide-y divide-line-soft p-0"
-    >
-      {props.reply.rows.map((row) => (
-        <li class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
-          <span class="min-w-0 text-base font-semibold">
-            <RowTitle collection={props.definition.key} row={row} href={props.rowHref(row)} />
-          </span>
-          {shown.map((property) => (
-            <span class="flex items-center gap-1 text-text-2">
-              <span class="sr-only">{`${property.name}: `}</span>
-              <CellValue
-                property={property}
-                value={propertyValue(row, property.key)}
-                people={props.personChips}
-              />
-            </span>
-          ))}
-        </li>
-      ))}
-    </ul>
+    <span class="inline-flex items-center gap-1">
+      <span class="sr-only">{`${props.property.name}: `}</span>
+      <CellValue
+        property={props.property}
+        value={propertyValue(props.row, props.property.key)}
+        people={props.layout.personChips}
+      />
+    </span>
+  );
+}
+
+function listParts(layout: LayoutProps, row: CollectionRow) {
+  const filled = shownProperties(layout).filter(
+    (property) => !isEmptyValue(propertyValue(row, property.key)),
+  );
+  const meta = filled.filter((property) => !trailTypes.has(property.config.type));
+  const trail = filled.filter((property) => trailTypes.has(property.config.type));
+  return {
+    meta:
+      meta.length === 0
+        ? undefined
+        : meta.map((property, index) => (
+            <>
+              {index === 0 ? null : ' · '}
+              <Shown layout={layout} row={row} property={property} />
+            </>
+          )),
+    trail:
+      trail.length === 0
+        ? undefined
+        : trail.map((property) => <Shown layout={layout} row={row} property={property} />),
+  };
+}
+
+function checkOf(layout: LayoutProps, row: CollectionRow): Child {
+  if (layout.definition.rowSource !== 'tasks') return undefined;
+  const status = propertyValue(row, 'status');
+  return (
+    <RowCheck
+      row={{
+        collection: layout.definition.key,
+        rowId: row.id,
+        title: row.title,
+        status: typeof status === 'string' ? status : '',
+        writable: layout.mayWrite(row),
+      }}
+    />
+  );
+}
+
+export function ListLayout(props: LayoutProps) {
+  return (
+    <RowList label={props.definition.name}>
+      {props.reply.rows.map((row) => {
+        const parts = listParts(props, row);
+        return (
+          <ListRow
+            lead={checkOf(props, row)}
+            title={row.title === '' ? 'Untitled' : row.title}
+            href={props.rowHref(row)}
+            meta={parts.meta}
+            trail={parts.trail}
+            selected={row.id === props.selected}
+          />
+        );
+      })}
+    </RowList>
   );
 }
 

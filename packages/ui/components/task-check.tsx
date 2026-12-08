@@ -29,7 +29,12 @@ export function TaskCheck(props: {
   );
 }
 
-export function TaskMark(props: { readonly done: boolean; readonly suggested?: boolean }) {
+export function TaskMark(props: {
+  readonly done: boolean;
+  readonly suggested?: boolean;
+  readonly large?: boolean | undefined;
+}) {
+  const box = props.large === true ? 'size-size-5' : 'size-size-3';
   const edge = props.suggested === true ? 'border-dashed' : '';
   const fill = props.done
     ? 'border-ok bg-ok text-on-accent'
@@ -37,7 +42,7 @@ export function TaskMark(props: { readonly done: boolean; readonly suggested?: b
   return (
     <span
       aria-hidden="true"
-      class={`grid size-size-3 shrink-0 place-items-center rounded-full border ${edge} ${fill}`}
+      class={`grid ${box} shrink-0 place-items-center rounded-full border ${edge} ${fill}`}
     >
       <Icon name="check" size={1} />
     </span>

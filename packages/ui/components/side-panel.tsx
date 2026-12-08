@@ -2,6 +2,30 @@ import type { Child } from 'hono/jsx';
 import { IconButton } from './button.tsx';
 import { domId } from './text.ts';
 
+const heading = 'm-0 text-lg leading-snug font-heavy tracking-tight text-text';
+
+function PanelTitle(props: {
+  readonly id: string;
+  readonly title: string;
+  readonly lead: Child | undefined;
+}) {
+  if (props.lead === undefined) {
+    return (
+      <h2 id={props.id} class={heading}>
+        {props.title}
+      </h2>
+    );
+  }
+  return (
+    <div class="flex min-w-0 items-start gap-3">
+      {props.lead}
+      <h2 id={props.id} class={`min-w-0 flex-1 ${heading}`}>
+        {props.title}
+      </h2>
+    </div>
+  );
+}
+
 export function SidePanel(props: {
   readonly id: string;
   readonly title: string;
@@ -9,6 +33,7 @@ export function SidePanel(props: {
   readonly closeHref: string;
   readonly openHref?: string | undefined;
   readonly actions?: Child | undefined;
+  readonly lead?: Child | undefined;
   readonly children?: Child | undefined;
 }) {
   const headingId = domId('peek', props.id);
@@ -34,9 +59,7 @@ export function SidePanel(props: {
         )}
         <IconButton icon="xmark" label="Close panel" href={props.closeHref} />
       </div>
-      <h2 id={headingId} class="m-0 text-lg leading-snug font-heavy tracking-tight text-text">
-        {props.title}
-      </h2>
+      <PanelTitle id={headingId} title={props.title} lead={props.lead} />
       {props.children}
       {props.actions === undefined ? null : (
         <div class="flex flex-wrap items-center gap-2">{props.actions}</div>

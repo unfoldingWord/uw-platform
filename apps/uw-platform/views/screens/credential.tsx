@@ -291,7 +291,7 @@ export async function credentialScreen(c: Context<AppEnv>): Promise<Response> {
     c,
     spec,
     <DocumentShape
-      head={{ title: line.name, eyebrow: areaLabel(line.jdArea), lede: kindWord(line.kind) }}
+      head={{ title: line.name, eyebrow: line.jdArea, lede: kindWord(line.kind) }}
       rail={<Facts seen={seen} />}
     >
       <KeptOutcome />

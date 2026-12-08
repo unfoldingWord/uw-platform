@@ -276,7 +276,9 @@ export function PropertyEditor(props: { readonly target: EditTarget }) {
 }
 
 const pencil =
-  'absolute top-0 right-0 grid size-size-4 cursor-pointer list-none place-items-center rounded-sm text-text-3 opacity-0 transition-opacity motion-reveal outline-offset-2 outline-accent-text hover:bg-hover hover:text-text focus-visible:opacity-100 focus-visible:outline-2 group-focus-within/prop:opacity-100 group-hover/prop:opacity-100 group-open/edit:opacity-100 pointer-coarse:opacity-100';
+  'absolute top-0 right-0 grid size-size-4 cursor-pointer list-none place-items-center rounded-sm text-text-3 transition-opacity motion-reveal outline-offset-2 outline-accent-text hover:bg-hover hover:text-text focus-visible:opacity-100 focus-visible:outline-2 group-focus-within/prop:opacity-100 group-hover/prop:opacity-100 group-open/edit:opacity-100 pointer-coarse:opacity-100';
+
+const hidden = 'opacity-0';
 
 export function EditInPlace(props: {
   readonly id: string;
@@ -284,11 +286,12 @@ export function EditInPlace(props: {
   readonly label: string;
   readonly editor: Child;
   readonly children: Child;
+  readonly shown?: boolean | undefined;
 }) {
   return (
     <div class="group/prop relative flex w-full min-w-0 flex-col pr-size-5">
       <details id={props.id} open={props.open} class="group/edit peer">
-        <summary class={pencil}>
+        <summary class={props.shown === true ? pencil : `${pencil} ${hidden}`}>
           <Icon name="pen" size={1} class="group-open/edit:hidden" />
           <Icon name="xmark" size={1} class="hidden group-open/edit:block" />
           <span class="sr-only">{props.label}</span>

@@ -108,6 +108,22 @@ describe('the roomy fact list', () => {
     const document = await dom(
       jsx(FactList, { roomy: true, facts: [{ label: 'Owner', value: 'Ana' }] }),
     );
-    expect(document.querySelector('dl')?.getAttribute('class')).toContain('grid-cols-fact');
+    expect(document.querySelector('dl > div')?.getAttribute('class')).toContain('grid-cols-fact');
+  });
+
+  it('puts each label above its value in a narrow desktop rail, so values keep the full width', async () => {
+    const document = await dom(
+      jsx(FactList, { roomy: true, facts: [{ label: 'Owner', value: 'Ana' }] }),
+    );
+    const group = document.querySelector('dl > div');
+    expect(group?.getAttribute('class')).toContain('lg:flex-col');
+    expect(group?.querySelector('dt')?.nextElementSibling?.tagName).toBe('DD');
+  });
+
+  it('keeps label and value side by side where the list sits in a wide column', async () => {
+    const document = await dom(
+      jsx(FactList, { roomy: true, wide: true, facts: [{ label: 'Owner', value: 'Ana' }] }),
+    );
+    expect(document.querySelector('dl > div')?.getAttribute('class')).not.toContain('lg:flex-col');
   });
 });

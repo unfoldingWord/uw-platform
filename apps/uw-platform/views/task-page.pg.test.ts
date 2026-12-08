@@ -257,6 +257,32 @@ async function panelBesideTheList(w: World) {
   expect(panel?.querySelector('form[data-command="comment_task"]')).not.toBeNull();
 }
 
+async function areaCodeAbove(w: World) {
+  const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  const eyebrow = document.querySelector('main p.font-mono');
+  expect(eyebrow?.textContent).toBe('30-39');
+}
+
+async function historyLast(w: World) {
+  const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  const main = document.querySelector('main');
+  const headings = [...(main?.querySelectorAll('h2') ?? [])].map((h) => h.textContent);
+  expect(headings.indexOf('History')).toBeGreaterThan(headings.indexOf('Comments'));
+  expect(main?.querySelector('aside')?.textContent).not.toContain('Created by');
+}
+
+async function emptyTextShowsADash(w: World) {
+  await setProperty(
+    w.db,
+    { ...rewrite(w, ''), property: 'source', value: '' },
+    requestOf(w.editor),
+  );
+  const document = await open(w, w.editor, collectionRowPath('tasks', w.task));
+  const terms = [...document.querySelectorAll('main aside dt')];
+  const source = terms.find((term) => term.textContent === 'Source');
+  expect(source?.nextElementSibling?.textContent).toContain('—');
+}
+
 describe.skipIf(!testServer)('the task page', () => {
   it('shows a writer the title to rename, the check, the status, the checklist and comments', () =>
     inWorld(pageForAWriter));
@@ -278,4 +304,10 @@ describe.skipIf(!testServer)('the task page', () => {
     inWorld(longListUntickable));
   it('opens a task from a list in a side panel, with a way to the full page', () =>
     inWorld(panelBesideTheList));
+  it('names the area above the title by its code alone, as a page names its JD ID', () =>
+    inWorld(areaCodeAbove));
+  it('keeps who made and changed the task after the comments, out of the properties', () =>
+    inWorld(historyLast));
+  it('shows an empty text property as a dash, as it does every other empty property', () =>
+    inWorld(emptyTextShowsADash));
 });

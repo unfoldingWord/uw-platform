@@ -130,6 +130,28 @@ async function quickAddInLists(w: World) {
   expect(quickAdd(read)).toBeUndefined();
 }
 
+async function listOfTasks(w: World) {
+  const peek = `?peek=${encodeURIComponent(w.task)}`;
+  const document = await open(w, w.editor, collectionViewPath('tasks', myTasks, peek));
+  const list = document.querySelector('main ul[aria-label="Tasks"]');
+  expect(
+    list?.querySelector('button[aria-label="Mark Renew the certificates complete"]'),
+  ).not.toBeNull();
+  expect(list?.querySelector('li[aria-current="true"]')?.textContent).toContain(
+    'Renew the certificates',
+  );
+  expect(list?.textContent).not.toContain('—');
+  const head = [...document.querySelectorAll('main button')].find((button) =>
+    (button.textContent ?? '').includes('New task'),
+  );
+  expect(head?.getAttribute('class')).not.toContain('bg-accent text-on-accent');
+  const heading = document.querySelector('main aside[data-peek] h2');
+  expect(heading?.parentElement?.tagName).toBe('DIV');
+  expect(
+    heading?.previousElementSibling?.querySelector('button[aria-label^="Mark"]'),
+  ).not.toBeNull();
+}
+
 async function tasksOnTheirProject(w: World) {
   const project = await rowIn(w.db, w.editor, {
     collection: 'project',
@@ -234,6 +256,8 @@ describe.skipIf(!testServer)('tasks across the platform', () => {
     inWorld(everyColumnChanges));
   it('offers a quick add, assigned to you, in a task list you can write', () =>
     inWorld(quickAddInLists));
+  it('lists tasks as rows with a check each, marks the open one and hides empty values', () =>
+    inWorld(listOfTasks));
   it('lists a project page’s open tasks with a check each, and adds new ones to that project', () =>
     inWorld(tasksOnTheirProject));
   it('puts tasks suggested for you on Today with Confirm', () => inWorld(suggestedOnToday));

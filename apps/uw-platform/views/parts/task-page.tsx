@@ -7,7 +7,7 @@ import type { AppEnv } from '../../deps.ts';
 import type { StoredCollection } from '../../collections/definitions.ts';
 import { EditInPlace, PropertyEditor } from './collection-edit.tsx';
 import { renderScreen, type ScreenKernel } from './frame.tsx';
-import { areaLabel, moduleCodes, pageNames } from './names.ts';
+import { moduleCodes, pageNames } from './names.ts';
 import { collectionPath, collectionRowPath, collectionsPath } from './paths.ts';
 import type { Reading } from './person.tsx';
 import { idParam } from './params.ts';
@@ -88,18 +88,13 @@ export async function taskRowScreen(
       { label: title },
     ],
   };
-  const rail = (
-    <>
-      <TaskProperties scene={scene} />
-      <TaskHistory scene={scene} />
-    </>
-  );
+  const rail = <TaskProperties scene={scene} />;
   return renderScreen(
     c,
     spec,
     <DocumentShape
       head={{
-        eyebrow: loaded.row.jdArea === null ? 'Task' : areaLabel(loaded.row.jdArea),
+        eyebrow: loaded.row.jdArea ?? 'Task',
         title,
         titleField: <Title scene={scene} />,
       }}
@@ -109,6 +104,7 @@ export async function taskRowScreen(
       <Description scene={scene} />
       <TaskFiles scene={scene} />
       <Comments scene={scene} reading={readingOf(screen)} />
+      <TaskHistory scene={scene} />
     </DocumentShape>,
   );
 }
@@ -132,18 +128,16 @@ export async function TaskPanel(props: {
     <SidePanel
       id={`task-${props.row.id}`}
       title={titleOf(props.row)}
-      reference={props.row.jdArea === null ? undefined : areaLabel(props.row.jdArea)}
+      reference={props.row.jdArea ?? undefined}
       closeHref={props.closeHref}
       openHref={collectionRowPath(props.stored.definition.key, props.row.id)}
+      lead={<CompleteForm scene={scene} />}
     >
-      <div class="flex flex-wrap items-center gap-3">
-        <CompleteForm scene={scene} />
-        <StatusSwitch scene={scene} />
-      </div>
+      <StatusSwitch scene={scene} />
       <TaskProperties scene={scene} only={PANEL_FACTS} place="panel-" />
       <Description scene={scene} />
       <TaskFiles scene={scene} place="panel-" />
-      <Comments scene={scene} reading={readingOf(props.screen)} />
+      <Comments scene={scene} reading={readingOf(props.screen)} quiet />
     </SidePanel>
   );
 }

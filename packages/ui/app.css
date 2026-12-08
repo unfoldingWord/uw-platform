@@ -256,6 +256,29 @@
     color: var(--uw-text);
   }
 
+  meter {
+    appearance: none;
+    border: 0;
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-line);
+  }
+
+  meter::-webkit-meter-bar {
+    border: 0;
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-line);
+  }
+
+  meter::-webkit-meter-optimum-value {
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-ok);
+  }
+
+  meter::-moz-meter-bar {
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-ok);
+  }
+
   * {
     scrollbar-width: thin;
   }
