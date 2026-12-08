@@ -38,6 +38,10 @@ export async function pageHistory(
   at: Date,
 ): Promise<readonly PageVersion[] | null> {
   if ((await readPage(db, actor, pageId, at)) === null) return null;
+  return versionsOf(db, pageId);
+}
+
+export async function versionsOf(db: Executor, pageId: string): Promise<readonly PageVersion[]> {
   const rows = await db
     .select({
       version: pageVersions.version,

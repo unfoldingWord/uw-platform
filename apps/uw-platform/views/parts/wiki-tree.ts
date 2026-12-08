@@ -129,15 +129,20 @@ export function branchOf(groups: readonly Group[], here: Here): Branch {
   return { under: wikiPath(), items };
 }
 
+export type Branching = Omit<Here, 'pages'> & {
+  readonly pages?: readonly PageEntry[] | Promise<readonly PageEntry[]>;
+};
+
 export async function wikiBranch(
   db: Executor,
   actor: Principal,
   at: Date,
-  here: Here,
+  branching: Branching,
 ): Promise<Branch> {
+  const { pages: known, ...here } = branching;
   const listing =
-    here.pages !== undefined || here.category === undefined
-      ? Promise.resolve(here.pages ?? null)
+    known !== undefined || here.category === undefined
+      ? Promise.resolve(known ?? null)
       : pagesInCategory(db, actor, here.category, at);
   const [categories, pages, lapsed] = await Promise.all([
     categoryCounts(db, actor, at),

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Page, PageEntry } from '@uw/contracts';
+import type { PageEntry } from '@uw/contracts';
 import { readableAreas } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
@@ -9,16 +9,16 @@ export type TreeNode = { readonly page: PageEntry; readonly children: readonly T
 
 const DEEPEST = 20;
 
-export async function ancestorsOf(
+export async function ancestorsAbove(
   db: Executor,
   actor: Principal,
-  page: Pick<Page, 'parentId'>,
+  pageId: string,
   at: Date,
 ): Promise<readonly Ancestor[]> {
-  if (page.parentId === null) return [];
   const rows = await db.execute<{ id: string; title: string; jd_area: string; depth: number }>(sql`
     WITH RECURSIVE chain(id, title, jd_area, parent_id, depth) AS (
-      SELECT id, title, jd_area, parent_id, 1 FROM pages WHERE id = ${page.parentId}
+      SELECT id, title, jd_area, parent_id, 1 FROM pages
+      WHERE id = (SELECT parent_id FROM pages WHERE id = ${pageId})
       UNION ALL
       SELECT p.id, p.title, p.jd_area, p.parent_id, c.depth + 1
       FROM pages p JOIN chain c ON p.id = c.parent_id WHERE c.depth < ${DEEPEST}

@@ -64,7 +64,7 @@ function readFrame(c: Context<AppEnv>, screen: ScreenKernel | null): Promise<Fra
   );
 }
 
-function wholePage(c: Context<AppEnv>): boolean {
+export function wholePage(c: Context<AppEnv>): boolean {
   return c.req.method === 'GET' && c.req.header('x-uw-fragment') !== 'main';
 }
 

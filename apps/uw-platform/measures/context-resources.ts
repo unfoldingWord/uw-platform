@@ -57,8 +57,11 @@ async function servingCondition(reader: Reader, context: MetricContext): Promise
     return sql`${pages.frontmatter}->>'kind' = ${context.resource_kind}`;
   }
   if (context.kind === 'resources') return inArray(pages.id, [...context.resource_ids]);
-  if (!(await pageReadable(reader, context.page_id))) return null;
-  const targets = await pageAndDescendants(reader.db, context.page_id, context.descendants);
+  const [readable, targets] = await Promise.all([
+    pageReadable(reader, context.page_id),
+    pageAndDescendants(reader.db, context.page_id, context.descendants),
+  ]);
+  if (!readable) return null;
   const serving = reader.db
     .select({ id: pageLinks.fromPage })
     .from(pageLinks)

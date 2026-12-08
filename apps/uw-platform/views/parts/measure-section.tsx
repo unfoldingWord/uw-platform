@@ -235,10 +235,14 @@ async function typedPart(db: Executor, screen: ScreenKernel, page: Page): Promis
 }
 
 export async function measureParts(db: Executor, screen: ScreenKernel, page: Page): Promise<Child> {
+  const [typed, cards] = await Promise.all([
+    typedPart(db, screen, page),
+    reportCardSection(db, screen, page.id),
+  ]);
   return (
     <>
-      {await typedPart(db, screen, page)}
-      {await reportCardSection(db, screen, page.id)}
+      {typed}
+      {cards}
     </>
   );
 }

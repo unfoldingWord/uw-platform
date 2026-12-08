@@ -36,9 +36,12 @@ export async function pageComms(
   shown: { readonly page: Page; readonly canEdit: boolean },
 ): Promise<PageComms> {
   const { page } = shown;
-  const meeting = await meetingParts(db, screen, page);
   const topical = { pageId: page.id, jdArea: page.jdArea, canEdit: shown.canEdit };
-  const topic = await topicLinkPart(db, topical, zulipConfigOf(c.env));
+  const [meeting, topic, transcript] = await Promise.all([
+    meetingParts(db, screen, page),
+    topicLinkPart(db, topical, zulipConfigOf(c.env)),
+    transcriptParts(db, screen, page, lineParam(c.req.query('line'))),
+  ]);
   return {
     commsSections: meeting?.sections ?? null,
     commsBand: meeting?.band ?? null,
@@ -48,6 +51,6 @@ export async function pageComms(
         {topic}
       </>
     ),
-    transcript: await transcriptParts(db, screen, page, lineParam(c.req.query('line'))),
+    transcript,
   };
 }

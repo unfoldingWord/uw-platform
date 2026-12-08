@@ -25,13 +25,14 @@ export async function frameCounts(
 ): Promise<FrameCounts> {
   const shown = await readableHarnesses(ports, tx, caller, at);
   const ids = shown.map((harness) => harness.id);
-  const open = new Map(
-    (await tx.harnessItems.read.openCounts(ids)).map((count) => [count.harnessId, count.open]),
-  );
+  const [counts, live, waiting, gates] = await Promise.all([
+    tx.harnessItems.read.openCounts(ids),
+    tx.harnessRuns.read.live(null),
+    waitingOn(ports, tx, caller, at),
+    decidableGates(ports, tx, caller, at),
+  ]);
+  const open = new Map(counts.map((count) => [count.harnessId, count.open]));
   const readable = new Set(ids);
-  const live = await tx.harnessRuns.read.live(null);
-  const waiting = await waitingOn(ports, tx, caller, at);
-  const gates = await decidableGates(ports, tx, caller, at);
   return {
     harnesses: shown.map((harness) => ({ harness, open: open.get(harness.id) ?? 0 })),
     waiting: waiting.rows.length + waiting.uncounted,
