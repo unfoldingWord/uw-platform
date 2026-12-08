@@ -2,9 +2,6 @@ import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { raw } from 'hono/html';
 import { formatInstant } from '@uw/core/dates';
-import { knowledgeFrontmatterSchema, type PageEntry } from '@uw/contracts';
-import type { Executor } from '@uw/db/client';
-import type { PersonName } from '../../people/directory.ts';
 import { FavouriteToggle } from '@uw/ui/components/chip.tsx';
 import { ButtonLink } from '@uw/ui/components/button.tsx';
 import { DocumentShape } from '@uw/ui/shapes/document.tsx';
@@ -12,35 +9,16 @@ import { OverviewShape } from '@uw/ui/shapes/overview.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { Table } from '@uw/ui/components/table.tsx';
 import type { AppEnv } from '../../deps.ts';
-import type { Rendered } from '../../markdown/render.ts';
 import { draftsOf } from '../../pages/drafts.ts';
-import { renderPage } from '../../pages/render-page.ts';
 import type { PageVersion } from '../../pages/history.ts';
-import { openComments } from '../../pages/comments.ts';
-import { isFavourite } from '../../pages/favourites.ts';
-import { recordView } from '../../pages/recent.ts';
-import {
-  policyReading,
-  policyTargets,
-  type PolicyReading,
-  type PolicyTarget,
-} from '../../pages/policy-reading.ts';
 import { confirmable } from '../parts/confirm-control.tsx';
 import { PageControls, type PageControlsShown } from '../parts/page-controls.tsx';
 import { PolicyFormsSection } from '../parts/policy-forms.tsx';
-import { pendingSuggestions, type PendingSuggestion } from '../../pages/suggestions.ts';
-import { pendingReviewSets, type PendingReviewSet } from '../../pages/review-sets.ts';
 import { ReviewSetsWaiting } from '../parts/review-sets-waiting.tsx';
 import { verificationOf } from '../../pages/verification.ts';
 import { PolicyConflicts, SuggestionsWaiting, policyFacts } from '../parts/policy-facts.tsx';
 import { personOfProfilePage } from '../../people/profile-body.ts';
-import {
-  renderScreen,
-  screenKernel,
-  screenRefusal,
-  wantsPdf,
-  type ScreenKernel,
-} from '../parts/frame.tsx';
+import { renderScreen, screenKernel, screenRefusal, wantsPdf } from '../parts/frame.tsx';
 import {
   backOf,
   categoryOf,
@@ -64,8 +42,6 @@ import {
 } from '../parts/page-read.tsx';
 import { neighboursOf } from '../parts/wiki-tree.ts';
 import { pdfOfPage } from '../../pdf/page-print.ts';
-import { pagesInCategory } from '../../pages/categories.ts';
-import { namesOf, shownIdentity } from '../parts/person-names.ts';
 import { idParam } from '../parts/params.ts';
 import {
   dashboardJsonPath,
@@ -76,14 +52,10 @@ import {
   withBack,
 } from '../parts/paths.ts';
 import { notFound } from './not-found.tsx';
-import { withViews } from '../parts/view-embed.tsx';
-import { withPanels } from '../parts/dashboard-panels.tsx';
-import { typedParts } from '../parts/page-typed.tsx';
-import { noComms, pageComms, type PageComms } from '../parts/page-comms.tsx';
 import { TranscriptBody } from '../parts/transcript-body.tsx';
+import { filedOf, storedExtras, type Stored } from '../parts/page-stored.tsx';
 import type { Principal } from '@uw/core/principal';
 import { shownPerson, shownText, Who, type Reading } from '../parts/person.tsx';
-import { commitOf } from '../../env.ts';
 
 function savedVersion(raw: string | undefined): number | null {
   const version = Number(raw);
@@ -140,24 +112,14 @@ function Lapsed(props: { readonly shown: ShownPage; readonly at: Date }) {
   );
 }
 
-type Extras = {
+type Extras = Stored & {
   readonly back: string | null;
   readonly saved: number | null;
-  readonly rendered: Rendered;
   readonly drafted: boolean;
   readonly at: Date;
   readonly reader: Principal;
-  readonly openComments: number;
-  readonly favourite: boolean;
-  readonly filed: readonly PageEntry[];
-  readonly owner: PersonName | null;
-  readonly typed: Child;
-  readonly policy: PolicyReading | null;
-  readonly suggestions: readonly PendingSuggestion[];
-  readonly reviewSets: readonly PendingReviewSet[];
-  readonly targets: readonly PolicyTarget[];
   readonly refused: string | null;
-} & PageComms;
+};
 
 function Notices(props: { readonly shown: ShownPage; readonly extras: Extras }) {
   const { shown, extras } = props;
@@ -364,87 +326,6 @@ function body(shown: ShownPage, extras: Extras) {
   );
 }
 
-type Stored = Pick<
-  Extras,
-  | 'rendered'
-  | 'openComments'
-  | 'favourite'
-  | 'filed'
-  | 'owner'
-  | 'typed'
-  | 'policy'
-  | 'suggestions'
-  | 'reviewSets'
-  | 'targets'
-  | keyof PageComms
->;
-
-const nothingStored: Stored = {
-  rendered: { html: '', headings: [] },
-  openComments: 0,
-  favourite: false,
-  filed: [],
-  owner: null,
-  typed: null,
-  policy: null,
-  suggestions: [],
-  reviewSets: [],
-  targets: [],
-  ...noComms,
-};
-
-async function ownerOf(db: Executor, page: ShownPage['page']): Promise<PersonName | null> {
-  const filed = knowledgeFrontmatterSchema.safeParse(page.frontmatter);
-  if (page.type !== 'knowledge' || !filed.success || filed.data.owner === null) return null;
-  const names = await namesOf(db, [filed.data.owner]);
-  const shown = shownIdentity(filed.data.owner, names, () => '');
-  return shown.kind === 'person' ? shown.person : null;
-}
-
-async function policyExtras(
-  db: Executor,
-  reader: { readonly actor: Principal; readonly at: Date },
-  shown: ShownPage,
-): Promise<Pick<Stored, 'policy' | 'targets'>> {
-  const policy = await policyReading(db, reader, shown.page);
-  const copies = policy?.enforcement === 'template' && shown.canEdit;
-  return { policy, targets: copies ? await policyTargets(db, reader) : [] };
-}
-
-async function storedExtras(
-  c: Context<AppEnv>,
-  screen: ScreenKernel,
-  shown: ShownPage,
-): Promise<Stored> {
-  const database = c.get('database');
-  if (database === null) return nothingStored;
-  const { actor } = screen.caller;
-  const { page } = shown;
-  const category = categoryOf(page);
-  await recordView(database.db, actor, page.id, screen.at);
-  const rendered = await withViews(
-    database.db,
-    screen,
-    await renderPage(database.db, actor, page, screen.at, commitOf(c.env)),
-  );
-  const comms = await pageComms(c, database.db, screen, shown);
-  return {
-    rendered: await withPanels(database.db, screen, page, rendered),
-    typed: await typedParts(database.db, screen, page, comms.commsSections),
-    ...comms,
-    openComments: await openComments(database.db, page.id),
-    favourite: await isFavourite(database.db, actor, page.id),
-    filed:
-      category === null
-        ? []
-        : ((await pagesInCategory(database.db, actor, category, screen.at)) ?? []),
-    owner: await ownerOf(database.db, page),
-    ...(await policyExtras(database.db, { actor, at: screen.at }, shown)),
-    suggestions: await pendingSuggestions(database.db, actor, page, screen.at),
-    reviewSets: await pendingReviewSets(database.db, actor, page, screen.at),
-  };
-}
-
 async function profileOf(c: Context<AppEnv>, page: ShownPage['page']): Promise<string | null> {
   const database = c.get('database');
   if (page.type !== 'profile' || database === null) return null;
@@ -467,16 +348,21 @@ export async function pageScreen(c: Context<AppEnv>): Promise<Response> {
   if (screen === null) return screenRefusal(c);
   const pageId = idParam(c.req.param('pageId'));
   if (pageId === null) return notFound(c);
-  const read = await screen.kernel.views.page(screen.caller, { pageId }, { at: screen.at });
-  const shown = read.status === 'accepted' ? await shownPage(c, screen, pageId) : null;
-  if (shown === null) return notFound(c);
+  const [read, shown] = await Promise.all([
+    screen.kernel.views.page(screen.caller, { pageId }, { at: screen.at }),
+    shownPage(c, screen, pageId),
+  ]);
+  if (read.status !== 'accepted' || shown === null) return notFound(c);
   const away = await elsewhere(c, shown);
   if (away !== null) return away;
-  const draft = shown.canEdit
-    ? await draftsOf(c.env)?.status(shown.page.id, shown.page.version)
-    : null;
+  const filed = filedOf(c, screen, shown.page);
+  const [draft, stored, spec] = await Promise.all([
+    shown.canEdit ? draftsOf(c.env)?.status(shown.page.id, shown.page.version) : null,
+    storedExtras(c, screen, shown, filed),
+    pageScreenSpec(c, screen, shown, null, filed),
+  ]);
   const extras = {
-    ...(await storedExtras(c, screen, shown)),
+    ...stored,
     drafted: draft?.dirty === true,
     at: screen.at,
     reader: screen.caller.actor,
@@ -484,7 +370,6 @@ export async function pageScreen(c: Context<AppEnv>): Promise<Response> {
     saved: savedVersion(c.req.query('saved')),
     refused: reasonParam(c.req.query('refused')),
   };
-  const spec = await pageScreenSpec(c, screen, shown, null, extras.filed);
   const draw = bodies.get(shown.page.type) ?? body;
   return renderScreen(c, spec, draw(shown, extras));
 }
