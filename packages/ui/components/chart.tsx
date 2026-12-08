@@ -154,7 +154,12 @@ function sparkOption(spark: Spark): EChartsCoreOption {
   return {
     animation: false,
     grid: { left: 0, right: 0, top: 2, bottom: 2 },
-    xAxis: { type: 'category', show: false, data: spark.values.map((_value, index) => index) },
+    xAxis: {
+      type: 'category',
+      show: false,
+      boundaryGap: false,
+      data: spark.values.map((_value, index) => index),
+    },
     yAxis: { type: 'value', show: false, min: 'dataMin' },
     series: [
       {
@@ -168,7 +173,12 @@ function sparkOption(spark: Spark): EChartsCoreOption {
 }
 
 export function sparklineSvg(spark: Spark): string {
-  return forStrictCsp(renderSvg(sparkOption(spark), 120, 32), spark.id, spark.label);
+  return forStrictCsp(renderSvg(sparkOption(spark), 120, 32), spark.id, spark.label)
+    .replace(
+      'class="block h-auto w-full"',
+      'preserveAspectRatio="none" class="block h-size-6 w-full"',
+    )
+    .replace(/<path(?=[^>]*\sclass="stroke-)/g, '<path vector-effect="non-scaling-stroke"');
 }
 
 export function DailyChart(props: DailySeries) {

@@ -36,6 +36,14 @@ describe('the chart component renders ECharts as SVG on the server, for a strict
     expect(dailyChartSvg(daily)).toMatch(/id="runs-c\d+"/);
   });
 
+  it('draws a sparkline at a fixed height with a hairline that does not grow with its width', () => {
+    const svg = sparklineSvg({ id: 's', label: 'Runs', values: [1, 4, 2, 5] });
+    expect(svg).toContain('preserveAspectRatio="none"');
+    expect(svg).toContain('class="block h-size-6 w-full"');
+    expect(svg).not.toContain('h-auto');
+    expect(svg).toMatch(/<path[^>]*vector-effect="non-scaling-stroke"/);
+  });
+
   it('escapes the label', () => {
     expect(forStrictCsp('<svg width="1" height="1"></svg>', 'x', 'a "b" <c>')).toBe(
       '<svg class="block h-auto w-full" role="img" aria-label="a &quot;b&quot; &lt;c>"></svg>',
