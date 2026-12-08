@@ -12,6 +12,10 @@ const EDITOR = {
   id: '00000000-0000-4000-8000-000000002701',
   email: 'gated-editor@unfoldingword.org',
 };
+const ADMIN = {
+  id: '00000000-0000-4000-8000-000000002702',
+  email: 'gated-admin@unfoldingword.org',
+};
 const AREA = '80-89';
 
 const frontmatterByType = new Map<PageType, CreatePageCommand['frontmatter']>([
@@ -60,18 +64,32 @@ function frontmatterOf(type: PageType): CreatePageCommand['frontmatter'] {
   return frontmatter;
 }
 
-async function editor(db: Database): Promise<Principal> {
-  await seedPerson(db, EDITOR);
+async function granted(
+  db: Database,
+  seeded: { readonly id: string; readonly email: string },
+  role: 'admin' | 'editor',
+  grantId: string,
+): Promise<Principal> {
+  await seedPerson(db, seeded);
   await seedGrant(db, {
-    id: '00000000-0000-4000-8000-000000002711',
-    personId: EDITOR.id,
-    role: 'editor',
+    id: grantId,
+    personId: seeded.id,
+    role,
     scopeKind: 'jd_area',
     scopeArea: AREA,
     grantedAt: new Date('2026-01-01T00:00:00.000Z'),
     expiresAt: null,
   });
-  return personOn(db, EDITOR.id, EDITOR.email, new Date());
+  return personOn(db, seeded.id, seeded.email, new Date());
+}
+
+function editor(db: Database): Promise<Principal> {
+  return granted(db, EDITOR, 'editor', '00000000-0000-4000-8000-000000002711');
+}
+
+function writerOf(db: Database, type: PageType): Promise<Principal> {
+  if (type !== 'platform') return editor(db);
+  return granted(db, ADMIN, 'admin', '00000000-0000-4000-8000-000000002712');
 }
 
 function create(db: Database, person: Principal, type: PageType, status: PageStatus) {
@@ -148,7 +166,7 @@ describe.skipIf(!testServer)(
       'refuses creating a %s page as active and writes nothing',
       (type) =>
         withAppDatabase(async (db) => {
-          const person = await editor(db);
+          const person = await writerOf(db, type);
           const { pageId, created } = create(db, person, type, 'active');
           expect(await created).toEqual(activationRequired);
           expect(await stored(db, pageId)).toEqual({ row: null, versions: 0 });
@@ -159,7 +177,7 @@ describe.skipIf(!testServer)(
       'refuses moving a suggested %s page to active and leaves it suggested',
       (type) =>
         withAppDatabase(async (db) => {
-          const person = await editor(db);
+          const person = await writerOf(db, type);
           const pageId = await seededAs(db, type, 'suggested');
           expect(await update(db, person, pageId, type, 'active')).toEqual(activationRequired);
           expect(await stored(db, pageId)).toEqual({
@@ -174,7 +192,7 @@ describe.skipIf(!testServer)(
 describe.skipIf(!testServer)('AB-5 the page API still writes gated pages short of active', () => {
   it.each(gated)('creates a %s page as draft and edits an active one in place', (type) =>
     withAppDatabase(async (db) => {
-      const person = await editor(db);
+      const person = await writerOf(db, type);
       expect((await create(db, person, type, 'draft').created).ok).toBe(true);
       const active = await seededAs(db, type, 'active');
       expect((await update(db, person, active, type, 'active')).ok).toBe(true);
@@ -191,9 +209,9 @@ describe.skipIf(!testServer)('AB-5 the page API still writes gated pages short o
 describe.skipIf(!testServer)(
   'GL-6 the platform page is activated only by a person confirming it',
   () => {
-    it('creates a platform page short of active and lets an area editor confirm it', () =>
+    it('creates a platform page short of active and lets an area admin confirm it', () =>
       withAppDatabase(async (db) => {
-        const person = await editor(db);
+        const person = await writerOf(db, 'platform');
         const { pageId, created } = create(db, person, 'platform', 'suggested');
         expect(await created).toMatchObject({ ok: true });
         const confirmed = await confirmPage(

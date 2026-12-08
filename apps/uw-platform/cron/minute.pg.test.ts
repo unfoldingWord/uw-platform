@@ -169,6 +169,7 @@ async function unreadableSpend(rig: Rig): Promise<void> {
     outcome: 'beat_finished',
     started: 0,
     skipped: 1,
+    skip_reasons: 'spend_held',
   });
   expect(await named(rig, 'breaker_open')).toEqual([]);
   const unwired = { ...depsOf(rig, failing), engines: { fetch: failing } };
@@ -191,6 +192,7 @@ async function beatsAsSystem(rig: Rig): Promise<void> {
     principal: 'agent:system',
     started: 1,
     skipped: 0,
+    skip_reasons: '',
   });
   const [started] = await named(rig, 'run_started');
   expect(started).toMatchObject({ itemId, actor: 'agent:builder' });
@@ -217,6 +219,7 @@ async function startFailsUnbound(rig: Rig): Promise<void> {
     outcome: 'beat_finished',
     started: 0,
     skipped: 1,
+    skip_reasons: 'not_wired',
   });
   const runs = (await allEvents(rig.db, rig.harnessId)).filter(
     (event) => event.itemId === itemId && event.name.startsWith('run_'),

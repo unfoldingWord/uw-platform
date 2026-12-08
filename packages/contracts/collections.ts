@@ -203,31 +203,43 @@ export const propertyDefinitionSchema = z
     sourceFits,
     'a stored type reads a frontmatter key or a column, a relation reads links or a column, and the rest are derived',
   )
-  .refine(ruleFits, 'a property narrower than internal declares its rule, and only then');
-
-export const collectionDefinitionSchema = z
-  .strictObject({
-    key: collectionKeySchema,
-    name: label,
-    jdArea: jdAreaSchema,
-    rowSource: rowSourceSchema,
-    pageType: z.enum(collectionPageTypes).nullable(),
-    description: z.string().max(1000).default(''),
-    locked: z.boolean().default(false),
-    properties: z.array(propertyDefinitionSchema).min(1).max(100),
-  })
+  .refine(ruleFits, 'a property narrower than internal declares its rule, and only then')
   .refine(
-    (value) => (value.rowSource === 'pages') === (value.pageType !== null),
-    'a page collection names its page type, and only a page collection does',
-  )
-  .refine(
-    (value) => new Set(value.properties.map((p) => p.key)).size === value.properties.length,
-    'each property key once',
-  )
-  .refine(
-    (value) => value.properties.filter((p) => p.config.type === 'title').length === 1,
-    'a collection has exactly one title property',
+    (value) => value.config.type !== 'title' || value.classification === 'internal',
+    'a title is internal, since every reader of a row reads its title',
   );
+
+export const COLLECTION_PROPERTY_LIMIT = 100;
+
+function definitionWithin(limit: number) {
+  return z
+    .strictObject({
+      key: collectionKeySchema,
+      name: label,
+      jdArea: jdAreaSchema,
+      rowSource: rowSourceSchema,
+      pageType: z.enum(collectionPageTypes).nullable(),
+      description: z.string().max(1000).default(''),
+      locked: z.boolean().default(false),
+      properties: z.array(propertyDefinitionSchema).min(1).max(limit),
+    })
+    .refine(
+      (value) => (value.rowSource === 'pages') === (value.pageType !== null),
+      'a page collection names its page type, and only a page collection does',
+    )
+    .refine(
+      (value) => new Set(value.properties.map((p) => p.key)).size === value.properties.length,
+      'each property key once',
+    )
+    .refine(
+      (value) => value.properties.filter((p) => p.config.type === 'title').length === 1,
+      'a collection has exactly one title property',
+    );
+}
+
+export const collectionDefinitionSchema = definitionWithin(COLLECTION_PROPERTY_LIMIT);
+
+export const storedCollectionDefinitionSchema = definitionWithin(COLLECTION_PROPERTY_LIMIT + 1);
 
 export type CollectionKey = z.infer<typeof collectionKeySchema>;
 export type PropertyKey = z.infer<typeof propertyKeySchema>;

@@ -2,6 +2,10 @@ import type { MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import { createLogger } from '@uw/core/log';
 import { TRACE_HEADER } from '@uw/core/trace';
+import {
+  STRICT_TRANSPORT_SECURITY,
+  STRICT_TRANSPORT_SECURITY_HEADER,
+} from '@uw/core/transport-security';
 import type { IngestDeps, IngestEnv } from './deps.ts';
 import { commitOf } from './env.ts';
 
@@ -23,6 +27,7 @@ export function observe(deps: Pick<IngestDeps, 'newId' | 'sink'>): MiddlewareHan
     c.set('outcome', null);
     await next();
     c.header(TRACE_HEADER, traceId);
+    c.header(STRICT_TRANSPORT_SECURITY_HEADER, STRICT_TRANSPORT_SECURITY);
     const handler = matchedRoutes(c)
       .filter((route) => route.method !== 'ALL')
       .at(-1);

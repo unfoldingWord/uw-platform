@@ -74,18 +74,20 @@ async function liveDelegations(
 }
 
 async function eventTotals(tx: StoreTransaction, at: Date) {
-  const refusals = await tx.harnessEvents.read.recent({
-    since: weekBefore(at),
-    names: refusalNames,
-    agentsOnly: false,
-    limit: PLANE_LIMIT,
-  });
-  const writes = await tx.harnessEvents.read.recent({
-    since: dayBefore(at),
-    names: null,
-    agentsOnly: true,
-    limit: PLANE_LIMIT,
-  });
+  const [refusals, writes] = await Promise.all([
+    tx.harnessEvents.read.recent({
+      since: weekBefore(at),
+      names: refusalNames,
+      agentsOnly: false,
+      limit: PLANE_LIMIT,
+    }),
+    tx.harnessEvents.read.recent({
+      since: dayBefore(at),
+      names: null,
+      agentsOnly: true,
+      limit: PLANE_LIMIT,
+    }),
+  ]);
   return {
     gateRefusals: { byReason: countReasons(refusals), capped: refusals.length === PLANE_LIMIT },
     agentWrites: { count: writes.filter(agentWrite).length, capped: writes.length === PLANE_LIMIT },
@@ -121,18 +123,23 @@ async function refuteTotals(
 export async function planeTotals(tx: StoreTransaction, at: Date): Promise<PlaneTotals> {
   const month = monthStart(at);
   const today = dayStart(at);
-  const spend = await tx.harnessRuns.read.spendSince(month);
-  const counts = await tx.harnessRuns.read.runCountsSince(today);
-  const stale = await tx.pages.read.staleLearnings(formatDate(at), PLANE_LIMIT);
-  const contradicted = await tx.pages.read.contradictions(PLANE_LIMIT);
+  const [spend, counts, stale, contradicted, delegations, events, refutes] = await Promise.all([
+    tx.harnessRuns.read.spendSince(month),
+    tx.harnessRuns.read.runCountsSince(today),
+    tx.pages.read.staleLearnings(formatDate(at), PLANE_LIMIT),
+    tx.pages.read.contradictions(PLANE_LIMIT),
+    liveDelegations(tx, at),
+    eventTotals(tx, at),
+    refuteTotals(tx, at),
+  ]);
   return {
     at,
     spend: { ...spend, currency: 'USD', since: month },
     runsToday: runsToday(counts, today),
-    liveDelegations: await liveDelegations(tx, at),
-    ...(await eventTotals(tx, at)),
+    liveDelegations: delegations,
+    ...events,
     staleLearnings: { count: stale.length, capped: stale.length === PLANE_LIMIT },
     contradictions: { count: contradicted.length, capped: contradicted.length === PLANE_LIMIT },
-    reviewerRefutes: await refuteTotals(tx, at),
+    reviewerRefutes: refutes,
   };
 }

@@ -5,6 +5,7 @@ import type { Principal } from '@uw/core/principal';
 import type { Transaction } from '@uw/db/client';
 import { pages } from '@uw/db/schema';
 import { lockedPage, snapshot, toPage, type PageRefusal } from './store.ts';
+import { writeActionFor } from './write-action.ts';
 
 export type GatedFlip = {
   readonly pageId: string;
@@ -27,7 +28,7 @@ export async function flipGatedPageIn(
   if (actor.kind !== 'person') return refused('not_permitted');
   const stored = await lockedPage(tx, actor, flip.pageId, source.at);
   if (stored?.type !== flip.type) return refused('page_not_found', { pageId: flip.pageId });
-  if (!can(actor, 'write', { kind: 'area', area: stored.jdArea }, source.at)) {
+  if (!can(actor, writeActionFor(stored.type), { kind: 'area', area: stored.jdArea }, source.at)) {
     return refused('not_permitted');
   }
   if (stored.status !== 'suggested') return refused('not_permitted', { why: 'not_suggested' });

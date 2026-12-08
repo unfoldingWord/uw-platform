@@ -126,6 +126,29 @@ describe('the measure egress while the tool measures one resource', () => {
   });
 });
 
+describe('the measure egress forwards HTTPS only while the tool measures', () => {
+  it('refuses a plain HTTP resource even when its name resolves to public addresses', async () => {
+    const one = rig({ kind: 'measure', origin: 'http://www.example.org' });
+    expect(await statusOf(one, new Request('http://www.example.org/robots.txt'))).toBe(403);
+    expect(one.sent).toEqual([]);
+    expect(one.refused).toEqual(['www.example.org']);
+  });
+
+  it('refuses a plain HTTP origin on another port', async () => {
+    const one = rig({ kind: 'measure', origin: 'http://example.org:8080' });
+    expect(await statusOf(one, new Request('http://example.org:8080/'))).toBe(403);
+    expect(one.sent).toEqual([]);
+    expect(one.refused).toEqual(['example.org:8080']);
+  });
+
+  it('forwards an HTTPS resource on its own port', async () => {
+    const one = rig({ kind: 'measure', origin: 'https://example.org:8443' });
+    expect(await statusOf(one, new Request('https://example.org:8443/llms.txt'))).toBe(302);
+    expect(one.sent.map((request) => request.url)).toEqual(['https://example.org:8443/llms.txt']);
+    expect(one.refused).toEqual([]);
+  });
+});
+
 describe("the measure egress reaches the www. sibling of the resource's origin", () => {
   it('forwards reads of the apex sibling of a www origin, and the www sibling of an apex', async () => {
     const one = rig(site);

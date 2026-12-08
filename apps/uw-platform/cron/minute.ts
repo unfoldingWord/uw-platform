@@ -101,6 +101,7 @@ async function beat({ kernel, caller, logger }: Minute): Promise<void> {
     outcome: 'beat_finished',
     started: beaten.value.started.length,
     skipped: beaten.value.skipped.length,
+    skip_reasons: beaten.value.skipped.map((skip) => skip.reason).join(','),
   });
 }
 

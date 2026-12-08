@@ -24,7 +24,7 @@ describe('#98 the hosted agents read their settings from config, their keys from
         AI_GATEWAY_ACCOUNT_ID: '5a3ffd86280d3ed086be76d955829242',
         AI_GATEWAY_ID: `uw-platform-${env}`,
         AI_SPEND_CAP_MINOR: '50000',
-        ALWAYS_ON_PROVIDER: 'z-ai',
+        ALWAYS_ON_PROVIDER: 'fireworks',
         ALWAYS_ON_MODEL: 'z-ai/glm-5.3-flash',
         SANDBOX_MINOR_PER_HOUR: '3',
       });

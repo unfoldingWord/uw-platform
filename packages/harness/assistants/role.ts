@@ -78,7 +78,7 @@ export const assistantRole: AssistantRole = {
   run_shape: 'workflow-run',
   engine: 'openrouter-messages',
   model: 'z-ai/glm-5.3-flash',
-  provider: 'z-ai',
+  provider: 'fireworks',
   capability: 'assist',
   approveAt: null,
   budget: { monthly_minor: 2000, currency: 'USD' },

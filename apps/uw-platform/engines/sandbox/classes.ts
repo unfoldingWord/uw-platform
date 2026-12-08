@@ -38,6 +38,18 @@ export const measureSandboxSettings = {
 
 const decoder = new TextDecoder();
 
+export function keptEgress(egress: Egress): Egress {
+  const dup: unknown = Reflect.get(egress, 'dup');
+  return typeof dup === 'function' ? (dup.call(egress) as Egress) : egress;
+}
+
+export function releasedEgress(egress: Egress | null): null {
+  if (egress === null) return null;
+  const dispose: unknown = Reflect.get(egress, Symbol.dispose);
+  if (typeof dispose === 'function') dispose.call(egress);
+  return null;
+}
+
 function refusedEgress(): Response {
   return new Response('egress refused', { status: 403 });
 }
@@ -64,7 +76,8 @@ class EgressSandbox extends Container<Bindings> implements SandboxStub {
   private egress: Egress | null = null;
 
   async bindEgress(egress: Egress): Promise<void> {
-    this.egress = egress;
+    this.egress = releasedEgress(this.egress);
+    this.egress = keptEgress(egress);
   }
 
   async egressFetch(request: Request): Promise<Response> {
@@ -82,7 +95,7 @@ class EgressSandbox extends Container<Bindings> implements SandboxStub {
   }
 
   override async destroy(): Promise<void> {
-    this.egress = null;
+    this.egress = releasedEgress(this.egress);
     await super.destroy();
   }
 

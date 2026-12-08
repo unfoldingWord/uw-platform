@@ -6,6 +6,7 @@ import type { Database, Transaction } from '@uw/db/client';
 import { pages } from '@uw/db/schema';
 import { contentRefusal } from './content-checks.ts';
 import { lockedPage, snapshot, toPage, type PageRefusal, type PageResult } from './store.ts';
+import { writeActionFor } from './write-action.ts';
 
 type Confirmation = {
   readonly actor: Principal;
@@ -45,7 +46,7 @@ async function confirmIn(
   if (activatedBy !== undefined) return refused('not_permitted', { why: activatedBy });
   if (!CONFIRMABLE.has(stored.type))
     return refused('malformed_command', { why: 'not_confirmable' });
-  if (!can(actor, 'write', { kind: 'area', area: stored.jdArea }, at))
+  if (!can(actor, writeActionFor(stored.type), { kind: 'area', area: stored.jdArea }, at))
     return refused('not_permitted');
   if (stored.status !== 'suggested') return refused('not_permitted', { why: 'not_suggested' });
   const unfit = await contentRefusal(tx, actor, stored, at);

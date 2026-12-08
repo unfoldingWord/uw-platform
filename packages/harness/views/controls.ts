@@ -3,6 +3,7 @@ import { allowed, isAgent } from '../access.ts';
 import type { Caller } from '../caller.ts';
 import { accepted, type KernelOutcome } from '../outcome.ts';
 import type { PageTitle, StoreTransaction } from '../ports.ts';
+import { dispatchOf, type Dispatch } from '../items/dispatch.ts';
 import { harnessScene, type ScenePorts } from '../reads/scene.ts';
 import { lockActive } from '../stages/drafts/shape.ts';
 import { validatorRegistry } from '../validators/registry.ts';
@@ -17,6 +18,7 @@ export type StageControlsView = {
   readonly validators: readonly string[];
   readonly admin: boolean;
   readonly draft: OpenDraft | null;
+  readonly dispatch: Dispatch;
 };
 
 export async function stageControls(
@@ -35,6 +37,7 @@ export async function stageControls(
     stages: [...stages].sort((a, b) => a.position - b.position),
     skillPages: await tx.pages.read.skillsFor(harness.jdArea),
     validators: [...validatorRegistry.keys()].sort(),
+    dispatch: await dispatchOf(tx, harness),
     admin: !isAgent(caller.actor) && allowed(caller.actor, 'admin', harness, at),
     draft:
       held === null

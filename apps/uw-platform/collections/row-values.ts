@@ -2,10 +2,13 @@ import {
   isWritableProperty,
   propertyValueSchema,
   type ErrorReason,
+  type JdArea,
   type PropertyDefinition,
 } from '@uw/contracts';
 import { z } from 'zod';
-import type { Scope } from './query/scope.ts';
+import { readsOnRow, type Scope } from './query/scope.ts';
+
+export type WrittenRow = { readonly area: JdArea | null; readonly ownerId: string | null };
 
 export type Checked =
   | { readonly ok: true; readonly property: PropertyDefinition; readonly value: unknown }
@@ -21,22 +24,14 @@ const relationValue = (property: PropertyDefinition) => {
     : z.uuid().nullable();
 };
 
-function writable(scope: Scope, property: PropertyDefinition, rowOwner: string | null): boolean {
-  if (!isWritableProperty(property)) return false;
-  const access = scope.access.get(property.key) ?? 'none';
-  if (access === 'all') return true;
-  return access === 'own' && rowOwner !== null && rowOwner === scope.actor.personId;
+function writable(scope: Scope, property: PropertyDefinition, row: WrittenRow): boolean {
+  return isWritableProperty(property) && readsOnRow(scope, property, row);
 }
 
-export function checkValue(
-  scope: Scope,
-  key: string,
-  value: unknown,
-  rowOwner: string | null,
-): Checked {
+export function checkValue(scope: Scope, key: string, value: unknown, row: WrittenRow): Checked {
   const property = scope.definition.properties.find((p) => p.key === key);
   if (property === undefined) return { ok: false, reason: 'property_not_found' };
-  if (!writable(scope, property, rowOwner)) return { ok: false, reason: 'property_not_writable' };
+  if (!writable(scope, property, row)) return { ok: false, reason: 'property_not_writable' };
   const schema =
     property.config.type === 'relation' ? relationValue(property) : propertyValueSchema(property);
   if (schema === null) return { ok: false, reason: 'property_not_writable' };

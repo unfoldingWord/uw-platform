@@ -50,7 +50,8 @@ function packageRead(url: URL): boolean {
 
 async function admitted(url: URL, phase: MeasurePhase, route: MeasureRoute): Promise<boolean> {
   if (phase.kind === 'install') return packageRead(url);
-  if (phase.kind === 'closed' || !siteOrigins(phase.origin).includes(url.origin)) return false;
+  if (phase.kind === 'closed' || url.protocol !== 'https:') return false;
+  if (!siteOrigins(phase.origin).includes(url.origin)) return false;
   return publicHost(url.hostname, route.resolve);
 }
 
