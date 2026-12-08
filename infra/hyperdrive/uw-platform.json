@@ -1,0 +1,19 @@
+{
+  "environments": {
+    "staging": {
+      "name": "uw-platform-staging",
+      "id": "621c03bdb5ef4087a2a64f1e411779c8"
+    },
+    "production": {
+      "name": "uw-platform-production",
+      "id": "2564258906e94905b1b28d0c28002ff6"
+    }
+  },
+  "caching": {
+    "disabled": true
+  },
+  "origin_tls": {
+    "sslmode": "verify-full",
+    "ca_certificate": "aws-rds-us-west-2"
+  }
+}

@@ -65,16 +65,16 @@ describe('a measure reaches a name only when it resolves to public addresses', (
   });
 });
 
-describe('the DNS-over-HTTPS resolver', () => {
-  function dns(replies: Record<string, unknown>, seen: string[]) {
-    return async (request: Request) => {
-      seen.push(`${request.url} ${request.headers.get('accept') ?? ''}`);
-      const type = new URL(request.url).searchParams.get('type') ?? '';
-      const reply = replies[type];
-      return reply === undefined ? new Response('', { status: 500 }) : Response.json(reply);
-    };
-  }
+function dns(replies: Record<string, unknown>, seen: string[]) {
+  return async (request: Request) => {
+    seen.push(`${request.url} ${request.headers.get('accept') ?? ''}`);
+    const type = new URL(request.url).searchParams.get('type') ?? '';
+    const reply = replies[type];
+    return reply === undefined ? new Response('', { status: 500 }) : Response.json(reply);
+  };
+}
 
+describe('the DNS-over-HTTPS resolver', () => {
   it('asks for A and AAAA records and keeps only addresses', async () => {
     const seen: string[] = [];
     const resolve = dohResolver(
@@ -108,5 +108,20 @@ describe('the DNS-over-HTTPS resolver', () => {
       dns({ A: { Status: 0 }, AAAA: { Status: 0, Answer: [{ type: 28, data: '::1' }] } }, []),
     );
     expect(await ipv6Only('six.example')).toEqual(['::1']);
+  });
+});
+
+describe('the DNS-over-HTTPS resolver fails closed', () => {
+  it('answers null when either lookup fails, whatever the other one answers', async () => {
+    const answered = { Status: 0, Answer: [{ type: 1, data: '93.184.215.14' }] };
+    const six = { Status: 0, Answer: [{ type: 28, data: '2606:4700::1' }] };
+    const noSix = dohResolver(dns({ A: answered }, []));
+    expect(await noSix('example.org')).toBeNull();
+    const noFour = dohResolver(dns({ AAAA: six }, []));
+    expect(await noFour('example.org')).toBeNull();
+    const refusedSix = dohResolver(dns({ A: answered, AAAA: { Status: 2 } }, []));
+    expect(await refusedSix('example.org')).toBeNull();
+    const shapelessFour = dohResolver(dns({ A: { Answer: 'x' }, AAAA: six }, []));
+    expect(await shapelessFour('example.org')).toBeNull();
   });
 });

@@ -86,3 +86,15 @@ describe('a screen that injects styles asks for a nonce', () => {
     expect(nonced).not.toContain("'unsafe-inline'");
   });
 });
+
+describe('Strict-Transport-Security', () => {
+  it('every response tells the browser to keep to HTTPS for two years, subdomains included, and never asks to be preloaded', async () => {
+    const app = createApp(recordingDeps().deps);
+    for (const path of ['/', '/health/probe', '/api/harness/x/events', appCssPath, '/sw.js']) {
+      const response = await app.request(`https://uw.example${path}`, {}, {});
+      expect(response.headers.get('strict-transport-security'), path).toBe(
+        'max-age=63072000; includeSubDomains',
+      );
+    }
+  });
+});

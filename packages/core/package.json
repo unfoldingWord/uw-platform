@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./acl": "./acl.ts",
+    "./body": "./body.ts",
     "./credentials": "./credentials.ts",
     "./database-error": "./database-error.ts",
     "./dates": "./dates.ts",
@@ -14,7 +15,8 @@
     "./platform-secrets": "./platform-secrets.ts",
     "./platform-secrets-testing": "./platform-secrets-testing.ts",
     "./principal": "./principal.ts",
-    "./trace": "./trace.ts"
+    "./trace": "./trace.ts",
+    "./transport-security": "./transport-security.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.json"

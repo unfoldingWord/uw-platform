@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { jdAreaSchema } from './areas.ts';
 import {
-  collectionDefinitionSchema,
+  storedCollectionDefinitionSchema,
   collectionKeySchema,
   propertyKeySchema,
   propertyTypeSchema,
@@ -38,7 +38,7 @@ export const collectionSummarySchema = z.strictObject({
 
 export const collectionReplySchema = z.strictObject({
   collection: collectionSummarySchema,
-  definition: collectionDefinitionSchema,
+  definition: storedCollectionDefinitionSchema,
   views: z.array(viewSummarySchema),
   templates: z.array(templateSummarySchema),
   capabilities: z.strictObject({ write: z.boolean(), admin: z.boolean() }),

@@ -11,6 +11,7 @@ import { zulipAdmin } from './admin.ts';
 import { botOfHarness } from './bots.ts';
 import { sha256Hex } from './digest.ts';
 import { openBotKey } from '../../credentials/assistant-bot-keys.ts';
+import { REDACTED, exposeSecret } from '../../credentials/secret.ts';
 import {
   botShortName,
   deactivateZulipBot,
@@ -83,7 +84,10 @@ async function createsOneBotPointingAtIngest(db: Database): Promise<void> {
   });
   if (stored === null) throw new Error('no bot row');
   expect(JSON.stringify(stored)).not.toContain('bot-key-1002');
-  expect(await openBotKey(keys, stored, stored.sealedKey)).toBe('bot-key-1002');
+  const opened = await openBotKey(keys, stored, stored.sealedKey);
+  if (opened === null) throw new Error('the bot key did not open');
+  expect(String(opened)).toBe(REDACTED);
+  expect(exposeSecret(opened)).toBe('bot-key-1002');
   expect(await bindingOf(db)).toEqual({ address: `zulip:${String(ana)}`, via: 'email_match' });
 }
 

@@ -5,7 +5,7 @@ import type { Executor } from '@uw/db/client';
 import { pages, pageVersions, people } from '@uw/db/schema';
 import type { PersonName } from '../people/directory.ts';
 import { authorName, authorPersonIs } from './author.ts';
-import { shownFields } from './property-rules.ts';
+import { shownFieldsIn } from './property-rules.ts';
 import { readPage } from './store.ts';
 
 const HISTORY_LIMIT = 50;
@@ -95,7 +95,8 @@ export async function shownVersion(
   key: VersionKey,
   at: Date,
 ): Promise<ShownSnapshot | null> {
-  if ((await readPage(db, actor, key.pageId, at)) === null) return null;
+  const current = await readPage(db, actor, key.pageId, at);
+  if (current === null) return null;
   const [row] = await db
     .select({ snapshot: pageVersions, saver: saverColumns })
     .from(pageVersions)
@@ -115,7 +116,9 @@ export async function shownVersion(
     version: snapshot.version,
     status: snapshot.status,
   });
-  const shown = await shownFields(db, actor, page, await collectionOf(db, key.pageId), at);
+  const collectionId = await collectionOf(db, key.pageId);
+  const areas = [page.jdArea, current.jdArea];
+  const shown = await shownFieldsIn(db, { actor, at }, page, { collectionId, areas });
   const saved = {
     savedAt: snapshot.savedAt,
     savedBy: authorName(snapshot.editSource, row.saver?.name ?? null),

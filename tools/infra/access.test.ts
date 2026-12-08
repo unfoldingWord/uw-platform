@@ -10,12 +10,13 @@ type Application = {
   allowed_idps: string[];
   same_site_cookie_attribute?: string;
 };
-type Declaration = {
-  application: Application;
-  policies: Policy[];
-  health_bypass: { application: Application; policies: Policy[] };
-  mcp: { application: Application; policies: Policy[] };
-  migrations: { application: Application; policies: Policy[] };
+type Surface = { application: Application; policies: Policy[] };
+type Environment = Surface & { mcp: Surface };
+type Declaration = Environment & {
+  staging: Environment;
+  preview: Environment;
+  health_bypass: Surface;
+  migrations: Surface;
 };
 
 const production = 'uw-platform.unfoldingword.workers.dev';
@@ -31,27 +32,62 @@ const anyoneWithGoogle = {
 
 const declaration: Declaration = JSON.parse(readFileSync('infra/access/uw-platform.json', 'utf8'));
 
+const environments: [string, string, Environment | undefined][] = [
+  ['production', production, declaration],
+  ['staging', staging, declaration.staging],
+  ['preview', perPr, declaration.preview],
+];
+
+function urisOf(surface: Surface | undefined): string[] {
+  return surface?.application.destinations?.map((destination) => destination.uri) ?? [];
+}
+
+function audienceBearing(): Surface[] {
+  return environments.flatMap(([, , environment]) =>
+    environment ? [environment, environment.mcp] : [],
+  );
+}
+
 describe('FD-7 Cloudflare Access in front of uw-platform, declared in infra', () => {
-  it('covers production, staging and every per-PR Worker', () => {
-    expect(declaration.application.domain).toBe(production);
-    expect(declaration.application.destinations?.map((d) => d.uri)).toEqual(everyHost(''));
-  });
+  it.each(environments)(
+    '%s has an app application that covers its own host and no other',
+    (_name, host, environment) => {
+      expect(environment?.application.domain).toBe(host);
+      expect(urisOf(environment)).toEqual([host]);
+    },
+  );
 
-  it('#154 signs people in with Google only, offers no one-time PIN, and admits no service token on the app', () => {
-    expect(declaration.application.allowed_idps).toEqual(['<google-idp-id>']);
+  it.each(environments)(
+    '#154 %s signs people in with Google only and admits no service token on the app',
+    (_name, _host, environment) => {
+      expect(environment?.application.allowed_idps).toEqual(['<google-idp-id>']);
+      expect(environment?.policies).toEqual([anyoneWithGoogle]);
+    },
+  );
+
+  it.each(environments)(
+    '%s sends the app session cookie same-site lax, so a cross-site form post carries none',
+    (_name, _host, environment) => {
+      expect(environment?.application.same_site_cookie_attribute).toBe('lax');
+    },
+  );
+
+  it('offers no one-time PIN anywhere', () => {
     expect(JSON.stringify(declaration)).not.toMatch(/one-time|pin/i);
-    expect(declaration.policies).toEqual([anyoneWithGoogle]);
   });
 
-  it('sends the app session cookie same-site lax, so a cross-site form post carries none', () => {
-    expect(declaration.application.same_site_cookie_attribute).toBe('lax');
+  it('declares six audience-bearing applications, no two under one name or on one host', () => {
+    const surfaces = audienceBearing();
+    const uris = surfaces.flatMap(urisOf);
+    expect(surfaces).toHaveLength(6);
+    expect(new Set(surfaces.map((surface) => surface.application.name)).size).toBe(6);
+    expect(uris).toHaveLength(6);
+    expect(new Set(uris).size).toBe(6);
   });
 
   it('bypasses Access for the deploy probe at /health/probe only, on every host', () => {
     expect(declaration.health_bypass.application.domain).toBe(`${production}/health/probe`);
-    expect(declaration.health_bypass.application.destinations?.map((d) => d.uri)).toEqual(
-      everyHost('/health/probe'),
-    );
+    expect(urisOf(declaration.health_bypass)).toEqual(everyHost('/health/probe'));
     expect(declaration.health_bypass.policies).toEqual([
       { name: 'Deploy health probe', decision: 'bypass', include: [{ everyone: {} }] },
     ]);
@@ -62,22 +98,28 @@ describe('FD-7 Cloudflare Access in front of uw-platform, declared in infra', ()
   });
 });
 
-describe('FD-7 AB-1 the MCP surface is its own Access application', () => {
-  it('puts /mcp behind its own application, on every host', () => {
-    expect(declaration.mcp.application.domain).toBe(`${production}/mcp`);
-    expect(declaration.mcp.application.destinations?.map((d) => d.uri)).toEqual(everyHost('/mcp'));
-    expect(declaration.mcp.application.allowed_idps).toEqual(['<google-idp-id>']);
-  });
+describe('FD-7 AB-1 the MCP surface is its own Access application in each environment', () => {
+  it.each(environments)(
+    '%s puts /mcp behind its own application, on its own host and no other',
+    (_name, host, environment) => {
+      expect(environment?.mcp.application.domain).toBe(`${host}/mcp`);
+      expect(urisOf(environment?.mcp)).toEqual([`${host}/mcp`]);
+      expect(environment?.mcp.application.allowed_idps).toEqual(['<google-idp-id>']);
+    },
+  );
 
-  it('signs agents on /mcp in with Google or any valid service token as non-identity', () => {
-    const [people, agents] = declaration.mcp.policies;
-    expect(declaration.mcp.policies).toHaveLength(2);
-    expect(people).toEqual(anyoneWithGoogle);
-    expect(agents).toMatchObject({
-      decision: 'non_identity',
-      include: [{ any_valid_service_token: {} }],
-    });
-  });
+  it.each(environments)(
+    '%s signs agents on /mcp in with Google or any valid service token as non-identity',
+    (_name, _host, environment) => {
+      const policies = environment?.mcp.policies ?? [];
+      expect(policies).toHaveLength(2);
+      expect(policies[0]).toEqual(anyoneWithGoogle);
+      expect(policies[1]).toMatchObject({
+        decision: 'non_identity',
+        include: [{ any_valid_service_token: {} }],
+      });
+    },
+  );
 });
 
 describe('FD-12 the migrations reach the database through one service token', () => {
