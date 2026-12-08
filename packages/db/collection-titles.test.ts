@@ -52,9 +52,11 @@ const notes = {
 };
 
 async function migrate(db: Db): Promise<void> {
-  for (const statement of migration.split('--> statement-breakpoint')) {
-    await db.execute(sql.raw(statement));
-  }
+  await db.transaction(async (tx) => {
+    for (const statement of migration.split('--> statement-breakpoint')) {
+      await tx.execute(sql.raw(statement));
+    }
+  });
 }
 
 function openDatabase(target: DatabaseTarget): () => Db {
@@ -118,8 +120,33 @@ async function definitionOf(db: Db, id: string): Promise<unknown> {
   };
 }
 
+function keepsTheOldKeyRestricted(db: () => Db): void {
+  it('keeps the old title key restricted under the same rule, so what it withheld stays withheld', async () => {
+    const loaded = collectionDefinitionSchema.parse(await definitionOf(db(), legacy));
+    const kept = loaded.properties.find((property) => property.key === 'name');
+    expect(kept).toMatchObject({
+      config: { type: 'text' },
+      source: { kind: 'frontmatter' },
+      classification: 'restricted',
+      rule,
+      hide_when_empty: true,
+    });
+    const stored = await db()
+      .select({
+        key: collectionProperties.key,
+        classification: collectionProperties.classification,
+      })
+      .from(collectionProperties)
+      .where(eq(collectionProperties.collectionId, legacy))
+      .orderBy(collectionProperties.position);
+    expect(
+      stored.filter((row) => row.classification === 'restricted').map((row) => row.key),
+    ).toEqual(['notes', 'name']);
+  });
+}
+
 function titlesBecomeInternal(db: () => Db): void {
-  it('makes a title saved restricted internal, so the collection loads again', async () => {
+  it('makes a title saved restricted internal under a new key, so the collection loads again', async () => {
     await seedCollection(db(), legacy, 'legacy_notes', [title('restricted'), notes]);
     await seedCollection(db(), plain, 'plain_notes', [title('internal'), notes]);
     expect(collectionDefinitionSchema.safeParse(await definitionOf(db(), legacy)).success).toBe(
@@ -127,22 +154,25 @@ function titlesBecomeInternal(db: () => Db): void {
     );
     await migrate(db());
     const loaded = collectionDefinitionSchema.parse(await definitionOf(db(), legacy));
-    expect(loaded.properties[0]).toMatchObject({ classification: 'internal', rule: null });
-    const [stored] = await db()
-      .select({ classification: collectionProperties.classification })
-      .from(collectionProperties)
-      .where(eq(collectionProperties.collectionId, legacy))
-      .orderBy(collectionProperties.position);
-    expect(stored?.classification).toBe('internal');
+    const [renamed] = loaded.properties;
+    expect(renamed).toMatchObject({ config: { type: 'title' }, classification: 'internal' });
+    expect(renamed?.rule).toBeNull();
+    expect(renamed?.key).toMatch(/^title_[0-9a-f]{12}$/);
   });
+
+  keepsTheOldKeyRestricted(db);
 
   it('leaves every other restricted property, and an internal title, as they were', async () => {
     const legacyNotes = collectionDefinitionSchema.parse(await definitionOf(db(), legacy));
-    expect(legacyNotes.properties[1]).toMatchObject({ classification: 'restricted', rule });
+    expect(legacyNotes.properties[1]).toMatchObject({
+      key: 'notes',
+      classification: 'restricted',
+      rule,
+    });
     const kept = collectionDefinitionSchema.parse(await definitionOf(db(), plain));
-    expect(kept.properties.map((property) => property.classification)).toEqual([
-      'internal',
-      'restricted',
+    expect(kept.properties.map((property) => [property.key, property.classification])).toEqual([
+      ['name', 'internal'],
+      ['notes', 'restricted'],
     ]);
   });
 
