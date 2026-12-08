@@ -203,7 +203,7 @@ A hosted agent needs three things the code reads but no file holds: an AI Gatewa
 | `AI_GATEWAY_ACCOUNT_ID` | var | uw-platform | The account id, in the wrangler files |
 | `AI_GATEWAY_ID` | var | uw-platform | `uw-platform-staging` or `uw-platform-production`, in the wrangler files |
 | `AI_SPEND_CAP_MINOR` | var | uw-platform | `50000`, $500 a month, in the wrangler files |
-| `ALWAYS_ON_PROVIDER`, `ALWAYS_ON_MODEL` | var | uw-platform | `z-ai` and `z-ai/glm-5.3-flash`, in the wrangler files |
+| `ALWAYS_ON_PROVIDER`, `ALWAYS_ON_MODEL` | var | uw-platform | `fireworks` and `z-ai/glm-5.3-flash`, in the wrangler files (Z.AI serves this model without zero data retention, so it cannot be the pin) |
 | `SANDBOX_MINOR_PER_HOUR` | var | uw-platform | `3`, in the wrangler files (below) |
 | `AI_GATEWAY_TOKEN` | secret | uw-platform | The gateway's authentication token |
 | `AI_GATEWAY_ANALYTICS_TOKEN` | secret | uw-platform | An API token with Account Analytics: Read on the account, for the spend breaker |
@@ -327,7 +327,7 @@ Each recorded request starts one `AssistantTurn` Cloudflare Workflow, named by t
 
 Assistants spend their own pool, outside `AI_SPEND_CAP_MINOR`: USD 20 a month for each assistant with a live `assist` delegation, unless an org admin sets one person's budget with the `set_assistant_budget` command (`POST /api/acl/commands/set_assistant_budget`, `monthlyMinor` in cents, `null` for the default). An optional hard ceiling on the whole pool, in cents, is the variable `ASSISTANT_SPEND_CAP_MINOR`; it is declared empty (`""`) under staging and production in both wrangler files, which means no ceiling, and the pool is then just the sum of the budgets. Set it to a positive whole number of cents to cap the pool; anything else reads as no ceiling. The platform's spend breaker leaves assistant spend out of its reading. The minute cron starts the turn of a request whose start was lost (two minutes after it was recorded, for a day) and closes a turn left open an hour after it started, so a crashed turn's reservation is released.
 
-Staging checks, before go-live (the staging-probes list has the exact requests): one OpenRouter call for `z-ai/glm-5.3-flash` pinned to `z-ai` with `provider.zdr = true` answers with a ZDR endpoint, and a direct message to a provisioned bot on staging gets one reply from that bot.
+Staging checks, before go-live (the staging-probes list has the exact requests): one OpenRouter call for `z-ai/glm-5.3-flash` pinned to `fireworks` with `provider.zdr = true` answers with a ZDR endpoint, and a direct message to a provisioned bot on staging gets one reply from that bot.
 
 ### Google Workspace: calendar now, mail and directory next (PA-8, PA-9)
 

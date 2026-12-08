@@ -35,7 +35,7 @@ type Call = { readonly id: string; readonly name: string; readonly args: unknown
 export function completion(content: string | null, calls: readonly Call[]) {
   return {
     id: `gen-${randomUUID()}`,
-    provider: 'Z.AI',
+    provider: 'Fireworks',
     model: 'z-ai/glm-5.3-flash',
     object: 'chat.completion',
     created: 1_795_000_000,
