@@ -3,8 +3,10 @@ import type { Bindings, MeasureContainerNamespace, SandboxNamespace } from '../.
 import {
   ClaudeCodeSandbox,
   CodexSandbox,
+  keptEgress,
   MeasureSandbox,
   measureSandboxSettings,
+  releasedEgress,
   routeOutbound,
   sandboxSettings,
 } from './classes.ts';
@@ -208,5 +210,57 @@ describe('the measure sandbox while a job runs', () => {
     const running = { jobs: 1, renewActivityTimeout: () => void (renewed += 1) };
     await MeasureSandbox.prototype.onActivityExpired.call(running);
     expect(renewed).toBe(1);
+  });
+});
+
+type Stubbed = ((request: Request) => Promise<Response>) & {
+  dup: () => Stubbed;
+  [Symbol.dispose]: () => void;
+};
+
+function rpcStub(name: string, log: string[]): Stubbed {
+  let disposed = false;
+  const call = async () => {
+    if (disposed) throw new Error('RPC stub used after being disposed.');
+    log.push(`${name} called`);
+    return new Response(name);
+  };
+  return Object.assign(call, {
+    dup: () => rpcStub(`${name} copy`, log),
+    [Symbol.dispose]: () => {
+      disposed = true;
+      log.push(`${name} disposed`);
+    },
+  });
+}
+
+describe('the sandbox keeps the egress callback it is given past the call that gave it', () => {
+  it('holds its own copy, so the callback still works after the caller disposes the original', async () => {
+    const log: string[] = [];
+    const given = rpcStub('egress', log);
+    const sandbox = { egress: null as ((request: Request) => Promise<Response>) | null };
+    await ClaudeCodeSandbox.prototype.bindEgress.call(sandbox, given);
+    given[Symbol.dispose]();
+    const routed = await ClaudeCodeSandbox.prototype.egressFetch.call(
+      sandbox,
+      new Request('http://github.internal/unfoldingWord/uw-platform.git/info/refs'),
+    );
+    expect(await routed.text()).toBe('egress copy');
+    expect(log).toEqual(['egress disposed', 'egress copy called']);
+  });
+
+  it('releases the copy it held when it is bound again', async () => {
+    const log: string[] = [];
+    const sandbox = { egress: null as ((request: Request) => Promise<Response>) | null };
+    await ClaudeCodeSandbox.prototype.bindEgress.call(sandbox, rpcStub('first', log));
+    await ClaudeCodeSandbox.prototype.bindEgress.call(sandbox, rpcStub('second', log));
+    expect(log).toEqual(['first copy disposed']);
+  });
+
+  it('keeps a plain function as it is and releases nothing it cannot', () => {
+    const plain = (request: Request) => Promise.resolve(new Response(request.url));
+    expect(keptEgress(plain)).toBe(plain);
+    expect(releasedEgress(plain)).toBeNull();
+    expect(releasedEgress(null)).toBeNull();
   });
 });
