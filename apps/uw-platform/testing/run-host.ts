@@ -311,7 +311,7 @@ export function runDepsFor(
     ),
     clock: rig.clock,
     engines,
-    scout: { model: 'z-ai/glm-5.3-flash', provider: 'z-ai' },
+    scout: { model: 'z-ai/glm-5.3-flash', provider: 'fireworks' },
     builder,
     files: null,
   };

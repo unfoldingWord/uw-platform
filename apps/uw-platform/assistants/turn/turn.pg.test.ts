@@ -42,7 +42,7 @@ async function answersEndToEnd(rig: TurnRig): Promise<void> {
   ]);
   const body = rig.gateway.requests[0]?.body as SentBody;
   expect(body.provider).toEqual({
-    order: ['z-ai'],
+    order: ['fireworks'],
     allow_fallbacks: false,
     zdr: true,
     data_collection: 'deny',

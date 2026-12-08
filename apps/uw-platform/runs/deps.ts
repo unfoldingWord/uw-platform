@@ -56,7 +56,7 @@ export type RunDeps = {
 export type OpenedRunDeps = { readonly deps: RunDeps; release(): Promise<void> };
 
 const ALWAYS_ON_MODEL = 'z-ai/glm-5.3-flash';
-const ALWAYS_ON_PROVIDER = 'z-ai';
+const ALWAYS_ON_PROVIDER = 'fireworks';
 
 const consoleSink: LogSink = (line) => console.log(line);
 
