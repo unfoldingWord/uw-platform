@@ -6,7 +6,8 @@ SELECT
 	"collection_properties"."classification",
 	"collection_properties"."definition",
 	'title_' || substr(md5("collection_properties"."id"::text), 1, 12) AS "new_key",
-	"collections"."key" AS "collection_key"
+	"collections"."key" AS "collection_key",
+	"collections"."row_source"
 FROM "collection_properties"
 JOIN "collections" ON "collections"."id" = "collection_properties"."collection_id"
 WHERE "collection_properties"."type" = 'title'
@@ -29,7 +30,16 @@ SET "key" = "legacy_titles"."new_key",
 	"classification" = 'internal',
 	"definition" = jsonb_set(
 		jsonb_set(
-			jsonb_set("collection_properties"."definition", '{key}', to_jsonb("legacy_titles"."new_key")),
+			jsonb_set(
+				jsonb_set("collection_properties"."definition", '{key}', to_jsonb("legacy_titles"."new_key")),
+				'{source}',
+				CASE
+					WHEN "legacy_titles"."row_source" = 'pages'
+						AND "collection_properties"."definition"->'source'->>'kind' = 'frontmatter'
+					THEN '{"kind":"column","column":"title"}'::jsonb
+					ELSE "collection_properties"."definition"->'source'
+				END
+			),
 			'{classification}',
 			'"internal"'::jsonb
 		),

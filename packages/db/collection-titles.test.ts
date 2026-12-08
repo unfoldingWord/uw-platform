@@ -22,6 +22,7 @@ type Stored = {
 };
 
 const legacy = '00000000-0000-4000-8000-000000000c10';
+const fromPage = '00000000-0000-4000-8000-000000000c30';
 const plain = '00000000-0000-4000-8000-000000000c20';
 const rule = { steward: null, role: 'editor', owner: false };
 
@@ -161,6 +162,22 @@ function titlesBecomeInternal(db: () => Db): void {
   });
 
   keepsTheOldKeyRestricted(db);
+
+  it('reads the page title for a title that read page frontmatter, so rows keep a name', async () => {
+    const frontmatterTitle = { ...title('restricted'), source: { kind: 'frontmatter' } };
+    await seedCollection(db(), fromPage, 'from_page', [frontmatterTitle, notes]);
+    await migrate(db());
+    const loaded = collectionDefinitionSchema.parse(await definitionOf(db(), fromPage));
+    const titleProperty = loaded.properties.find((p) => p.config.type === 'title');
+    expect(titleProperty).toMatchObject({
+      source: { kind: 'column', column: 'title' },
+      classification: 'internal',
+    });
+    expect(loaded.properties.find((p) => p.key === 'name')).toMatchObject({
+      classification: 'restricted',
+      rule,
+    });
+  });
 
   it('leaves every other restricted property, and an internal title, as they were', async () => {
     const legacyNotes = collectionDefinitionSchema.parse(await definitionOf(db(), legacy));
