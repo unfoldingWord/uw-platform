@@ -114,6 +114,40 @@ const book: CollectionDefinition = collectionDefinitionSchema.parse({
   ],
 });
 
+const shelf: CollectionDefinition = collectionDefinitionSchema.parse({
+  key: 'tshelf',
+  name: 'Shelves',
+  jdArea: HOME,
+  rowSource: 'pages',
+  pageType: 'entry',
+  properties: [
+    title,
+    {
+      key: 'held',
+      name: 'Held',
+      source: derived,
+      config: { type: 'relation', relation: { target: 'tledger', multiple: true } },
+      classification: 'restricted',
+      rule: rowAreaEditors,
+    },
+    {
+      key: 'held_count',
+      name: 'Held count',
+      source: derived,
+      config: { type: 'rollup', rollup: { relation: 'held', property: null, function: 'count' } },
+    },
+    {
+      key: 'held_kinds',
+      name: 'Held kinds',
+      source: derived,
+      config: {
+        type: 'rollup',
+        rollup: { relation: 'held', property: 'kind', function: 'show_unique' },
+      },
+    },
+  ],
+});
+
 type Rig = {
   readonly owner: Principal;
   readonly reader: Principal;
@@ -158,6 +192,7 @@ function withRig(work: (db: Database, rig: Rig) => Promise<void>) {
     ]);
     await defined(db, owner, ledger);
     await defined(db, owner, book);
+    await defined(db, owner, shelf);
     const home = await ledgerRow(db, owner, HOME, HOME_MARGIN);
     const away = await ledgerRow(db, owner, AWAY, AWAY_MARGIN);
     const viewId = await sharedView(db, owner);
@@ -284,6 +319,31 @@ async function provesRollup(db: Database, { owner, reader, both, home, away }: R
   expect(shown(full, 'ledger_margin')).toBe(HOME_MARGIN + AWAY_MARGIN);
 }
 
+const heldOver = (least: number) =>
+  ({
+    kind: 'group',
+    conjunction: 'and',
+    children: [{ kind: 'condition', property: 'held_count', operator: 'gt', value: least }],
+  }) as const;
+
+async function provesRollupThroughRestrictedRelation(db: Database, rig: Rig) {
+  const { owner, reader, both, home } = rig;
+  await rowIn(db, owner, {
+    collection: 'tshelf',
+    jdArea: AWAY,
+    title: 'Away shelf',
+    values: { held: [home] },
+  });
+  const seen = (await replyOf(db, reader, 'tshelf')).rows[0]?.values;
+  expect(shown(seen, 'held')).toBeNull();
+  expect(shown(seen, 'held_count')).toBeNull();
+  expect(shown(seen, 'held_kinds')).toBeNull();
+  expect(await query(db, reader, 'tshelf', { filter: heldOver(0) })).toMatchObject({ ok: false });
+  const full = (await replyOf(db, both, 'tshelf')).rows[0]?.values;
+  expect(shown(full, 'held_count')).toBe(1);
+  expect(shown(full, 'held_kinds')).toEqual(['plain']);
+}
+
 async function provesPageRead(db: Database, { reader, both, home, away }: Rig) {
   const mine = await readPage(db, reader, home, collectionsAt);
   expect(mine?.frontmatter).toMatchObject({ margin: HOME_MARGIN, rating: 'low' });
@@ -337,4 +397,6 @@ describe.skipIf(!testServer)('a property readable on only some rows is no side c
   it('refuses a group on it', () => withRig(provesGroup));
   it('withholds a sum of it', () => withRig(provesSums));
   it('withholds a rollup over it', () => withRig(provesRollup));
+  it('withholds a rollup through a relation readable on only some rows', () =>
+    withRig(provesRollupThroughRestrictedRelation));
 });

@@ -3,7 +3,7 @@ import { toBase64, utf8 } from './base64.ts';
 const MAX_DEPTH = 12;
 const MAX_NODES = 10_000;
 
-type Walk = { readonly needles: readonly Uint8Array[]; nodes: number };
+type Walk = { readonly needles: readonly Uint8Array[]; readonly hex: Uint8Array; nodes: number };
 
 function startsAt(hay: Uint8Array, needle: Uint8Array, offset: number): boolean {
   return needle.every((byte, index) => hay[offset + index] === byte);
@@ -18,6 +18,8 @@ function within(hay: Uint8Array, needle: Uint8Array): boolean {
 }
 
 const PERCENT = 0x25;
+const PLUS = 0x2b;
+const SPACE = 0x20;
 
 function hexDigit(code: number | undefined): number {
   if (code === undefined) return -1;
@@ -33,21 +35,32 @@ function escapedByte(hay: Uint8Array, offset: number): number {
   return high < 0 || low < 0 ? -1 : high * 16 + low;
 }
 
-function percentDecoded(hay: Uint8Array): Uint8Array | null {
-  const decoded: number[] = [];
+function decoded(hay: Uint8Array, plusIsSpace: boolean): Uint8Array | null {
+  const out: number[] = [];
+  let changed = false;
   let offset = 0;
   while (offset < hay.length) {
     const escaped = escapedByte(hay, offset);
-    decoded.push(escaped < 0 ? (hay.at(offset) ?? 0) : escaped);
-    offset += escaped < 0 ? 1 : 3;
+    const byte = hay.at(offset) ?? 0;
+    const spaced = plusIsSpace && byte === PLUS;
+    out.push(escaped >= 0 ? escaped : spaced ? SPACE : byte);
+    changed ||= escaped >= 0 || spaced;
+    offset += escaped >= 0 ? 3 : 1;
   }
-  return decoded.length === hay.length ? null : Uint8Array.from(decoded);
+  return changed ? Uint8Array.from(out) : null;
+}
+
+function lowerAscii(hay: Uint8Array): Uint8Array {
+  return hay.map((byte) => (byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte));
+}
+
+function carriedIn(walk: Walk, hay: Uint8Array | null): boolean {
+  return hay !== null && walk.needles.some((needle) => within(hay, needle));
 }
 
 function bytesCarry(walk: Walk, hay: Uint8Array): boolean {
-  if (walk.needles.some((needle) => within(hay, needle))) return true;
-  const decoded = percentDecoded(hay);
-  return decoded !== null && walk.needles.some((needle) => within(decoded, needle));
+  if (carriedIn(walk, hay) || within(lowerAscii(hay), walk.hex)) return true;
+  return carriedIn(walk, decoded(hay, false)) || carriedIn(walk, decoded(hay, true));
 }
 
 function textCarries(walk: Walk, text: string): boolean {
@@ -80,7 +93,6 @@ export function outcomeCarries(outcome: unknown, value: Uint8Array<ArrayBuffer>)
   const encoded = toBase64(value);
   const unpadded = encoded.replaceAll('=', '');
   const urlSafe = unpadded.replaceAll('+', '-').replaceAll('/', '_');
-  const hex = hexOf(value);
-  const needles = [value, utf8(unpadded), utf8(urlSafe), utf8(hex), utf8(hex.toUpperCase())];
-  return carries({ needles, nodes: 0 }, outcome, 0);
+  const needles = [value, utf8(unpadded), utf8(urlSafe)];
+  return carries({ needles, hex: utf8(hexOf(value)), nodes: 0 }, outcome, 0);
 }

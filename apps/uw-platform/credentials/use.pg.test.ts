@@ -58,8 +58,8 @@ function partner() {
   return { sent, secrets, call };
 }
 
-async function bound(name: string): Promise<string> {
-  const id = await world.created(name, planted);
+async function bound(name: string, value = planted): Promise<string> {
+  const id = await world.created(name, value);
   await bindCredential(world.deps, person('admin'), { credentialId: id, ...send }, traceId);
   return id;
 }
@@ -261,8 +261,29 @@ const leaks: readonly (readonly [string, Leak])[] = [
   ['in hex', (value: string) => ({ digest: hexOf(value) })],
   ['in upper-case hex', (value: string) => ({ digest: hexOf(value).toUpperCase() })],
   ['as a URI component', (value: string) => `?key=${encodeURIComponent(`${value}/`)}`],
+  [
+    'in hex of mixed case',
+    (value: string) => {
+      let letters = 0;
+      const mixed = Array.from(hexOf(value), (digit) =>
+        /[a-f]/.test(digit) && letters++ % 2 === 0 ? digit.toUpperCase() : digit,
+      );
+      return { digest: mixed.join('') };
+    },
+  ],
   ['with every byte escaped', (value: string) => ({ echoed: escapedOf(value) })],
 ];
+
+function containingEncoded(): void {
+  it('answers value_in_outcome when the call hands back a spaced value as a form field', async () => {
+    const spaced = 'uw planted+credential 158/use';
+    const id = await bound('A call that leaks a form field', spaced);
+    const used = await useCredential(world.deps, useOf(agentOf('editor'), id), async (secret) => ({
+      body: new URLSearchParams({ key: exposeSecret(secret) }).toString(),
+    }));
+    expect(used).toEqual({ ok: false, reason: 'value_in_outcome' });
+  });
+}
 
 function containing(): void {
   it('answers connector_failed, with no text, when the call throws the value', async () => {
@@ -322,6 +343,7 @@ describe.skipIf(!testServer)('#158 a connector uses a credential by reference, o
 
   describe('a use where it is bound, by the person the run works for', using);
   describe('a use that is refused never calls out', refusing);
+  describe('a use whose outcome encodes the value is refused', containingEncoded);
   describe('a person who may not act is refused', refusingByPerson);
   describe('a use the facts refuse never calls out', refusingByFacts);
   describe('a key service with no settings refuses', unconfigured);

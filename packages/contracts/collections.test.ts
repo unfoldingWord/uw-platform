@@ -127,6 +127,17 @@ describe('#206 a definition compiles to a row schema at runtime', () => {
       propertyDefinitionSchema.safeParse({ ...phone, classification: 'restricted', rule }).success,
     ).toBe(true);
   });
+
+  it('keeps a title internal, since every reader of a row reads its title', () => {
+    const title = { key: 'name', name: 'Name', source: frontmatter, config: { type: 'title' } };
+    const rule = { steward: null, role: 'editor', owner: false };
+    for (const classification of ['restricted', 'sensitive'] as const) {
+      expect(propertyDefinitionSchema.safeParse({ ...title, classification, rule }).success).toBe(
+        false,
+      );
+    }
+    expect(propertyDefinitionSchema.safeParse(title).success).toBe(true);
+  });
 });
 
 describe('#206 a type change converts each row or reports it', () => {

@@ -203,7 +203,11 @@ export const propertyDefinitionSchema = z
     sourceFits,
     'a stored type reads a frontmatter key or a column, a relation reads links or a column, and the rest are derived',
   )
-  .refine(ruleFits, 'a property narrower than internal declares its rule, and only then');
+  .refine(ruleFits, 'a property narrower than internal declares its rule, and only then')
+  .refine(
+    (value) => value.config.type !== 'title' || value.classification === 'internal',
+    'a title is internal, since every reader of a row reads its title',
+  );
 
 export const collectionDefinitionSchema = z
   .strictObject({

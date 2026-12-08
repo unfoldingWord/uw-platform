@@ -86,12 +86,16 @@ function completeIds(property: PropertyDefinition): SQL {
   return textArray(property.config.options.filter((o) => o.group === 'complete').map((o) => o.id));
 }
 
+function readableLinks(scope: Scope, at: At, relation: string): Linked | null {
+  const through = at.definition.properties.find((p) => p.key === relation);
+  if (through === undefined || inputAccess(scope, at, through) !== 'all') return null;
+  return linkedFrom(scope, at, through);
+}
+
 function rollupExpr(scope: Scope, at: At, property: PropertyDefinition): Expr | null {
   if (property.config.type !== 'rollup') return null;
   const { relation, property: targetKey, function: fn } = property.config.rollup;
-  const through = at.definition.properties.find((p) => p.key === relation);
-  if (through === undefined) return null;
-  const linked = linkedFrom(scope, at, through);
+  const linked = readableLinks(scope, at, relation);
   if (linked === null) return null;
   if (fn === 'count') return number(sql`(SELECT count(*) FROM ${linked.from})`);
   const read = linked.target.properties.find((p) => p.key === targetKey);
