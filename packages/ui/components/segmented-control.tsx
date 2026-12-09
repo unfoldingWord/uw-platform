@@ -39,13 +39,13 @@ export function ChoiceCards(props: {
       <legend class="mb-1 p-0 text-xs font-semibold text-text-3">{props.legend}</legend>
       <div class="grid grid-cols-1 gap-2 md:grid-cols-3">
         {props.choices.map((choice) => (
-          <label class="flex cursor-pointer gap-2 rounded-md border border-line bg-surface p-3 transition-colors motion-reveal hover:border-line-strong has-checked:border-accent has-checked:bg-accent-soft">
+          <label class="flex cursor-pointer items-start gap-2 rounded-md border border-line bg-surface p-3 transition-colors motion-reveal hover:border-line-strong has-checked:border-accent has-checked:bg-accent-soft">
             <input
               type="radio"
               name={props.name}
               value={choice.value}
               checked={choice.value === props.selected}
-              class="mt-1 outline-offset-2 outline-accent-text focus-visible:outline-2"
+              class="mt-1 shrink-0 outline-offset-2 outline-accent-text focus-visible:outline-2"
             />
             <span class="flex min-w-0 flex-col gap-1">
               <span class="text-sm font-semibold text-text">{choice.label}</span>

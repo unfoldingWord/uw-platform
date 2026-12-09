@@ -26,6 +26,7 @@ import { monthBounds } from './collection-calendar.tsx';
 import type { LayoutProps } from './collection-layouts.tsx';
 import type { ScreenKernel } from './frame.tsx';
 import { collectionRowPath, collectionViewPath } from './paths.ts';
+import { idParam } from './params.ts';
 import { personChipsFor } from './person.tsx';
 import { relationChoices, type Found } from './relation-picker.tsx';
 
@@ -115,12 +116,18 @@ function rowHrefOf(stored: StoredCollection, view: SavedView) {
       : collectionRowPath(key, row.id);
 }
 
+type Place = {
+  readonly month: string;
+  readonly cursor: string | null;
+  readonly selected?: string | null;
+};
+
 export async function layoutOf(
   db: Db,
   screen: ScreenKernel,
   stored: StoredCollection,
   view: SavedView,
-  place: { readonly month: string; readonly cursor: string | null },
+  place: Place,
 ) {
   const { actor } = screen.caller;
   const { month, cursor } = place;
@@ -157,6 +164,7 @@ export async function layoutOf(
       rowHref: rowHrefOf(stored, view),
       covers,
       month,
+      selected: place.selected ?? null,
       sums: await sumsOf(db, screen, stored, view, query),
     },
   };
@@ -184,7 +192,11 @@ export async function collectionScene(
   const view = chosenView(views, viewId);
   if (view === undefined) return null;
   if (view === null) return { stored, views, view, layout: null, refusal: null };
-  const place = { month: monthOf(c, screen.at), cursor: cursorOf(c) };
+  const place = {
+    month: monthOf(c, screen.at),
+    cursor: cursorOf(c),
+    selected: idParam(c.req.query('peek')),
+  };
   const shown = await layoutOf(database.db, screen, stored, view, place);
   return { stored, views, view, ...shown };
 }

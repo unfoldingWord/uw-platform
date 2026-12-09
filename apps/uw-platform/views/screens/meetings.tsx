@@ -148,7 +148,7 @@ function Listing(props: { readonly lines: readonly MeetingLine[]; readonly ask: 
   if (props.lines.length === 0) {
     return (
       <EmptyState
-        title="No meetings to show."
+        title="No meetings to show"
         text="No meetings yet. Create one, or watch a calendar in Settings."
       />
     );

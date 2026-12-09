@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { proposeReviewSetCommandSchema, type SuggestedChangeInput } from '@uw/contracts';
-import { Button } from '@uw/ui/components/button.tsx';
+import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
 import { TextAreaField, TextField } from '@uw/ui/components/field.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
@@ -93,9 +93,9 @@ function Proposal(props: { readonly shown: ShownPage; readonly typed: Typed }) {
         hint="Paste a markdown export with CriticMarkup to bring its suggested changes back."
       />
       <FormActions>
-        <a href={pagePath(shown.page.id)} class={pageLink}>
+        <ButtonLink href={pagePath(shown.page.id)} variant="ghost">
           Cancel
-        </a>
+        </ButtonLink>
         <Button type="submit" variant="human">
           Suggest these changes
         </Button>

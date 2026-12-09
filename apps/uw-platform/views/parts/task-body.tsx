@@ -7,6 +7,7 @@ import { CommentItem, CommentList } from '@uw/ui/components/comment-list.tsx';
 import { TextAreaField } from '@uw/ui/components/field.tsx';
 import { ProgressMeter } from '@uw/ui/components/progress-meter.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
+import { FormActions } from '@uw/ui/shapes/form.tsx';
 import { cellLink } from './collection-cells.tsx';
 import { COLLECTIONS_ENDPOINT, EditInPlace, PropertyEditor } from './collection-edit.tsx';
 import { collectionRowPath } from './paths.ts';
@@ -68,6 +69,7 @@ export function Description(props: { readonly scene: TaskScene }) {
         <EditInPlace
           id="description"
           open={false}
+          shown={scene.description.trim() === ''}
           label="Edit description"
           editor={
             <PropertyEditor
@@ -96,7 +98,7 @@ function countOf(count: number): string {
   return count === 1 ? '1 comment' : `${String(count)} comments`;
 }
 
-function Composer(props: { readonly scene: TaskScene }) {
+function Composer(props: { readonly scene: TaskScene; readonly quiet: boolean }) {
   const { row } = props.scene;
   return (
     <PlatformCommandForm
@@ -104,6 +106,7 @@ function Composer(props: { readonly scene: TaskScene }) {
       command="comment_task"
       scope={row.id}
       done="Comment added"
+      stacked
     >
       <input type="hidden" name="taskId" value={row.id} />
       <input type="hidden" name="commentId" value={crypto.randomUUID()} />
@@ -117,9 +120,11 @@ function Composer(props: { readonly scene: TaskScene }) {
           hint="Markdown works here."
         />
       </div>
-      <Button type="submit" variant="primary" size="sm">
-        Comment
-      </Button>
+      <FormActions>
+        <Button type="submit" variant={props.quiet ? 'secondary' : 'primary'}>
+          Comment
+        </Button>
+      </FormActions>
     </PlatformCommandForm>
   );
 }
@@ -153,7 +158,11 @@ function shownCount(scene: TaskScene): string {
   return paged ? `${String(scene.comments.length)} shown` : countOf(scene.comments.length);
 }
 
-export function Comments(props: { readonly scene: TaskScene; readonly reading: Reading }) {
+export function Comments(props: {
+  readonly scene: TaskScene;
+  readonly reading: Reading;
+  readonly quiet?: boolean | undefined;
+}) {
   const { comments } = props.scene;
   return (
     <Section title="Comments" sub={shownCount(props.scene)} headingId="comments" tight>
@@ -171,7 +180,7 @@ export function Comments(props: { readonly scene: TaskScene; readonly reading: R
           ))}
         </CommentList>
       )}
-      <Composer scene={props.scene} />
+      <Composer scene={props.scene} quiet={props.quiet === true} />
     </Section>
   );
 }

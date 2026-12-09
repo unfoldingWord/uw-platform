@@ -198,7 +198,7 @@ export function Routines(props: {
     >
       {rows.length === 0 ? (
         <EmptyState
-          title="No routines on this workflow yet."
+          title="No routines on this workflow yet"
           text="A routine works under one of your own standing permissions."
         />
       ) : (

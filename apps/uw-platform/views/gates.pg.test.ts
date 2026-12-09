@@ -74,8 +74,8 @@ async function onlyDecidable(world: GateWorld): Promise<void> {
   );
   expect(mine.querySelector('main a[href*="/gates/"]')?.getAttribute('href')).toBe(deepLink(world));
   const viewer = await documentOf(world, world.viewerEmail, listPath(world));
-  expect(viewer.querySelector('main [role="note"]')?.textContent).toBe(
-    'Nothing in this workflow is waiting for you to decide.',
+  expect(viewer.querySelector('main [data-empty-state] p')?.textContent).toBe(
+    'Nothing in this workflow is waiting for you to decide',
   );
   await rewriteItem(world.db, world.item.itemId, { riskTier: 'high', riskDomains: ['acl'] });
   const high = await documentOf(world, world.kimEmail, listPath(world));

@@ -199,7 +199,7 @@ async function nothingForTheRest(db: Database): Promise<void> {
     expect(list.status).toBe(200);
     expect(names(list.document)).toEqual([]);
     expect(commands(list.document)).toEqual([]);
-    expect(list.text).toContain('No credentials to show.');
+    expect(list.text).toContain('No credentials to show');
     expect(list.text).not.toContain('Bank export key');
     expect(await screenProblems(list.text)).toEqual([]);
     const detail = await page(app, who.email, credentialPath(finance));

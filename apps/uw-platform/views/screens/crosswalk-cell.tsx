@@ -45,7 +45,7 @@ function EntityTable(props: {
   readonly entities: readonly CellEntity[];
   readonly choices: Choices;
 }) {
-  if (props.entities.length === 0) return <EmptyState title="Nothing is filed here." />;
+  if (props.entities.length === 0) return <EmptyState title="Nothing is filed here" />;
   const columns = [
     { key: 'title', label: 'Title' },
     { key: 'kind', label: 'Kind' },

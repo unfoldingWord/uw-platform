@@ -6,7 +6,7 @@ export type WordPiece = {
 const piece = 'rounded-sm whitespace-pre-wrap';
 const looks = {
   same: 'whitespace-pre-wrap text-text-2',
-  added: `${piece} bg-ok-soft text-ok-text no-underline`,
+  added: `${piece} bg-ok-soft text-ok-text underline underline-offset-2`,
   removed: `${piece} bg-raised text-text-3 line-through`,
 } as const;
 

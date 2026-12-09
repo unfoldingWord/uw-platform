@@ -31,6 +31,11 @@ function ownersOf(line: SuggestedLine, names: Names, personId: string | null): s
     .join(', ');
 }
 
+function Origin(props: { readonly origin: string | null; readonly first: boolean }) {
+  if (props.origin === null) return null;
+  return <span>{props.first ? props.origin : `· ${props.origin}`}</span>;
+}
+
 function Source(props: { readonly line: SuggestedLine }) {
   const { line } = props;
   const origin = line.origin === null ? null : originWords[line.origin];
@@ -53,7 +58,7 @@ function Source(props: { readonly line: SuggestedLine }) {
       {where}
       {at === null ? null : <span>, </span>}
       {at}
-      {origin === null ? null : <span>{`· ${origin}`}</span>}
+      <Origin origin={origin} first={!line.organizer && where === null && at === null} />
     </span>
   );
 }
@@ -182,7 +187,7 @@ export async function suggestedTasksScreen(c: Context<AppEnv>): Promise<Response
     >
       {mine.length === 0 && unassigned.length === 0 ? (
         <EmptyState
-          title="No suggested tasks wait for you."
+          title="No suggested tasks wait for you"
           text="A task filed from a meeting, from chat or by an agent appears here for its owner."
         />
       ) : null}

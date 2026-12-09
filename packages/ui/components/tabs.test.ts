@@ -28,4 +28,16 @@ describe('the tabs', () => {
     expect(tabs[1]?.getAttribute('aria-label')).toBe('Waiting On You, 2 waiting');
     expect(tabs[0]?.getAttribute('aria-current')).toBe('page');
   });
+
+  it('wraps on a phone, so the current tab is never scrolled out of sight', async () => {
+    const tabs = ['Queue', 'Waiting On You', 'Runs', 'Flow', 'Stages', 'Agents'].map((label) => ({
+      label,
+      href: `/${label}`,
+      current: label === 'Agents',
+    }));
+    const document = await dom(jsx(Tabs, { tabs }));
+    const nav = document.querySelector('nav')?.getAttribute('class') ?? '';
+    expect(nav).toContain('flex-wrap');
+    expect(nav).toContain('md:flex-nowrap');
+  });
 });

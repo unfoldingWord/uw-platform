@@ -4,6 +4,18 @@ import { renderMarkdown } from './render.ts';
 const html = (source: string): string => renderMarkdown(source).html;
 
 describe('a page body renders as GitHub-flavoured markdown', () => {
+  it('shows a SKILL.md frontmatter block as YAML code, not as a rule and a heading', () => {
+    const out = html('---\nname: builder\ndescription: Builder builds.\n---\nBuild the item.');
+    expect(out).not.toContain('<hr>');
+    expect(out).not.toMatch(/<h2/);
+    expect(out).toContain('<pre><code class="language-yaml">name: builder');
+    expect(out).toContain('<p>Build the item.</p>');
+  });
+
+  it('keeps a leading rule followed by prose as a rule and a heading', () => {
+    expect(html('---\nNot yaml at all\n---')).toContain('<hr>');
+  });
+
   it('renders headings, emphasis, lists, links and code', () => {
     const out = html('## Rules\n\nUse **strong** passwords.\n\n- one\n- two\n\n`code`');
     expect(out).toContain('<h2 id="rules">Rules</h2>');

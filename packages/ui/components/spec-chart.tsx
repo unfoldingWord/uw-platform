@@ -1,7 +1,7 @@
 import { LegendComponent } from 'echarts/components';
 import { use, type EChartsCoreOption } from 'echarts/core';
 import { raw } from 'hono/html';
-import { forStrictCsp, renderSvg, seriesRoles, tokenColour } from './chart.tsx';
+import { forStrictCsp, readableOnPhone, renderSvg, seriesRoles, tokenColour } from './chart.tsx';
 import { graphOption, type GraphDrawing } from './graph-chart.ts';
 
 use([LegendComponent]);
@@ -137,7 +137,8 @@ function pictureOf(drawing: SpecChartDrawing): Picture {
 
 export function specChartSvg(drawing: SpecChartDrawing): string {
   const { option, width, height } = pictureOf(drawing);
-  const svg = forStrictCsp(renderSvg(option, width, height), drawing.id, drawing.title);
+  const drawn = forStrictCsp(renderSvg(option, width, height), drawing.id, drawing.title);
+  const svg = width >= WIDTH ? readableOnPhone(drawn) : drawn;
   const opened = svg.indexOf('>') + 1;
   const titled = `${svg.slice(0, opened)}<title>${escapeText(drawing.title)}</title>${svg.slice(opened)}`;
   return titled.replace(/<\/svg>$/, `${noteLines(drawing, height)}</svg>`);

@@ -140,7 +140,7 @@ export async function meetingLinksScreen(c: Context<AppEnv>): Promise<Response> 
     >
       {links.length === 0 ? (
         <EmptyState
-          title="Nothing to review."
+          title="Nothing to review"
           text="Sure links are applied on their own, with the reason on the meeting."
           action={
             <ButtonLink href={meetingsPath()} variant="ghost">

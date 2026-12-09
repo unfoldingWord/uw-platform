@@ -1,6 +1,8 @@
 import type { Context } from 'hono';
 import type { Harness } from '@uw/contracts';
 import type { DelegatedMergeList } from '@uw/harness';
+import { ButtonLink } from '@uw/ui/components/button.tsx';
+import { EmptyState } from '@uw/ui/components/empty-state.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { SidePanel } from '@uw/ui/components/side-panel.tsx';
 import { ListShape } from '@uw/ui/shapes/list.tsx';
@@ -22,7 +24,7 @@ import { notFound } from './not-found.tsx';
 
 const REFRESH_EVERY_MS = 60_000;
 const eyebrow = 'A person decides · an agent cannot advance these';
-const empty = 'Nothing in this workflow is waiting for you to decide.';
+const empty = 'Nothing in this workflow is waiting for you to decide';
 
 type Body = {
   readonly shown: readonly Shown[];
@@ -66,8 +68,19 @@ function Peek(props: { readonly shown: Shown | undefined }) {
   );
 }
 
-function Empty(props: { readonly capped: boolean }) {
-  return <Note>{props.capped ? workflowCapNote : empty}</Note>;
+function Empty(props: { readonly capped: boolean; readonly harnessId: string }) {
+  if (props.capped) return <Note>{workflowCapNote}</Note>;
+  return (
+    <EmptyState
+      title={empty}
+      text="A gate that holds an item for your decision appears here."
+      action={
+        <ButtonLink href={queuePath(props.harnessId)} variant="secondary">
+          Open the queue
+        </ButtonLink>
+      }
+    />
+  );
 }
 
 function WaitingBody(props: Body) {
@@ -84,7 +97,7 @@ function WaitingBody(props: Body) {
   return (
     <ListShape head={head} peek={opened === undefined ? undefined : <Peek shown={opened} />}>
       {shown.length === 0 ? (
-        <Empty capped={capped} />
+        <Empty capped={capped} harnessId={shadow.harness.id} />
       ) : (
         <>
           {capped ? <Note>{workflowCapNote}</Note> : null}

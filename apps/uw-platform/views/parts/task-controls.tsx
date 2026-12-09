@@ -43,7 +43,9 @@ export function RowCheck(props: {
   const { row } = props;
   const done = FINISHED.has(row.status);
   const title = row.title === '' ? 'Untitled' : row.title;
-  if (!row.writable) return <TaskMark done={done} suggested={row.status === 'suggested'} />;
+  if (!row.writable) {
+    return <TaskMark done={done} suggested={row.status === 'suggested'} large={props.large} />;
+  }
   return (
     <PlatformCommandForm
       endpoint={COLLECTIONS_ENDPOINT}

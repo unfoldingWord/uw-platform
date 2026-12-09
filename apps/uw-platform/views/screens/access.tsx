@@ -45,13 +45,13 @@ const grantColumns = [
   { key: 'scope', label: 'Scope' },
   { key: 'status', label: 'Status' },
   { key: 'by', label: 'Granted by' },
-  { key: 'on', label: 'Granted' },
-  { key: 'ends', label: 'Ends' },
+  { key: 'on', label: 'Granted', date: true },
+  { key: 'ends', label: 'Ends', date: true },
   { key: 'revoke', label: 'Revoke' },
 ];
 
 const historyColumns = [
-  { key: 'at', label: 'When' },
+  { key: 'at', label: 'When', date: true },
   { key: 'actor', label: 'Who' },
   { key: 'action', label: 'Change' },
   { key: 'person', label: 'For' },
@@ -90,7 +90,7 @@ function Waiting(props: { readonly view: AccessView }) {
     <Section title="Waiting for access" sub="Signed in, with nothing they can reach yet" flush>
       {view.waiting.length === 0 ? (
         <EmptyState
-          title="Nobody is waiting."
+          title="Nobody is waiting"
           text="People who sign in with no grant appear here."
         />
       ) : (
@@ -128,7 +128,7 @@ function Holders(props: { readonly view: AccessView; readonly filter: AccessFilt
     <Section title="Who has access" sub="Live grants you can see">
       <FilterForm view={view} filter={props.filter} />
       {view.holders.length === 0 ? (
-        <EmptyState title="No grants to show." text="Change the scope or person to see more." />
+        <EmptyState title="No grants to show" text="Change the scope or person to see more." />
       ) : (
         <Table
           caption="Who has access"
@@ -146,7 +146,7 @@ function History(props: { readonly view: AccessView }) {
   return (
     <Section title="History" sub="Who changed what, newest first" flush>
       {history.length === 0 ? (
-        <EmptyState title="No changes recorded." />
+        <EmptyState title="No changes recorded" />
       ) : (
         <Table
           caption="Access history"

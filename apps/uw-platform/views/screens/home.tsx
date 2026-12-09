@@ -216,7 +216,7 @@ function WaitingSection(props: {
       ))}
       {count === 0 && props.notes.length === 0 ? (
         <EmptyState
-          title="Nothing is waiting on you right now."
+          title="Nothing is waiting on you right now"
           text="Items a stage holds for your decision will appear here."
         />
       ) : null}

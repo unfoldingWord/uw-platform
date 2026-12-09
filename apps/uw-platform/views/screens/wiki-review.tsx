@@ -59,7 +59,7 @@ export async function wikiReviewScreen(c: Context<AppEnv>): Promise<Response> {
     <ListShape
       head={{
         eyebrow: pageNames.wiki,
-        title: 'Needs review',
+        title: pageNames.wikiReview,
         lede: 'Pages whose verification has lapsed, oldest first. Read the page, correct it, then verify it again from its manage screen.',
       }}
     >
