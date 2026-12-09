@@ -281,7 +281,7 @@ describe('the two Access applications must carry different audiences', () => {
   });
 });
 
-describe('OF-4 the verified identity carries when its session began', () => {
+describe('OF-7 the verified identity carries when its session began', () => {
   const config = {
     teamDomain: fixtureAccessEnv.ACCESS_TEAM_DOMAIN,
     audience: fixtureAccessEnv.ACCESS_AUD,

@@ -189,7 +189,7 @@ describe.skipIf(!testServer)(
     it('OF-11 erases one person’s copy before another person signed in on the same browser gets theirs', () =>
       withAppDatabase(anotherPersonGetsNoneOfTheCopy));
 
-    it('OF-7 keeps the person directory when interest in its area lapses but the grant stays', () =>
+    it('OF-4 keeps the person directory when interest in its area lapses but the grant stays', () =>
       withAppDatabase(lapsedInterestKeepsTheDirectory));
 
     it('OF-7 stops a revoked copy for good while the person’s other copy keeps syncing', () =>
