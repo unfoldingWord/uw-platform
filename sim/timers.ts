@@ -1,5 +1,5 @@
 import { type Identity, type Principal } from '@uw/contracts';
-import { timed, type Caller, type KernelOutcome } from '@uw/harness';
+import { timed, type Caller } from '@uw/harness';
 import {
   createSimHarness,
   readSpend,
@@ -74,8 +74,4 @@ export function evidenceOf(
   name: string,
 ): readonly unknown[] {
   return events.filter((event) => event.name === name).map((event) => event.evidence);
-}
-
-export function accepted<T>(outcome: KernelOutcome<T>): T {
-  return value(outcome);
 }
