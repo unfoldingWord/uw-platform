@@ -1,0 +1,67 @@
+import type { RowOf } from '@uw/sync-client/store';
+import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
+import { OfflineCommandForm } from '@uw/ui/components/command-form.tsx';
+import { TextAreaField, TextField } from '@uw/ui/components/field.tsx';
+import { Note } from '@uw/ui/components/note.tsx';
+import { FormActions, FormShape } from '@uw/ui/shapes/form.tsx';
+import type { ScreenContext, Shown } from './context.ts';
+import { missingScreen } from './page.tsx';
+import { offlinePaths, PAGES_ENDPOINT, pageEditPath, pagePath } from './paths.ts';
+
+function pageEditBody(page: RowOf<'pages'>) {
+  return (
+    <FormShape
+      head={{
+        title: `Edit ${page.title}`,
+        lede: 'Saved on this device and sent when you are back online.',
+      }}
+    >
+      <Note>Offline, a page is edited as plain markdown. The live editor needs a connection.</Note>
+      <OfflineCommandForm
+        command="update_page"
+        endpoint={PAGES_ENDPOINT}
+        scope={page.id}
+        go={pagePath(page.id)}
+      >
+        <input type="hidden" name="pageId" value={page.id} />
+        <TextField
+          name="title"
+          label="Title"
+          scope={page.id}
+          value={page.title}
+          maxLength={200}
+          required
+        />
+        <TextAreaField
+          name="bodyMd"
+          label="Body"
+          scope={page.id}
+          value={page.bodyMd}
+          maxLength={1_000_000}
+          rows={20}
+        />
+        <FormActions>
+          <ButtonLink href={pagePath(page.id)}>Cancel</ButtonLink>
+          <Button type="submit" variant="primary">
+            Save on this device
+          </Button>
+        </FormActions>
+      </OfflineCommandForm>
+    </FormShape>
+  );
+}
+
+export async function pageEditScreen(
+  context: ScreenContext,
+  params: ReadonlyMap<string, string>,
+): Promise<Shown> {
+  const page = await context.store.getRow('pages', params.get('id') ?? '');
+  if (page === null) return missingScreen('This page is not on this device', offlinePaths.wiki);
+  const body = pageEditBody(page);
+  const crumbs = [
+    { label: 'Pages', href: offlinePaths.wiki },
+    { label: page.title, href: pagePath(page.id) },
+    { label: 'Edit' },
+  ];
+  return { title: `Edit ${page.title}`, current: pageEditPath(page.id), crumbs, body };
+}

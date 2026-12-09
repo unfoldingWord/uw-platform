@@ -13,7 +13,7 @@ export type Frame = {
   readonly person: Person | null;
   readonly logOut: LogOutLink;
   readonly waiting: number;
-  readonly status: Status;
+  readonly status: Status | null;
   readonly wordmarkPath: string;
 };
 

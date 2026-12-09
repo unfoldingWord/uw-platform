@@ -4,6 +4,7 @@ import {
   impure,
   harnessMayImport,
   contractsMayImport,
+  syncClientMayImport,
   testFile,
   portContracts,
   simMayImport,
@@ -47,6 +48,22 @@ export const layerRules = [
     '^packages/core/',
     '^(apps|sim|packages/(db|harness|ui))/',
   ),
+  {
+    name: 'sync-client-imports-contracts-only',
+    comment:
+      'packages/sync-client is host-agnostic: it imports packages/contracts, zod, diff and idb and nothing else.',
+    severity: 'error',
+    from: { path: '^packages/sync-client/', pathNot: testFile },
+    to: { pathNot: syncClientMayImport },
+  },
+  {
+    name: 'sync-client-tests-import-the-client-vitest-and-fake-indexeddb-only',
+    comment:
+      'A packages/sync-client test imports what the client may, plus Vitest and fake-indexeddb.',
+    severity: 'error',
+    from: { path: `^packages/sync-client/.*${testFile}` },
+    to: { pathNot: [...syncClientMayImport, npm('vitest'), npm('fake-indexeddb')] },
+  },
   forbidden(
     'db-imports-contracts-and-core',
     'packages/db imports nothing from apps, the kernel, the sim or the ui.',

@@ -26,6 +26,7 @@ import { commsRoutes, commsScreenRoutes } from './comms/routes.ts';
 import { mountKnowledgeBase } from './pages/routes.ts';
 import { mountExports } from './pdf/routes.ts';
 import { storyRoutes, storyScreenRoutes } from './stories/routes.ts';
+import { syncRoutes } from './sync/routes.ts';
 import { requestLogger } from './request-logger.ts';
 import { viewRoutes } from './views/routes.tsx';
 import { notFound } from './views/screens/not-found.tsx';
@@ -50,6 +51,7 @@ function mountContent(app: Hono<AppEnv>, deps: AppDeps): void {
 function mountPersonCommands(app: Hono<AppEnv>, deps: AppDeps): void {
   app.route('/api/acl', aclRoutes());
   app.route('/api/assistant', assistantRoutes(deps.fetch));
+  app.route('/api/sync', syncRoutes());
 }
 
 export function createApp(

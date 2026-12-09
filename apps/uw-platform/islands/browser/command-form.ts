@@ -85,6 +85,8 @@ export const OUTCOME_TEXT: Readonly<Record<string, string>> = {
   remove_staff_allocation: 'Removed. Reload to redraw the charts.',
 };
 
+export const QUEUED_TEXT = 'Saved on this device. It is sent when you are back online.';
+
 const outcomes: ReadonlyMap<string, string> = new Map(Object.entries(OUTCOME_TEXT));
 type Control = Element & { readonly value: string; readonly checked?: boolean };
 
@@ -161,7 +163,7 @@ export async function answerOf(response: Response): Promise<{ status: string; re
   const read = new Map(Object.entries(body));
   const status = read.get('status');
   const reason = read.get('reason');
-  if (status === 'accepted') return { status, reason: '' };
+  if (status === 'accepted' || status === 'queued') return { status, reason: '' };
   return { status: 'error', reason: typeof reason === 'string' ? reason : 'internal_error' };
 }
 
@@ -172,11 +174,32 @@ function endpointOf(form: HTMLFormElement): string {
   return `/api/harness/${encodeURIComponent(harness)}/commands`;
 }
 
-async function send(form: HTMLFormElement, command: string, deps: CommandDeps): Promise<boolean> {
+type Sent = 'accepted' | 'queued' | 'refused';
+
+function shown(
+  form: HTMLFormElement,
+  command: string,
+  answer: { status: string; reason: string },
+): Sent {
+  if (answer.status === 'queued') {
+    setOutcome(form, QUEUED_TEXT);
+    return 'queued';
+  }
+  if (answer.status !== 'accepted') {
+    setOutcome(form, reasonText(answer.reason));
+    return 'refused';
+  }
+  const done = form.getAttribute('data-done') ?? outcomes.get(command) ?? '';
+  setOutcome(form, done);
+  keepOutcome(form, done);
+  return 'accepted';
+}
+
+async function send(form: HTMLFormElement, command: string, deps: CommandDeps): Promise<Sent> {
   const body = commandBody(command, formFields(form), deps.uuid());
   if (body === null) {
     setOutcome(form, reasonText('malformed_command'));
-    return false;
+    return 'refused';
   }
   const response = await deps
     .fetch(`${endpointOf(form)}/${encodeURIComponent(command)}`, {
@@ -187,11 +210,7 @@ async function send(form: HTMLFormElement, command: string, deps: CommandDeps): 
     .catch(() => null);
   const answer =
     response === null ? { status: 'error', reason: 'internal_error' } : await answerOf(response);
-  const accepted = answer.status === 'accepted';
-  const done = form.getAttribute('data-done') ?? outcomes.get(command) ?? '';
-  setOutcome(form, accepted ? done : reasonText(answer.reason));
-  if (accepted) keepOutcome(form, done);
-  return accepted;
+  return shown(form, command, answer);
 }
 
 async function onSubmit(event: SubmitEvent, deps: CommandDeps): Promise<void> {
@@ -204,9 +223,9 @@ async function onSubmit(event: SubmitEvent, deps: CommandDeps): Promise<void> {
   if (command === null) return;
   const quieted = goBusy(form);
   keepOutcome(form, '');
-  const accepted = await send(form, command, deps);
-  settle(form, quieted, accepted);
-  if (accepted) deps.afterAccepted();
+  const sent = await send(form, command, deps);
+  settle(form, quieted, sent !== 'refused');
+  if (sent === 'accepted') deps.afterAccepted();
 }
 
 function markDirty(event: Event): void {

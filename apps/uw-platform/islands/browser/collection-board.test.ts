@@ -93,3 +93,22 @@ describe('#206 dragging a card onto a board column', () => {
     movesTheDroppedRow,
   );
 });
+
+describe('OF a card move answered queued', () => {
+  it('says it is saved on this device and does not refresh', async () => {
+    const { dom, document } = boardPage();
+    let refreshed = 0;
+    wireBoards(document, {
+      fetch: () => Promise.resolve(Response.json({ status: 'queued' }, { status: 202 })),
+      uuid: () => '00000000-0000-4000-8000-000000000001',
+      afterAccepted: () => (refreshed += 1),
+    });
+    document.querySelector('[data-group]')?.dispatchEvent(dropped(dom, { [ROW_TYPE]: 'r1' }));
+    await tick();
+    await tick();
+    expect(document.querySelector('[data-board-outcome]')?.textContent).toBe(
+      'Saved on this device. It is sent when you are back online.',
+    );
+    expect(refreshed).toBe(0);
+  });
+});

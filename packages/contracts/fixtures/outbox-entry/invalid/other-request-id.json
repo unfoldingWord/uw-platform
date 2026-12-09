@@ -1,0 +1,14 @@
+{
+  "id": "00000000-0000-4000-8000-00000000000a",
+  "endpoint": "/api/collections/commands",
+  "command": "set_property",
+  "body": {
+    "requestId": "00000000-0000-4000-8000-00000000000e"
+  },
+  "base": {
+    "kind": "none"
+  },
+  "recordedAt": "2026-12-08T09:00:00.000Z",
+  "state": "waiting",
+  "held": null
+}

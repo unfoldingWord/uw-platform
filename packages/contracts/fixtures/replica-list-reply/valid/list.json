@@ -1,0 +1,14 @@
+{
+  "replicas": [
+    {
+      "id": "00000000-0000-4000-8000-00000000000b",
+      "platform": "browser",
+      "label": "Chrome on a laptop",
+      "createdAt": "2026-12-08T09:00:00.000Z",
+      "lastPulledAt": "2026-12-08T09:00:00.000Z",
+      "sealedAt": null,
+      "revokedAt": null,
+      "areas": ["10-19"]
+    }
+  ]
+}

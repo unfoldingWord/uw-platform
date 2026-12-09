@@ -107,6 +107,7 @@ const written = new Map<string, { areaRank: number | null; owner: boolean; orgAd
   ['person_audit', { areaRank: null, owner: true }],
   ['service_tokens', { areaRank: null, owner: true }],
   ['push_subscriptions', { areaRank: null, owner: true }],
+  ['replicas', { areaRank: null, owner: true }],
   ['delegations', { areaRank: 1, owner: true }],
   ['routines', { areaRank: 1, owner: true }],
   ['gate_decisions', { areaRank: 1, owner: false }],

@@ -628,7 +628,7 @@ This number was used and withdrawn. It is not reused.
 
 ## 0033 A platform module queries Postgres directly, in its own data files
 
-*2026-11-25. Amends 0001.*
+*2026-11-25. Amends 0001. Changed by 0065.*
 
 **Decision.** Only the workflow kernel reaches Postgres through a port. A platform module under `apps/` uses Drizzle directly, and only in its own data files: a file imports Drizzle or the schema only inside a module that declares the tables it owns, and never in a route or handler file, a component, a view, an island or any file that imports Hono. Other code calls the module's functions. A module writes only the tables it owns and may read another module's tables in a join. `tools/architecture/data-files.test.ts` holds this.
 
@@ -643,7 +643,9 @@ This number was used and withdrawn. It is not reused.
 - Leaving the rule and recording each file as an exception. Nothing stopped the next file.
 - Refusing reads of another module's tables. Collections, the crosswalk and pages join across modules today, and splitting those joins would move work from the database into the Worker.
 
-**Consequences.** The per-file exceptions for Rule 2 and Postgres are removed from `docs/exceptions.md`. If the offline app is built on a store other than Postgres, the modules that work offline need a port then, and this decision is reopened for those modules.
+**Consequences.** The per-file exceptions for Rule 2 and Postgres are removed from `docs/exceptions.md`. The offline replica does not reopen this decision (ADR 0065): no platform module runs in the browser. What a replica may hold is read on the server by sync sources in `apps/uw-platform/sync/`, which query Postgres like any other module, and the browser holds the result in its own store behind `ReplicaStore` in `packages/sync-client`, which is the client's data and not a module's. A port is needed only if a platform module itself has to run against a store other than Postgres.
+
+**Changes / changed by.** 0065 answers the question this entry left open for offline: the offline reads live in sync sources on the server, so no port is added.
 
 ---
 
@@ -1500,6 +1502,38 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Consequences.** The contract takes 15.28.0 for `review_unreadable` (as a run failure and a hand-off reason) and `reviewReportSchema`, and migration 0107 widens the run failure check. `refusedByEngine` becomes `waitingOnPerson`, which holds after either hand-off failure until a person acts. Home names the hand-off reason. `review_withheld` remains for the kernel's own cases, such as a run with no pull request to review.
 
+## 0065 Offline: the browser is the first replica
+
+*2026-12-08. #196. Changes 0033 and P32.*
+
+**Decision.** The installable web app is the first replica. Its service worker keeps a copy of what its person may hold offline in IndexedDB, draws offline screens from it, records commands made offline and sends them on reconnect. The sync logic is a host-agnostic package, `packages/sync-client`, so a later desktop app can reuse it; which desktop host that will be is not decided here. Everything sits behind `OFFLINE_SYNC`, which is on in staging and off in production.
+
+- **Server.** `apps/uw-platform/sync/` owns `replicas` and `sync_changes`. Triggers on the eight sync tables write one change row per changed row (table, key, area) in commit order. A pull delivers only change rows from transactions older than the snapshot's xmin, so a transaction in flight during a pull is delivered by a later one. It never ships a change's payload: it re-reads each changed key through the table's sync source, which applies the owner module's read rules for that reader at that instant, and a key that does not come back is a delete.
+- **What a browser holds.** What may leave the server is the sync manifest, generated from the declarations; anything `never`, `restricted` or `sensitive` is out. Within it, pages, tasks and their comments are held for the areas the person's browsing shows (page views in the last 30 days, favourite pages, open tasks they made or are assigned to), within what they may read, at most 20 areas, and never a sensitive area (`60-69`, `70-79`). Collections, their properties and the area categories are held in every area the person may read but the sensitive ones, and people's names are held by anyone who may read the directory. Every browser syncs, with no opt-in step.
+- **Sensitive data never goes to a browser.** No sensitive area is held, and a property classified `sensitive` is dropped from frontmatter, task fields and collection properties. The per-device sensitive opt-in waits for the desktop app.
+- **Ageing.** People's names (`cache_readonly`) are hidden 7 days after the last sync. A replica that has not synced for 30 days is sealed, and a sealed browser replica is erased, unsent changes included; from day 25 the person is warned. A replica that last pulled more than 35 days ago, when the change log no longer reaches back, is told to start again.
+- **Conflicts.** A change made offline is sent on reconnect when it does not conflict. A conflict is both sides changing the same thing since the copy was taken: a page's title or body changed on both sides to different values, or a task property set on both sides to different values. A page conflict is held on the reconnect review with a word diff and a merge proposal (a three-way patch), which the person saves or discards; nothing is saved silently.
+- **Offline screens.** Pages are edited in a plain markdown text area, not the collaborative editor; live drafts stay online. A collection shows every row with its properties offline, not its saved views, and says that saved views need a connection.
+
+**Why.**
+- **The browser is the replica people already have.** Field staff open the installed web app today. A service worker and IndexedDB give them offline reading and capture without a second app to install, sign or update.
+- **The server decides what leaves it.** Re-reading through the owner's rules means a replica gets exactly what that person may read now, so a revoked grant or a newly withheld property takes effect on the next pull, and no read rule is copied into a client that could be altered.
+- **An xid watermark loses nothing.** Ordering by sequence alone would skip a row whose transaction committed after a later one was read.
+- **Interest bounds the copy.** Holding every readable area would put most of the wiki on every phone. Browsing is the best signal of what a person needs in the field, and it needs no settings screen.
+- **Erasing is the only seal a browser can keep.** A browser cannot lock its own storage, so a replica past its limit deletes itself rather than keep current data on a lost device.
+- **A reviewed merge, not a silent one.** Page versions refuse a stale save, so a page edited on both sides must be resolved by a person; edits that touch different things need no one.
+
+**Rejected.**
+- Caching HTML in the service worker. A cached page shows what a person could read when it was cached, not now, and cannot be purged by area.
+- PGlite in the browser. It would ship the server's schema and a database engine to every phone to answer reads the sync sources already answer.
+- Sending every row and filtering in the client. A client that can be altered would then hold what it may not show.
+- Shipping change payloads in the log. The log would hold copies of content, and a payload written under one reader's rules would be wrong for another.
+- A desktop app (Tauri) first. It needs packaging, signing and an update channel before anyone works offline; the browser needs none.
+- Collaborative drafts offline (a CRDT on the replica). The draft hub is per page version and online; merging a CRDT history into versions refused as stale needs its own design.
+- An opt-in per browser. The owner ruled that every browser syncs.
+
+**Consequences.** 0033 needs no port: the offline reads live in sync sources on the server. P32 changes: the service worker keeps the replica and still never caches HTML. The contract takes 15.33.0 for the sync schemas, and migration 0113 adds the tables and triggers. A desktop host reuses `packages/sync-client` with its own store. Open question 8 (a native phone app) stays open.
+
 # Part 2. Workflow design decisions
 
 The shorter decisions of the workflow module (the "harness" in code), under their original ids. An id that a Part 1 entry now states in full points there. Entries that only narrated the order of the first builds were dropped.
@@ -1568,7 +1602,7 @@ Also settled in the first design's review: the scout pass is the first step insi
 | P29 | Builder's hosted model is the persona page's `model` field. For `high` items the first reviewer reads for correctness and the second for security. |
 | P30 | `assumed` and `inferred` learnings get a default review date after their `as_of`. A contradiction is detected by `supersedes` alone. |
 | P31 | Each stage's bracket is a column on the stage row. Reorder is a menu action with drag-and-drop as an addition, and the keyboard way always exists. The play-by-play is paged. A gate the person cannot decide for lack of a domain grant is not shown to them. |
-| P32 | The service worker caches the shell only and holds no workflow data. The tested phone width is fixed. |
+| P32 | The service worker caches the shell and never caches HTML. It holds no workflow data. With offline sync on, it also keeps the browser replica of pages, tasks and collections in IndexedDB and draws offline screens from it (changed by 0065). The tested phone width is fixed. |
 | P34 | The engine seam's loop has a turn cap. A tool error is returned to the model as the tool result. |
 
 Dropped: P33 (per-pull-request databases on a database vendor no longer used), the part of P35 about a requirement-trace gate that was removed on 2026-11-12, and the open-question rows about a phone app and seat prices that D2 and 0006 now answer.

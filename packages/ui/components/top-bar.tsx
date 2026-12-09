@@ -3,6 +3,7 @@ import { safeHref } from './href.ts';
 import { Icon } from './icon.tsx';
 import { QuickSwitcherButton } from './quick-switcher.tsx';
 import { StatusDot, type Status } from './status-bar.tsx';
+import { SyncStatus } from './sync-status.tsx';
 import type { TabLink } from './tabs.tsx';
 
 export type Crumb = { readonly label: string; readonly href?: string };
@@ -86,7 +87,7 @@ export function TopBar(props: {
   readonly code?: string | undefined;
   readonly crumbs: readonly Crumb[];
   readonly actions?: Child | undefined;
-  readonly status: Status;
+  readonly status: Status | null;
 }) {
   return (
     <header
@@ -95,8 +96,9 @@ export function TopBar(props: {
     >
       <Crumbs code={props.code} crumbs={props.crumbs} />
       <div class="ml-auto flex flex-wrap items-center gap-2">
+        <SyncStatus />
         {props.actions}
-        <StatusDot status={props.status} />
+        {props.status === null ? null : <StatusDot status={props.status} />}
         <QuickSwitcherButton />
         <Search />
       </div>

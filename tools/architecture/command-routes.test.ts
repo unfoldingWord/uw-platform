@@ -30,6 +30,7 @@ const routeFiles = [
   'apps/uw-platform/health/routes.tsx',
   'apps/uw-platform/auth/me.ts',
   'apps/uw-platform/notify/routes.ts',
+  'apps/uw-platform/sync/routes.ts',
   'apps/uw-platform/assets/routes.ts',
   viewRoutes,
 ];

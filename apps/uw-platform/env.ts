@@ -219,6 +219,7 @@ export type Bindings = {
   PAGE_DRAFT?: DraftNamespace;
   PDF_EXPORT?: PdfExportBinding;
   OPENROUTER_API_KEY?: string;
+  OFFLINE_SYNC?: string;
   REVIEWER_CODEX_GITHUB_APP_ID?: string;
   REVIEWER_CODEX_GITHUB_APP_INSTALLATION_ID?: string;
   REVIEWER_CODEX_GITHUB_APP_PRIVATE_KEY?: string;
@@ -250,4 +251,8 @@ export function commitOf(env: Bindings): string {
 
 export function environmentOf(env: Bindings): string {
   return env.ENVIRONMENT ?? 'local';
+}
+
+export function offlineSyncOn(env: Bindings): boolean {
+  return env.OFFLINE_SYNC === 'on';
 }

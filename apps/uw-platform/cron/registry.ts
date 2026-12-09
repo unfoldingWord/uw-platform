@@ -8,6 +8,7 @@ import { expireMeasureRawJob } from './measures.ts';
 import { minuteJob } from './minute.ts';
 import { expirePdfExportsJob } from './pdf-expiry.ts';
 import { pruneRequestsJob } from './request-retention.ts';
+import { pruneSyncJob } from './sync-retention.ts';
 import { workspaceSuspensionsJob } from './workspace-suspensions.ts';
 
 export const GITHUB_SWEEP_CRON = '17 3 * * *';
@@ -16,6 +17,7 @@ export const WORKSPACE_SUSPENSIONS_CRON = '41 * * * *';
 
 const nightlyJob: CronJob = async (env, deps) => {
   await pruneRequestsJob(env, deps);
+  await pruneSyncJob(env, deps);
   await expirePdfExportsJob(env, deps);
   await expireMeasureRawJob(env, deps);
   await sweepGitHubJob(env, deps);

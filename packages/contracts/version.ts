@@ -1,4 +1,4 @@
-export const CONTRACT_VERSION = '15.32.0';
+export const CONTRACT_VERSION = '15.33.0';
 
 export function assertLiveContractVersion(pinned: string): void {
   if (pinned !== CONTRACT_VERSION) {

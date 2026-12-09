@@ -1275,32 +1275,51 @@ Issue: #254. Rules: ADR 0057, ADR 0058, ADR 0059, ADR 0060, ADR 0061, ADR 0062.
 
 ### Desktop & Offline
 
-An installable desktop app for people who want a local, offline-capable workspace. Field staff in low-connectivity countries are the driving case.
+People keep working where the connection is poor or gone. Field staff in low-connectivity countries are the driving case. The installable web app is the first replica: it keeps a local copy and works offline in the browser (ADR 0065). An installable desktop app, with an optional folder of markdown files, is planned and reuses the same sync client.
 
-- **A local replica, scoped to what offline makes sense for.** Pages and tasks sync to the device. Directory, project and calendar read models are cached read-only. **Ledger, gift and CRM data never sync**: money data does not belong on laptops in sensitive countries, and those screens need a connection.
-- **Selective sync** by area. Access applies at sync time: a device replicates only what its person can read, and a revoked grant purges that area on the next connect.
+- **A local replica, scoped to what offline makes sense for.** A replica holds pages, tasks and their comments, collections with their properties, the area categories, and people's names. Directory, project and calendar read models are to be cached read-only. **Ledger, gift and CRM data never sync**: money data does not belong on laptops in sensitive countries, and those screens need a connection.
+- **The copy follows the person.** Every browser syncs, with no step to turn it on. It holds pages and tasks from the areas of the pages its person viewed in the last 30 days, their favourite pages and their open tasks, at most 20 areas. Collections and categories come from every area they may read.
+- **Access applies at every sync.** A replica holds only what its person can read now, and a revoked grant purges that area on the next sync.
 - **The sync protocol sends only what the schema allows** (section 2.4). A `never` row is not filtered by a client that could be altered; it is never sent.
-- **Devices are registered.** A replica that has not reconnected within its limit, 30 days by default, seals itself, so a lost laptop stops holding current data even if nobody reports it. Disk encryption is a precondition for registering.
-- **Sensitive field records are excluded by default**, with an area admin's opt-in per device that is audited and expires. The quarterly access review lists every device holding one.
-- **Honest offline screens.** A screen backed by `never` data shows "requires connectivity" when offline. It never shows an empty table or a stale number: a stale trial balance is worse than none.
-- **A real markdown folder, optionally.** The app can keep a synced vault of plain markdown files, one per page, so Obsidian, Claude Code or any local tool can read and edit the corpus, with edits fed back. Agents can then work fully offline against local files.
-- **Offline capture.** Tasks can be created and edited offline. A draft of anything can be written offline as a page; submitting stays online-only.
-- A reconnect after offline work produces a reviewable diff, not a mystery merge.
-- The web app is installable and receives push notifications; it gains the same offline client later, sharing the code.
+- **Replicas are registered.** Each browser that syncs is a registered replica, which its person can revoke, and an org admin can revoke anyone's. A replica that has not synced for 30 days is erased, unsent changes included, so a lost phone or laptop stops holding current data even if nobody reports it. The person is warned from day 25. People's names are hidden 7 days after the last sync. A desktop replica will need disk encryption before it registers.
+- **Sensitive field records never reach a browser.** No area in `60-79` is held, and a property classified sensitive is left out. An area admin's opt-in per device, audited and expiring, is planned for the desktop app, and the quarterly access review will list every device holding one.
+- **Honest offline screens.** Offline, the app shows its home, the wiki, pages, collections and tasks from the replica. Any other screen says it needs a connection, and a screen backed by `never` data shows "requires connectivity". It never shows an empty table or a stale number: a stale trial balance is worse than none. A collection shows every row with its properties, but not its saved views, and says so.
+- **Offline capture.** Offline, a person can edit a page in a plain markdown text area, write a new page as a draft, comment on a page, and create, edit and comment on tasks. Live shared drafts stay online. Each change is kept on the device and sent when the connection returns; submitting stays online-only.
+- **A reconnect review, not a mystery merge.** A change that does not conflict is sent automatically. A conflict is the same page's title or body, or the same task property, changed on both sides to different values. It waits on the reconnect review, which shows what changed on each side and a proposed merge for the person to save or discard. Nothing is merged silently.
+- **One line of status.** The top bar says whether the copy is up to date, syncing, offline with changes waiting, holding changes that need the person, signed out, or how soon an unsynced copy will be erased.
+- **A real markdown folder, optionally, on the desktop.** The desktop app can keep a synced vault of plain markdown files, one per page, so Obsidian, Claude Code or any local tool can read and edit the corpus, with edits fed back. Agents can then work fully offline against local files.
+- **Not built:** the desktop app and its markdown folder; the sensitive opt-in per device; a screen that lists a person's replicas (the sync API lists and revokes them).
 
 Offline eligibility by kind of data:
 
 | Data | Classification | Offline |
 |---|---|---|
 | Wiki, runbooks, templates, charters, decisions, learnings, skills, tasks, drafts | internal | `sync` |
+| Collections and their properties, and the area categories | internal | `sync`; read-only offline |
+| People's names, for assignees and authors | internal | `cache_readonly`; hidden 7 days after the last sync |
 | Directory, project and program read models | internal | `cache_readonly` |
 | Ledger, budgets, funds, contracts, work orders, expenses | restricted (`20-29`) | `never` |
 | Contacts, gifts, soft credits, giving history, donor notes | restricted (`40-49`) | `never` |
-| Sensitive engagements and field organizations in protected countries | sensitive (`60-79`) | `never` by default; per-device opt-in with an expiry |
+| Sensitive engagements and field organizations in protected countries | sensitive (`60-79`) | `never` in a browser; a per-device opt-in with an expiry is planned for the desktop app |
 | Story Bank entries: impact stories, their levels, consent records, file levels, expressions and uses | per story; consent records restricted | `never` as built; an `internal` story may sync once the manifest can read a story's level |
 | Credentials, security incidents, access grants, audit logs | restricted or sensitive | `never` |
 
-Issue: #196 (sync manifest and offline).
+**Requirements (OF)**
+
+| ID | Requirement | Priority | Proven by |
+|---|---|---|---|
+| OF-1 | The sync manifest holds no `never` table or page type, and nothing classified restricted or sensitive. | Must | `OF-1 the manifest lists no never table and no never page type`; `OF-1 every sync table that a restricted or sensitive classification names is absent` |
+| OF-2 | The sync path serves only the sync tables, each with its declared eligibility; a request for any other table is refused for every principal. | Must | `OF-2 a request for a never table through the sync path is refused for every principal`; `OF-2 a pull naming a never table is refused, and a reply carries only sync tables` |
+| OF-3 | A replica is sent only rows of areas its person may hold, without withheld or sensitive properties. | Must | `OF-3 a reader is sent only rows of areas it may read, without withheld properties`; `OF-3 a reader is sent no collection, property or category of an area it may not hold, and no sensitive property` |
+| OF-4 | A revoked grant purges its area on the next sync. | Must | `OF-4 revoking a grant purges the area on the next pull` |
+| OF-5 | A replica past its offline age is sealed and sent nothing. | Must | `OF-5 a replica past its offline age is sealed and sent nothing` |
+| OF-6 | No change is lost to a transaction still open during a sync. | Must | `OF-6 a change committed by a transaction that was in flight during a pull is delivered by a later pull` |
+| OF-7 | A revoked replica is sent nothing. | Must | `OF-7 a revoked replica is sent nothing` |
+| OF-8 | The areas a replica holds follow its person's page views, favourites and tasks, and never include a sensitive area. | Must | `OF-8 held areas follow the person’s page views, favourites and tasks, and never include a sensitive area` |
+| OF-9 | Only a person's own login syncs; an agent or a service token is refused. | Must | `OF-9 an agent or service-token principal is refused on every route` |
+| OF-10 | While offline sync is switched off, every sync route answers `not_wired`. | Must | `OF-10 the flag off answers not_wired on every route` |
+
+Issue: #196 (sync manifest and offline). Rules: ADR 0065.
 
 ### Observability
 
@@ -1652,7 +1671,7 @@ Each needs a person's decision. None blocks work that does not touch it.
 | 9 | Private personal pages: are there any, given that a page's area is its scope? | Core |
 | 10 | A general formula language for collections: wanted, or does the closed set suffice? | Collections |
 | 11 | A structured location property, in place of grouping on a free-text address? | Directory |
-| 12 | How does offline editing reconcile with working drafts that are per page version and do not merge an outside save? | Desktop & Offline, the editor |
+| 12 | Answered 2026-12-08 by the owner: an offline edit with no conflict is sent on reconnect; a page whose title or body changed on both sides waits on the reconnect review with a proposed merge for the person to save or discard, and live shared drafts stay online (ADR 0065). Kept only so later numbers do not move | Desktop & Offline, the editor |
 | 13 | What is the public delivery origin and revocation policy for a dashboard shown outside the organization? | Dashboards |
 | 14 | Which runtimes beyond `uvx` may a measure use, and when may a measure use a credential? | Dashboards |
 | 15 | May an outside recipient download an export without signing in? That needs a signed link and its secret | Documents |

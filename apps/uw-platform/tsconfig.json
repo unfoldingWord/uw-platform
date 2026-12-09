@@ -33,6 +33,7 @@
     "testing/story-app.ts",
     "testing/story-exports.ts",
     "testing/comms-pages.ts",
+    "testing/sync-world.ts",
     "islands/browser/**",
     "islands/editor/**",
     "islands/worker/**"

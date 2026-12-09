@@ -3,6 +3,7 @@ import { AccountInitials, AccountRow, type Person } from './account-menu.tsx';
 import { safeHref } from './href.ts';
 import { PersonCount } from './human-action.tsx';
 import { Icon } from './icon.tsx';
+import { SyncStatus } from './sync-status.tsx';
 
 export type NavCount =
   | { readonly kind: 'quiet'; readonly text: string }
@@ -250,6 +251,7 @@ export function PhoneHeader(props: {
           <NavList sections={props.sections} current={props.current} />
         </nav>
       </details>
+      <SyncStatus phone />
       <AccountInitials person={props.person} />
     </section>
   );

@@ -1,0 +1,78 @@
+import {
+  checkTaskItemCommandSchema,
+  commentPageCommandSchema,
+  commentTaskCommandSchema,
+  createPageCommandSchema,
+  createRowCommandSchema,
+  setPropertyCommandSchema,
+  updatePageCommandSchema,
+  type OutboxEndpoint,
+  type QueuedOutcome,
+} from '@uw/contracts';
+import { baseFor, recordCommand } from '@uw/sync-client/outbox';
+import type { ReplicaStore } from '@uw/sync-client/store';
+import { z } from 'zod';
+
+export type QueueTarget = { readonly endpoint: OutboxEndpoint; readonly command: string };
+
+const commandSchemas: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
+  ['create_page', createPageCommandSchema],
+  ['update_page', updatePageCommandSchema],
+  ['comment_page', commentPageCommandSchema],
+  ['create_row', createRowCommandSchema],
+  ['set_property', setPropertyCommandSchema],
+  ['comment_task', commentTaskCommandSchema],
+  ['check_task_item', checkTaskItemCommandSchema],
+]);
+
+const endpoints: ReadonlyMap<OutboxEndpoint, ReadonlySet<string>> = new Map([
+  ['/api/pages/commands', new Set(['create_page', 'update_page', 'comment_page'])],
+  [
+    '/api/collections/commands',
+    new Set(['create_row', 'set_property', 'comment_task', 'check_task_item']),
+  ],
+] as const);
+
+export function queueTarget(pathname: string): QueueTarget | null {
+  const cut = pathname.lastIndexOf('/');
+  const endpoint = pathname.slice(0, cut);
+  const command = pathname.slice(cut + 1);
+  for (const [known, commands] of endpoints) {
+    if (known === endpoint && commands.has(command)) return { endpoint: known, command };
+  }
+  return null;
+}
+
+const bodySchema = z.record(z.string(), z.json());
+
+function parsedBody(command: string, text: string): Record<string, z.core.util.JSONType> | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const schema = commandSchemas.get(command);
+  if (schema === undefined || !schema.safeParse(value).success) return null;
+  const body = bodySchema.safeParse(value);
+  return body.success ? body.data : null;
+}
+
+export async function queueCommand(
+  store: ReplicaStore,
+  target: QueueTarget,
+  text: string,
+  now: Date,
+): Promise<QueuedOutcome | null> {
+  const body = parsedBody(target.command, text);
+  if (body === null) return null;
+  const base = await baseFor(store, target.command, body);
+  const entry = await recordCommand(store, {
+    endpoint: target.endpoint,
+    command: target.command,
+    body,
+    base,
+    recordedAt: now.toISOString(),
+  });
+  return { status: 'queued', requestId: entry.id };
+}

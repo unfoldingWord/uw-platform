@@ -23,9 +23,10 @@ const replies: Readonly<Record<string, Reply>> = {
   accepted: { status: 200, body: { status: 'accepted' } },
   error: { status: 409, body: { status: 'error', reason: 'not_permitted' } },
   stale: { status: 409, body: { status: 'error', reason: 'stale_version' } },
+  queued: { status: 202, body: { status: 'queued', requestId: TASK } },
 };
 
-function rig(status: 'accepted' | 'error' | 'stale', hold?: Promise<void>) {
+function rig(status: 'accepted' | 'error' | 'stale' | 'queued', hold?: Promise<void>) {
   const dom = new JSDOM(`<!DOCTYPE html><body>${markup}</body>`);
   const { document } = dom.window;
   const sent: Sent[] = [];
@@ -118,4 +119,17 @@ describe('ticking a checklist item in a task description', () => {
     'keeps a box disabled while its save is pending, whatever else changes on the page',
     keepsPendingBoxDisabled,
   );
+});
+
+describe('OF ticking a checklist item while offline', () => {
+  it('keeps the tick, says it is saved on this device and does not refresh', async () => {
+    const world = rig('queued');
+    const box = world.document.querySelector('[data-task-item="1"]') as HTMLInputElement;
+    await tick(world.dom, box);
+    expect(box.checked).toBe(true);
+    expect(world.document.querySelector('[data-task-checklist-outcome]')?.textContent).toBe(
+      'Saved on this device. It is sent when you are back online.',
+    );
+    expect(world.refreshed()).toBe(0);
+  });
 });

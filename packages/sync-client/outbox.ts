@@ -1,0 +1,205 @@
+import {
+  acceptedOutcomeSchema,
+  refusalSchema,
+  type OutboxBase,
+  type OutboxEndpoint,
+  type OutboxEntry,
+  type OutboxHeld,
+} from '@uw/contracts';
+import { planOf, taskValue } from './conflict.ts';
+import { postJson } from './http.ts';
+import type { ReplicaStore } from './store.ts';
+
+export const KEEP_SENT = 50;
+
+type Body = OutboxEntry['body'];
+
+export type Recording = {
+  readonly endpoint: OutboxEndpoint;
+  readonly command: string;
+  readonly body: Body;
+  readonly base: OutboxBase;
+  readonly recordedAt: string;
+};
+
+export type ReplayDeps = {
+  readonly fetch: typeof fetch;
+  readonly store: ReplicaStore;
+  readonly refresh: () => Promise<void>;
+};
+
+export type ReplayReport = {
+  readonly sent: number;
+  readonly held: number;
+  readonly waiting: number;
+  readonly stopped: 'offline' | 'signed_out' | null;
+};
+
+type Sent = 'sent' | 'stale' | 'offline' | 'signed_out' | { readonly held: OutboxHeld };
+
+const replayable: ReadonlySet<string> = new Set(['waiting', 'sending']);
+const finished = ['sent', 'discarded'] as const;
+
+function textOf(body: Readonly<Record<string, unknown>>, field: string): string | null {
+  const value = new Map(Object.entries(body)).get(field);
+  return typeof value === 'string' ? value : null;
+}
+
+export async function recordCommand(
+  store: ReplicaStore,
+  recording: Recording,
+): Promise<OutboxEntry> {
+  const entry: OutboxEntry = {
+    id: textOf(recording.body, 'requestId') ?? '',
+    ...recording,
+    state: 'waiting',
+    held: null,
+  };
+  await store.putOutbox(entry);
+  return entry;
+}
+
+async function pageBase(store: ReplicaStore, pageId: string | null): Promise<OutboxBase> {
+  const row = pageId === null ? null : await store.getRow('pages', pageId);
+  if (row === null) return { kind: 'none' };
+  return {
+    kind: 'page_edit',
+    pageId: row.id,
+    version: row.version,
+    title: row.title,
+    bodyMd: row.bodyMd,
+  };
+}
+
+async function taskBase(
+  store: ReplicaStore,
+  body: Readonly<Record<string, unknown>>,
+): Promise<OutboxBase> {
+  const taskId = textOf(body, 'rowId');
+  const property = textOf(body, 'property');
+  if (textOf(body, 'collection') !== 'tasks' || taskId === null || property === null) {
+    return { kind: 'none' };
+  }
+  const row = await store.getRow('tasks', taskId);
+  const value = row === null ? undefined : taskValue(row, property);
+  if (value === undefined) return { kind: 'none' };
+  return { kind: 'task_property', taskId, property, value: JSON.parse(JSON.stringify(value)) };
+}
+
+export function baseFor(
+  store: ReplicaStore,
+  command: string,
+  body: Readonly<Record<string, unknown>>,
+): Promise<OutboxBase> {
+  if (command === 'update_page') return pageBase(store, textOf(body, 'pageId'));
+  if (command === 'set_property') return taskBase(store, body);
+  return Promise.resolve({ kind: 'none' });
+}
+
+async function sendOnce(deps: ReplayDeps, entry: OutboxEntry, body: unknown): Promise<Sent> {
+  const answer = await postJson(deps.fetch, `${entry.endpoint}/${entry.command}`, body);
+  if (answer.kind === 'network') return 'offline';
+  if (answer.kind === 'signed_out') return 'signed_out';
+  if (acceptedOutcomeSchema.safeParse(answer.body).success) return 'sent';
+  const refusal = refusalSchema.safeParse(answer.body);
+  if (!refusal.success)
+    return answer.status >= 500 ? 'offline' : { held: { reason: 'internal_error' } };
+  if (refusal.data.reason === 'stale_version' && entry.base.kind === 'page_edit') return 'stale';
+  return { held: { reason: refusal.data.reason } };
+}
+
+async function attempt(deps: ReplayDeps, entry: OutboxEntry, refreshed: boolean): Promise<Sent> {
+  const plan = await planOf(deps.store, entry);
+  if (plan.kind === 'hold') return { held: plan.held };
+  const sent = await sendOnce(deps, entry, plan.body);
+  if (sent !== 'stale') return sent;
+  if (refreshed) return { held: { reason: 'stale_version' } };
+  await deps.refresh();
+  return attempt(deps, entry, true);
+}
+
+async function settle(store: ReplicaStore, entry: OutboxEntry, sent: Sent): Promise<void> {
+  if (sent === 'sent') await store.putOutbox({ ...entry, state: 'sent', held: null });
+  else if (typeof sent === 'object')
+    await store.putOutbox({ ...entry, state: 'held', held: sent.held });
+  else await store.putOutbox({ ...entry, state: 'waiting' });
+}
+
+async function trimFinished(store: ReplicaStore): Promise<void> {
+  const outbox = await store.listOutbox();
+  for (const state of finished) {
+    const kept = outbox.filter((entry) => entry.state === state);
+    for (const entry of kept.slice(0, Math.max(0, kept.length - KEEP_SENT))) {
+      await store.deleteOutbox(entry.id);
+    }
+  }
+}
+
+export async function replay(deps: ReplayDeps): Promise<ReplayReport> {
+  const due = (await deps.store.listOutbox()).filter((entry) => replayable.has(entry.state));
+  let sent = 0;
+  let held = 0;
+  let stopped: ReplayReport['stopped'] = null;
+  for (const entry of due) {
+    await deps.store.putOutbox({ ...entry, state: 'sending' });
+    const outcome = await attempt(deps, entry, false);
+    await settle(deps.store, entry, outcome);
+    if (outcome === 'offline' || outcome === 'signed_out' || outcome === 'stale') {
+      stopped = outcome === 'signed_out' ? 'signed_out' : 'offline';
+      break;
+    }
+    if (outcome === 'sent') sent += 1;
+    else held += 1;
+  }
+  await trimFinished(deps.store);
+  return { sent, held, waiting: due.length - sent - held, stopped };
+}
+
+async function change(
+  store: ReplicaStore,
+  id: string,
+  edit: (entry: OutboxEntry) => OutboxEntry,
+): Promise<OutboxEntry | null> {
+  const entry = await store.getOutbox(id);
+  if (entry === null) return null;
+  const changed = edit(entry);
+  await store.putOutbox(changed);
+  return changed;
+}
+
+export function discardEntry(store: ReplicaStore, id: string): Promise<OutboxEntry | null> {
+  return change(store, id, (entry) => ({ ...entry, state: 'discarded', held: null }));
+}
+
+function retried(entry: OutboxEntry): OutboxEntry {
+  const theirs = entry.held?.theirs;
+  const waiting: OutboxEntry = { ...entry, state: 'waiting', held: null };
+  if (entry.base.kind !== 'task_property' || theirs === undefined || !('value' in theirs)) {
+    return waiting;
+  }
+  return { ...waiting, base: { ...entry.base, value: theirs.value } };
+}
+
+export function retryEntry(store: ReplicaStore, id: string): Promise<OutboxEntry | null> {
+  return change(store, id, retried);
+}
+
+export function resolvePageConflict(
+  store: ReplicaStore,
+  id: string,
+  chosen: { readonly title: string; readonly bodyMd: string },
+): Promise<OutboxEntry | null> {
+  return change(store, id, (entry) => {
+    const theirs = entry.held?.theirs;
+    if (entry.base.kind !== 'page_edit' || theirs === undefined || !('version' in theirs)) {
+      return entry;
+    }
+    return {
+      ...entry,
+      body: { ...entry.body, expectedVersion: theirs.version, ...chosen },
+      base: { ...entry.base, ...theirs },
+      state: 'waiting',
+      held: null,
+    };
+  });
+}

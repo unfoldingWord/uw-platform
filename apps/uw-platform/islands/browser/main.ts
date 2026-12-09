@@ -22,6 +22,10 @@ import { wireReveal } from './reveal.ts';
 import { wireTaskChecklist } from './task-checklist.ts';
 import { wireTaskFiles } from './task-files.ts';
 import { registerWorker } from './register.ts';
+import { wireOfflineForms } from './offline-forms.ts';
+import { wireSyncStatus } from './sync-status.ts';
+import { openIdbStore } from '@uw/sync-client/idb-store';
+import type { ReplicaStore } from '@uw/sync-client/store';
 
 const timers: LiveTimers = {
   setInterval: (run, ms) => window.setInterval(run, ms),
@@ -43,10 +47,35 @@ function wireTasks(page: Document, deps: Parameters<typeof wireTaskChecklist>[1]
   wirePickFilter(page);
 }
 
+function toWorker(message: { readonly type: 'sync' | 'status' }): void {
+  navigator.serviceWorker?.controller?.postMessage(message);
+}
+
+function wireWorker(page: Document): void {
+  void registerWorker(navigator);
+  let opened: Promise<ReplicaStore> | null = null;
+  wireOfflineForms(page, {
+    store: () => (opened ??= openIdbStore(window.indexedDB)),
+    uuid: () => crypto.randomUUID(),
+    now: () => new Date(),
+    post: toWorker,
+    go,
+  });
+  wireSyncStatus(page, {
+    post: toWorker,
+    listen: (handle) =>
+      navigator.serviceWorker?.addEventListener('message', (event) => handle(event.data)),
+    online: (run) => window.addEventListener('online', run),
+    every: (ms, run) => void window.setInterval(run, ms),
+    visible: () => page.visibilityState === 'visible',
+    persist: () => void navigator.storage?.persist?.().catch(() => false),
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const send: typeof fetch = (input, init) => window.fetch(input, init);
   const refresher = createRefresher({ document, fetch: send, morph: morphMain });
-  void registerWorker(navigator);
+  wireWorker(document);
   const commandDeps = {
     fetch: send,
     uuid: () => crypto.randomUUID(),

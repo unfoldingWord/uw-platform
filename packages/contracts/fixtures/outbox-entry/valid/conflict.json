@@ -1,0 +1,29 @@
+{
+  "id": "00000000-0000-4000-8000-00000000000a",
+  "endpoint": "/api/pages/commands",
+  "command": "update_page",
+  "body": {
+    "requestId": "00000000-0000-4000-8000-00000000000a",
+    "pageId": "00000000-0000-4000-8000-000000000001",
+    "title": "Glossary",
+    "bodyMd": "Mine"
+  },
+  "base": {
+    "kind": "page_edit",
+    "pageId": "00000000-0000-4000-8000-000000000001",
+    "version": 3,
+    "title": "Glossary",
+    "bodyMd": "Base"
+  },
+  "recordedAt": "2026-12-08T09:00:00.000Z",
+  "state": "held",
+  "held": {
+    "reason": "conflict",
+    "theirs": {
+      "version": 4,
+      "title": "Glossary",
+      "bodyMd": "Theirs"
+    },
+    "proposal": "Mine"
+  }
+}

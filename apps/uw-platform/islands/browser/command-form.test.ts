@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { harnessCommandSchemas } from '@uw/contracts';
 import { reasonText } from '@uw/ui/components/text.ts';
 import { commandBody } from './command-body.ts';
-import { OUTCOME_TEXT, wireCommandForms } from './command-form.ts';
+import { OUTCOME_TEXT, QUEUED_TEXT, wireCommandForms } from './command-form.ts';
 import { morphMain } from './morph.ts';
 
 const harnessId = 'c7000000-0000-4000-8000-000000000001';
@@ -424,4 +424,26 @@ describe('#159 a form that carries a value forgets it once the command is accept
       'Key service not configured',
     );
   });
+});
+
+async function queuedSettlesWithoutRefresh(): Promise<void> {
+  const dom = page(claimForm());
+  const run = wired(dom, async () =>
+    Response.json({ status: 'queued', requestId }, { status: 202 }),
+  );
+  const input = run.document.querySelector('input[name="note"]');
+  input?.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  submit(run.document, run.document.querySelector('button'));
+  await settled();
+  expect(outcomeOf(run.document)).toBe(QUEUED_TEXT);
+  expect(run.document.querySelector('form')?.hasAttribute('data-dirty')).toBe(false);
+  expect(run.document.querySelector('form')?.hasAttribute('aria-busy')).toBe(false);
+  expect(run.accepted()).toBe(0);
+}
+
+describe('OF a command the service worker saved on this device', () => {
+  it(
+    'says it is saved and sent later, and settles without refreshing',
+    queuedSettlesWithoutRefresh,
+  );
 });

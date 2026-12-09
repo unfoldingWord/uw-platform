@@ -180,7 +180,7 @@ _Avoid_: service account, bot user, machine user
 
 **Device**:
 The second segment of `agent:<person>/<device>`: a lowercase name a person gives one of their machines or routines (`laptop`, `hourly-routine`). The first segment is the person's id, so a device identity always names its owner. A person's login names the device in the `x-uw-device` header; a service token's device comes from its binding. In web push, a device is one browser install holding one push subscription, kept by its endpoint.
-_Avoid_: host (that is where a run executes), machine id, client
+_Avoid_: host (that is where a run executes), machine id, client, local copy (that is a **Replica**)
 
 **Service token binding**:
 A row of `service_tokens` that maps one Cloudflare Access service token (by its client id) to the person it acts for and the device it is. Only an org admin binds or revokes one. A token with no live binding cannot reach the MCP surface.
@@ -1155,6 +1155,40 @@ _Avoid_: revert, rollback
 **Redaction**:
 Emptying an assistant's stored text (a request's note and untrusted parts, its effects' payloads, a passed reminder's text or hold's title) while keeping the row and its events. It happens 365 days after a request was recorded (**retention**) or when the person deletes their history.
 _Avoid_: purge, delete (the rows stay)
+
+## Offline
+
+**Replica**:
+One browser's (later one desktop app's) local copy of what its person may hold offline. It is registered on the server as a `replicas` row, belongs to one person, and is sealed or revoked as a whole.
+_Avoid_: device (that is the second segment of an agent identity), cache (that is the shell cache), local copy
+
+**Sync manifest**:
+The list, generated from the table and page-type declarations, of what may leave the server and how: `sync` (a replica holds it and may change it) or `cache_readonly` (a replica holds it read-only, for a short time). A `never` table or page type is not in it, and neither is anything classified restricted or sensitive.
+_Avoid_: allow-list, sync config, export list
+
+**Sync source**:
+One table the sync read path serves, with the function that re-reads its rows for a reader through the owner module's read rules. A key a source does not return is a delete for the replica.
+_Avoid_: feed, sync table (that is any table in the manifest), adapter
+
+**Change log**:
+`sync_changes`, filled by database triggers, naming which rows of a sync source changed, in commit order. It names a table, a key and an area, never a row's content; a pull re-reads the content through the sync source.
+_Avoid_: event log (that is `harness_events`), outbox, audit log
+
+**Held areas**:
+The areas a replica holds, computed by the server on every pull from its person's browsing: the areas of pages they viewed in the last 30 days, of their favourite pages, and of the open tasks they made or are assigned to, within the areas they may read, never a sensitive area, and at most 20.
+_Avoid_: subscribed areas, offline areas, scope
+
+**Sealed replica**:
+A replica past its maximum offline age, 30 days without a sync by default. The server sends it nothing more, and the client erases it, unsent changes included.
+_Avoid_: expired replica, locked replica, wiped device
+
+**Outbox**:
+The commands a replica recorded offline, replayed with their original request ids when it reconnects. An entry that conflicts, or that the server refuses, is held for its person.
+_Avoid_: queue (that is the ingest queue), pending changes, drafts (that is a working draft of a page)
+
+**Reconnect review**:
+The screen listing what a replica sent on reconnect and what waits for its person, with the reason each waits.
+_Avoid_: merge screen, conflict list, sync log
 
 ## The repo and the build
 

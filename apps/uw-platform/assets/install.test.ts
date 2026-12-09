@@ -9,8 +9,13 @@ import { createApp } from '../app.tsx';
 import { islandsJs, islandsPath, serviceWorkerJs } from '../generated/islands.ts';
 import { recordingDeps } from '../testing/deps.ts';
 
-function request(path: string): Promise<Response> {
-  return Promise.resolve(createApp(recordingDeps().deps).request(path, {}, {}));
+function request(path: string, env: Readonly<Record<string, string>> = {}): Promise<Response> {
+  return Promise.resolve(createApp(recordingDeps().deps).request(path, {}, env));
+}
+
+function offlineOf(on: boolean): string {
+  const offline = { appCssPath, islandsPath, wordmarkPath, markPath, offline: on };
+  return `const UW_OFFLINE=${JSON.stringify(offline)};\n`;
 }
 
 describe('the app is installable', () => {
@@ -56,7 +61,38 @@ describe('the app is installable', () => {
       wordmarkPath,
       ...fontFiles.map((font) => font.path),
     ];
-    expect(body).toBe(`const UW_SHELL_ASSETS=${JSON.stringify(shell)};\n${serviceWorkerJs}`);
+    expect(body).toBe(
+      `${offlineOf(false)}const UW_SHELL_ASSETS=${JSON.stringify(shell)};\n${serviceWorkerJs}`,
+    );
+  });
+});
+
+describe('an unchanged service worker is not sent again', () => {
+  it('OF the service worker carries an etag and answers 304 when the browser already holds it', async () => {
+    const first = await request('/sw.js', { OFFLINE_SYNC: 'on' });
+    const etag = first.headers.get('etag');
+    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    const app = createApp(recordingDeps().deps);
+    const again = await app.request(
+      '/sw.js',
+      { headers: { 'if-none-match': etag ?? '' } },
+      { OFFLINE_SYNC: 'on' },
+    );
+    expect(again.status).toBe(304);
+    expect(await again.text()).toBe('');
+    const otherFlag = await request('/sw.js', { OFFLINE_SYNC: 'off' });
+    expect(otherFlag.headers.get('etag')).not.toBe(etag);
+  });
+});
+
+describe('the service worker learns whether offline sync is on', () => {
+  it('OF the service worker is told offline sync is on only when the flag is on, with the shell paths its offline screens link', async () => {
+    const on = await (await request('/sw.js', { OFFLINE_SYNC: 'on' })).text();
+    expect(on.startsWith(offlineOf(true))).toBe(true);
+    for (const flag of ['off', 'yes', 'ON']) {
+      const off = await (await request('/sw.js', { OFFLINE_SYNC: flag })).text();
+      expect(off.startsWith(offlineOf(false)), flag).toBe(true);
+    }
   });
 });
 

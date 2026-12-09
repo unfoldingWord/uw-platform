@@ -1,5 +1,5 @@
 import { reasonText } from '@uw/ui/components/text.ts';
-import { answerOf } from './command-form.ts';
+import { answerOf, QUEUED_TEXT } from './command-form.ts';
 
 type ChecklistDeps = {
   readonly fetch: typeof fetch;
@@ -40,7 +40,7 @@ async function sent(box: HTMLInputElement, list: Element, deps: ChecklistDeps): 
     .catch(() => null);
   const answer =
     response === null ? { status: 'error', reason: 'internal_error' } : await answerOf(response);
-  return answer.status === 'accepted' ? 'accepted' : answer.reason;
+  return answer.status === 'error' ? answer.reason : answer.status;
 }
 
 const STALE = 'stale_version';
@@ -48,6 +48,7 @@ const CHANGED = 'Someone changed this checklist since it was shown. The current 
 
 function outcomeText(outcome: string): string {
   if (outcome === 'accepted') return 'Saved';
+  if (outcome === 'queued') return QUEUED_TEXT;
   return outcome === STALE ? CHANGED : reasonText(outcome);
 }
 
@@ -60,7 +61,7 @@ async function onChange(box: HTMLInputElement, deps: ChecklistDeps): Promise<voi
   said(list, outcomeText(outcome));
   box.removeAttribute('aria-busy');
   box.disabled = false;
-  if (outcome !== 'accepted') box.checked = !box.checked;
+  if (outcome !== 'accepted' && outcome !== 'queued') box.checked = !box.checked;
   if (outcome === 'accepted' || outcome === STALE) deps.afterAccepted();
 }
 

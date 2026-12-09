@@ -36,6 +36,7 @@
     "@uw/core": "workspace:*",
     "@uw/db": "workspace:*",
     "@uw/harness": "workspace:*",
+    "@uw/sync-client": "workspace:*",
     "@uw/ui": "workspace:*",
     "@uw/uw-ingest": "workspace:*",
     "aws4fetch": "1.0.20",
@@ -78,5 +79,5 @@
     "jsdom": "^30.1.1",
     "wrangler": "^4.144.0"
   },
-  "contractVersion": "15.32.0"
+  "contractVersion": "15.33.0"
 }

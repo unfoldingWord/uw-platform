@@ -71,6 +71,7 @@ export const rowReadRules = {
   person_audit: personalRecord,
   service_tokens: personalRecord,
   push_subscriptions: personalRecord,
+  replicas: personalRecord,
   delegations: lentRecord,
   routines: lentRecord,
   gate_decisions: areaRecord,

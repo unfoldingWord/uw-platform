@@ -19,6 +19,12 @@ export const impure = [
 
 export const harnessMayImport = ['^packages/(harness|contracts|core)/', npm('yaml')];
 export const contractsMayImport = ['^packages/contracts/', npm('zod')];
+export const syncClientMayImport = [
+  '^packages/(sync-client|contracts)/',
+  npm('zod'),
+  npm('diff'),
+  npm('idb'),
+];
 export const testFile = '\\.test\\.ts$';
 export const portContracts = '^packages/harness/port-contracts/';
 export const simMayImport = [

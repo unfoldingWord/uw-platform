@@ -11,6 +11,8 @@ const shared = {
   write: false,
   legalComments: 'none',
   target: 'es2022',
+  jsx: 'automatic',
+  jsxImportSource: 'hono/jsx',
   logLevel: 'silent',
 } as const;
 
@@ -25,11 +27,16 @@ const englishMessagesOnly: Plugin = {
   },
 };
 
-async function bundled(entry: string, format: 'esm' | 'iife'): Promise<string> {
+async function bundled(
+  entry: string,
+  format: 'esm' | 'iife',
+  conditions: readonly string[] = [],
+): Promise<string> {
   const result = await build({
     ...shared,
     entryPoints: [entry],
     format,
+    conditions: [...conditions],
     plugins: [englishMessagesOnly],
   });
   return result.outputFiles[0]?.text ?? '';
@@ -62,7 +69,9 @@ async function editorModuleText(): Promise<string> {
 
 async function moduleText(): Promise<string> {
   const islandsJs = await bundled('apps/uw-platform/islands/browser/main.ts', 'esm');
-  const serviceWorkerJs = await bundled('apps/uw-platform/islands/worker/sw.ts', 'iife');
+  const serviceWorkerJs = await bundled('apps/uw-platform/islands/worker/sw.ts', 'iife', [
+    'worker',
+  ]);
   return [
     `export const islandsPath = ${JSON.stringify(hashedPath(islandsJs))};`,
     `export const islandsJs = ${JSON.stringify(islandsJs)};`,
