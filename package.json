@@ -27,7 +27,7 @@
     "db:bootstrap-admin": "node packages/db/bin/bootstrap-admin.ts",
     "test": "vitest run",
     "build": "pnpm -r --if-present run build",
-    "desktop:check": "cd apps/uw-desktop/src-tauri && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings -W clippy::too_many_lines -W clippy::cognitive_complexity && cargo test --locked",
+    "desktop:check": "pnpm --filter @uw/uw-desktop run web && cd apps/uw-desktop/src-tauri && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings -W clippy::too_many_lines -W clippy::cognitive_complexity && cargo test --locked",
     "audit:prod": "pnpm audit --prod --audit-level high",
     "audit:all": "pnpm audit --audit-level high",
     "verify": "pnpm check && pnpm lint && pnpm lint:dates && pnpm lint:vendor && pnpm format:check && pnpm knip && pnpm architecture && pnpm walk:all && pnpm test && pnpm sim:all && pnpm build",

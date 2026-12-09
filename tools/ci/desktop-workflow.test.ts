@@ -97,9 +97,10 @@ describe('the desktop scripts', () => {
     }
   });
 
-  it('check the Rust shell from the root with fmt, a strict clippy and the locked tests', () => {
+  it('check the Rust shell from the root after building the front end it embeds, with fmt, a strict clippy and the locked tests', () => {
     expect(scriptOf(root.scripts, 'desktop:check')).toBe(
       [
+        'pnpm --filter @uw/uw-desktop run web',
         `cd ${shell}`,
         'cargo fmt --check',
         'cargo clippy --all-targets --locked -- -D warnings -W clippy::too_many_lines -W clippy::cognitive_complexity',
