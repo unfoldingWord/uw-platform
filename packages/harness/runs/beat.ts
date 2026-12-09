@@ -28,7 +28,7 @@ type Planned = {
 const BEAT_LIMIT = 50;
 const POLL_LIMIT = 50;
 
-function seedOf(delegation: Delegation): Principal {
+export function seedOf(delegation: Delegation): Principal {
   return {
     identity: delegation.persona,
     kind: 'agent',

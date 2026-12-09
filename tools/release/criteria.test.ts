@@ -153,9 +153,9 @@ describe('release criterion 3 for v0.2.0, by structure: the DX-10 scenario drive
   });
 });
 
-describe('release criterion 4: the three templates pass the property, the negative fixture fails it, and no exit a delegation can take reaches deploy or publish', () => {
-  it('passes software, bml and check-only, fails the fixture that bypasses Ship, and keeps both KN-10 cases', () => {
-    expect([...templates.keys()].sort()).toEqual(['bml', 'check-only', 'software']);
+describe('release criterion 4: the four templates pass the property, the negative fixture fails it, and no exit a delegation can take reaches deploy or publish', () => {
+  it('passes software, bml, check-only and timed, fails the fixture that bypasses Ship, and keeps both KN-10 cases', () => {
+    expect([...templates.keys()].sort()).toEqual(['bml', 'check-only', 'software', 'timed']);
     for (const template of templates.values()) {
       expect(templateProperty(template.stages)).toEqual([]);
     }

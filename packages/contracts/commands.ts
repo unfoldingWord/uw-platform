@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { timerCadenceSchema, timerTitleSchema } from './timers.ts';
 import { jdAreaSchema } from './areas.ts';
 import { DRAFT_STAGE_LIMIT, draftStageSchema } from './drafts.ts';
 import { capabilityWordSchema, riskTierSchema } from './closed-sets.ts';
@@ -60,12 +61,14 @@ export const commandNames = [
   'change_template',
   'set_workflow_budget',
   'set_dispatch_allowed',
+  'set_timer',
+  'clear_timer',
 ] as const;
 
 export const commandNameSchema = z.enum(commandNames);
 export type CommandName = z.infer<typeof commandNameSchema>;
 
-export const templateKeySchema = z.enum(['software', 'bml', 'check-only']);
+export const templateKeySchema = z.enum(['software', 'bml', 'check-only', 'timed']);
 export type TemplateKey = z.infer<typeof templateKeySchema>;
 
 const requestId = z.uuid();
@@ -193,6 +196,13 @@ export const harnessCommandSchemas = {
   set_workflow_budget: body('set_workflow_budget', {
     monthlyMinor: workflowBudgetMinorSchema.nullable(),
   }),
+  set_timer: body('set_timer', {
+    persona: personaIdentitySchema,
+    cadence: timerCadenceSchema,
+    title: timerTitleSchema,
+    inputPageId: z.uuid().nullable(),
+  }),
+  clear_timer: body('clear_timer', { persona: personaIdentitySchema }),
   set_title: body('set_title', { title: harnessTitleSchema }),
   change_template: body('change_template', { template: templateKeySchema }),
   activate_persona: body('activate_persona', {
@@ -275,6 +285,8 @@ export const commandSchema = z.discriminatedUnion('command', [
   harnessCommandSchemas.enqueue_epic,
   harnessCommandSchemas.change_template,
   harnessCommandSchemas.set_workflow_budget,
+  harnessCommandSchemas.set_timer,
+  harnessCommandSchemas.clear_timer,
 ]);
 
 export type Command = z.infer<typeof commandSchema>;

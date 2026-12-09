@@ -198,6 +198,10 @@ _Avoid_: scout result, triage outcome
 A row that lets unattended work run: a person holding `admin` on the harness's area grants a persona one capability word for a bounded time. Every **beat** (an unattended claim, on any host) presents a live delegation or is refused. An **assist** delegation is granted by the personal harness's person, not an area admin.
 _Avoid_: schedule, cron, impersonation, service token (that is how a routine authenticates; the delegation is what lets it act)
 
+**Timer**:
+A row that adds one item for a hosted persona at each slot (every day, week or month at a UTC time), under the persona's live **delegation**; the beat then runs the item. An area admin sets or clears it (`set_timer`, `clear_timer`). A slot it does not fill is recorded with a closed reason.
+_Avoid_: routine (a person's own agent on their machine), schedule, cron
+
 **Lease**:
 The time-boxed hold an agent takes on an item at claim, renewed by every run step and released on expiry. A person's claim has no lease.
 _Avoid_: lock, assignment (a person is assigned; an agent holds a lease), checkout

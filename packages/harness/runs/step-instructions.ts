@@ -29,6 +29,14 @@ const stepLines: ReadonlyMap<StageWork, (by: ReportedBy) => readonly string[]> =
     ],
   ],
   [
+    'task',
+    () => [
+      'This item was added by a timer. Do the task your instructions describe for this firing, with only the tools you hold.',
+      'Read the page linked to the item for its inputs when there is one, and write your output where your instructions say.',
+      'Open no pull request and change no repository.',
+    ],
+  ],
+  [
     'work',
     () => [
       "Do the work this item asks for with the tools you hold, following the item's plan when there is one.",
@@ -60,11 +68,17 @@ export function reportedBy(engine: Engine): ReportedBy {
 const otherStage = 'other';
 const shapeHosts = new Map(Object.entries(runShapes));
 
-export function personaSteps(capability: CapabilityWord, runShape: RunShape): readonly StageWork[] {
+const defaultStages: readonly string[] = [SCOUT_STAGE, PLAN_STAGE, otherStage];
+const stepOrder: readonly StageWork[] = ['scout', 'plan', 'task', 'work', 'review', 'fix'];
+
+export function personaSteps(
+  capability: CapabilityWord,
+  runShape: RunShape,
+  stageKeys: readonly string[] = defaultStages,
+): readonly StageWork[] {
   if (shapeHosts.get(runShape)?.host !== 'platform') return [];
   if (capability === 'none' || capability === 'assist') return [];
-  const steps = [SCOUT_STAGE, PLAN_STAGE, otherStage].map((stage) =>
-    stageStepOf(capability, stage),
-  );
-  return [...new Set(steps)];
+  const keys = stageKeys.length === 0 ? defaultStages : stageKeys;
+  const steps = new Set(keys.map((stage) => stageStepOf(capability, stage)));
+  return stepOrder.filter((step) => steps.has(step));
 }

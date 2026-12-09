@@ -75,6 +75,10 @@ export function workPrompt(source: PromptSource): string {
   return stepPrompt(source, 'work');
 }
 
+export function taskPrompt(source: PromptSource): string {
+  return stepPrompt(source, 'task');
+}
+
 export function fixPrompt(source: PromptSource): string {
   return stepPrompt(source, 'fix');
 }

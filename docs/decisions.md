@@ -92,7 +92,7 @@ Why the unfoldingWord Platform is shaped the way it is, and what was rejected on
 
 **Consequences.** A non-interactive principal cannot claim without a delegation id. Delegations appear on the person's page, the persona's dashboard and the access review, as time-boxed grants do.
 
-**Changes / changed by.** 0010 gives the capability word `merge` a maximum tier and makes it alone able to lend the Ship exit. 0042 adds the capability word `assist`, granted on a personal harness by that harness's person rather than an area admin, and live while that person still holds a live grant.
+**Changes / changed by.** 0010 gives the capability word `merge` a maximum tier and makes it alone able to lend the Ship exit. 0042 adds the capability word `assist`, granted on a personal harness by that harness's person rather than an area admin, and live while that person still holds a live grant. 0066 lets a timer add items under a live delegation, which the beat then runs.
 
 ## 0006 Two first-class hosts, one verb registry, an engine seam, and billing by host
 
@@ -1520,6 +1520,27 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 - A check in code that a token was issued for the request's host. An Access token names no host; the audience is the only thing that binds it to an application.
 
 **Consequences.** Screens can no longer be looked at on a preview; they are checked locally or on staging. `tools/infra/go-live.test.ts` and `tools/infra/hyperdrive.test.ts` keep every Hyperdrive id and bucket name out of `preview`, and `tools/infra/access.test.ts` keeps each audience-bearing application on one environment's host. A person creates the staging and preview applications and narrows production's to its own host (`infra/README.md`, Access); the change that puts the new audience tags in the wrangler files also adds the test that the environments' audiences differ.
+
+## 0066 A timed persona is a timer that adds items; the beat runs them
+
+*2026-12-09.*
+
+**Changes / changed by.** Changes 0005 (a timer acts as a delegation's seed principal to add an item; it starts nothing and adds no authority).
+
+**Decision.** Work that should happen on a schedule (a daily brief, a weekly digest) is a hosted persona plus a **timer**. A timer is a row bound to one (workflow, persona): every day, every week on a weekday, or every month on a day from 1 to 28, at a UTC time, with an item title and an optional input page. One live timer for each persona on a workflow; setting another replaces it. Only an area admin sets or clears one, through the `set_timer` and `clear_timer` commands; agents cannot. The minute job fires due timers before the beat. A firing adds one item to the first stage of the persona's workflow, acting as the seed principal of the persona's live delegation, and records `timer_fired`. The beat then claims and runs that item under the same delegation, exactly as it runs any other. The delegation word is the existing `iterate`, and a new `timed` template has one stage, `task`, where an agent may pick up and submitting closes the item; a run there gets a `task` step with its own prompt. A slot that is not filled is recorded as `timer_missed` with a closed reason: `late` (the slot passed while nothing fired; only the newest due slot fires and up to 31 older ones are recorded), `previous_open` (the last timed item is not done), `no_live_delegation`, `not_permitted` or `stage_not_found`.
+
+**Why.**
+- **One authority path.** 0005 already says unattended work runs on a delegation, checked at every beat. Adding an item and letting the beat run it keeps that check, the budgets, the breaker and the run record exactly as they are.
+- **Several timed tasks, one mechanism.** The tasks differ only in their persona's instructions and toolset. A new one is a persona and a timer, not code.
+- **A missed run should be visible, not repeated.** A brief for a day that has passed is rarely wanted; recording each skip keeps the history honest without a burst of catch-up runs.
+
+**Rejected.**
+- A run with no item. It would need its own lease, budget and record paths beside the item's.
+- A new capability word for timed work. `iterate` already reaches only the iterate stages; a narrower word can follow if a timed persona ever needs less.
+- A cron string on each task. Day, week and month at a UTC time cover the tasks in view and are checked by the contract; sub-daily cadence can follow.
+- A timer that starts a run directly. It would skip the claim, the budget guard and the delegation re-check the beat already does.
+
+**Consequences.** The `timed` template has no learning loop, which KN-7 otherwise expects of a workflow: each firing stands alone. A timed persona can use only the verbs it holds; research on the open web needs verbs the hosted runs do not have yet. Every firing and every skip is a harness event, and the Agents screen lists the timers with their next run and last item.
 
 # Part 2. Workflow design decisions
 

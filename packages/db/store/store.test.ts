@@ -82,6 +82,7 @@ describe('DX-2 executorOf', () => {
       assistantBudgets: untouched(),
       assistantAccounts: untouched(),
       assistantProposals: untouched(),
+      harnessTimers: untouched(),
     };
     expect(() => executorOf(foreign)).toThrow('not a transaction of the Drizzle store');
   });
