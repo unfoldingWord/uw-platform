@@ -16,7 +16,7 @@ const kindle = [
 
 function scanned(path: string): boolean {
   return (
-    ((/^(apps\/|packages\/ui\/components\/|packages\/offline-ui\/)/.test(path) &&
+    ((/^(apps\/|packages\/ui\/components\/|packages\/(offline-ui|views)\/)/.test(path) &&
       /\.tsx?$/.test(path)) ||
       (/^apps\//.test(path) && /\.css$/.test(path))) &&
     !/\.test\.tsx?$/.test(path)
@@ -89,5 +89,13 @@ describe('WB-11 UI-1 Kindle is checked in the offline screens', () => {
     expect(usesKindle('packages/offline-ui/screens/home.tsx', '<a class="text-human">x</a>')).toBe(
       true,
     );
+  });
+});
+
+describe('WB-11 UI-1 Kindle is checked in the shared views', () => {
+  it('reads the view parts and the markdown renderer in packages/views, and never their tests', () => {
+    expect(scanned('packages/views/parts/task-rail.tsx')).toBe(true);
+    expect(scanned('packages/views/markdown/render.ts')).toBe(true);
+    expect(scanned('packages/views/page/draw.test.tsx')).toBe(false);
   });
 });

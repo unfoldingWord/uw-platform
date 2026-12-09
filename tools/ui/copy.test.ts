@@ -19,6 +19,7 @@ const scannedFiles = [
   /^apps\/uw-platform\/auth\/[^/]+\.tsx?$/,
   /^apps\/uw-platform\/health\/[^/]+\.tsx?$/,
   /^packages\/ui\/components\/[^/]+\.tsx?$/,
+  /^packages\/views\/(?!testing\/|markdown\/).+\.tsx?$/,
 ];
 const scriptSources: ReadonlySet<string> = new Set(['packages/ui/components/inline-scripts.ts']);
 
@@ -139,5 +140,22 @@ describe('the screen copy', () => {
     expect(copyProblems('apps/uw-platform/views/screens/planted.tsx', source)).toEqual([]);
     const quoted = "export const lede = 'Waiting On You';";
     expect(copyProblems('apps/uw-platform/views/screens/planted.tsx', quoted)).toHaveLength(1);
+  });
+});
+
+describe('the shared view copy', () => {
+  it('reads the view parts, family views and kernel in packages/views, and never their tests, test helpers or the markdown syntax, which the live markdown never had read either', () => {
+    const views = [
+      'packages/views/parts/task-rail.tsx',
+      'packages/views/page/draw.tsx',
+      'packages/views/kernel/known.ts',
+    ];
+    expect(views.filter(scanned)).toEqual(views);
+    const skipped = [
+      'packages/views/page/draw.test.tsx',
+      'packages/views/testing/skeleton.ts',
+      'packages/views/markdown/wiki-syntax.ts',
+    ];
+    expect(skipped.filter(scanned)).toEqual([]);
   });
 });

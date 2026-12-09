@@ -80,3 +80,10 @@ describe('WB-11 the offline screens carry styles', () => {
     ]);
   });
 });
+
+describe('WB-11 the shared views carry styles', () => {
+  it('flags a digits-only hex in the packages/views modules', () => {
+    expect(carriesStyles('packages/views/logic/verification.ts')).toBe(true);
+    expect(carriesStyles('packages/views/markdown/render.ts')).toBe(true);
+  });
+});

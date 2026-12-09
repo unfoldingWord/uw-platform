@@ -46,6 +46,7 @@ export default defineConfig({
           hookTimeout: 120_000,
           include: [
             'packages/**/*.test.ts',
+            'packages/views/**/*.test.tsx',
             'tools/**/*.test.ts',
             'sim/**/*.test.ts',
             'apps/**/*.pg.test.ts',

@@ -7,6 +7,9 @@ import {
   syncClientMayImport,
   offlineUiMayImport,
   offlineUiTesting,
+  viewsMayImport,
+  viewsTesting,
+  viewsTestFile,
   desktopMayImport,
   desktopFrontEnd,
   syncClientTesting,
@@ -29,7 +32,7 @@ export const layerRules = [
     'contracts-imports-nothing',
     'packages/contracts depends on no other workspace code.',
     '^packages/contracts/',
-    '^(apps|sim|packages/(core|db|harness|ui|offline-ui))/',
+    '^(apps|sim|packages/(core|db|harness|ui|offline-ui|views))/',
   ),
   {
     name: 'contracts-imports-zod-only',
@@ -51,7 +54,7 @@ export const layerRules = [
     'core-imports-contracts-only',
     'packages/core depends on packages/contracts and nothing else in the workspace.',
     '^packages/core/',
-    '^(apps|sim|packages/(db|harness|ui|offline-ui))/',
+    '^(apps|sim|packages/(db|harness|ui|offline-ui|views))/',
   ),
   {
     name: 'sync-client-imports-contracts-only',
@@ -102,6 +105,41 @@ export const layerRules = [
     to: { path: offlineUiTesting },
   },
   {
+    name: 'views-imports-contracts-core-ui-only',
+    comment:
+      'packages/views is pure view code shared by the live and copy hosts: it imports packages/contracts, packages/core, packages/ui, its own files, hono/jsx, hono/html, zod, the markdown family and the table core, and no server, store or app code.',
+    severity: 'error',
+    from: { path: '^packages/views/', pathNot: [viewsTestFile, viewsTesting] },
+    to: { pathNot: viewsMayImport },
+  },
+  {
+    name: 'views-tests-import-the-views-vitest-jsdom-axe-and-node-files-only',
+    comment:
+      'A packages/views test or test helper imports what the views may, plus Vitest, jsdom, axe-core and the Node modules that find a file.',
+    severity: 'error',
+    from: { path: [viewsTestFile, viewsTesting] },
+    to: {
+      pathNot: [
+        ...viewsMayImport,
+        npm('vitest'),
+        npm('jsdom'),
+        npm('axe-core'),
+        '^(node:)?(fs|path|url)$',
+      ],
+    },
+  },
+  {
+    name: 'views-testing-only-in-tests',
+    comment:
+      'Only tests and the e2e harness import the packages/views test helpers, so jsdom and axe-core never enter a service worker, desktop or Worker bundle.',
+    severity: 'error',
+    from: {
+      path: '^(apps|packages|sim)/',
+      pathNot: ['\\.test\\.tsx?$', viewsTesting, '/testing/', '^apps/uw-desktop/e2e/'],
+    },
+    to: { path: viewsTesting },
+  },
+  {
     name: 'desktop-imports-sync-client-contracts-offline-ui-ui-and-tauri-only',
     comment:
       'The desktop front end is a client of the platform: it imports packages/sync-client, packages/contracts, packages/offline-ui, packages/ui, core dates, @tauri-apps, zod, hono and its own files, and no server or platform code.',
@@ -126,9 +164,9 @@ export const layerRules = [
   },
   forbidden(
     'db-imports-contracts-and-core',
-    'packages/db imports nothing from apps, the kernel, the sim, the ui or the offline ui.',
+    'packages/db imports nothing from apps, the kernel, the sim, the ui, the offline ui or the views.',
     '^packages/db/',
-    '^(apps|sim|packages/(harness|ui|offline-ui))/',
+    '^(apps|sim|packages/(harness|ui|offline-ui|views))/',
   ),
   forbidden(
     'ui-imports-nothing',

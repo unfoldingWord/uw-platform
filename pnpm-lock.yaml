@@ -519,6 +519,22 @@ importers:
         specifier: ^4.1.0
         version: 4.3.3
 
+  packages/views:
+    dependencies:
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@types/jsdom':
+        specifier: ^30.0.0
+        version: 30.0.0
+      jsdom:
+        specifier: ^30.1.1
+        version: 30.1.1
+
   sim:
     dependencies:
       '@uw/contracts':

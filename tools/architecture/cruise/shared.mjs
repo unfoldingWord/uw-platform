@@ -25,8 +25,20 @@ export const syncClientMayImport = [
   npm('diff'),
   npm('idb'),
 ];
+export const viewsTesting = '^packages/views/testing/';
+export const viewsTestFile = '^packages/views/.*\\.test\\.tsx?$';
+export const viewsMayImport = [
+  '^packages/(views|contracts|ui|core)/',
+  npm('hono/(jsx|html)'),
+  '(^|node_modules/)hono/dist/(types/)?(jsx|helper/html)/',
+  npm('zod'),
+  npm('unified'),
+  npm('(remark|rehype)[a-z-]*'),
+  npm('(hast|unist)-util-[a-z-]+'),
+  npm('@tanstack/table-core'),
+];
 export const offlineUiMayImport = [
-  '^packages/(offline-ui|sync-client|contracts|ui)/',
+  '^packages/(offline-ui|sync-client|contracts|ui|views)/',
   '^packages/core/dates\\.ts$',
   npm('zod'),
   npm('diff'),
@@ -38,7 +50,7 @@ export const offlineUiMayImport = [
 export const offlineUiTesting = '^packages/offline-ui/testing/';
 export const desktopMayImport = [
   '^apps/uw-desktop/',
-  '^packages/(sync-client|contracts|offline-ui|ui)/',
+  '^packages/(sync-client|contracts|offline-ui|ui|views)/',
   '^packages/core/dates\\.ts$',
   npm('@tauri-apps'),
   npm('zod'),

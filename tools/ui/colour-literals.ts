@@ -9,6 +9,7 @@ const styleCarriers = [
   /^packages\/ui\//,
   /^apps\/uw-platform\/islands\//,
   /^packages\/offline-ui\//,
+  /^packages\/views\//,
 ];
 
 const literalKinds = new Set<ts.SyntaxKind>([
