@@ -63,7 +63,16 @@ const networkGlobals = [
 }));
 
 export default defineConfig([
-  { ignores: ['**/node_modules/**', '**/.wrangler/**', '**/dist/**', 'ui-design/**'] },
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/.wrangler/**',
+      '**/dist/**',
+      'ui-design/**',
+      '**/src-tauri/target/**',
+      '**/src-tauri/gen/**',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   security.configs.recommended,
