@@ -1,10 +1,9 @@
-import type { PropertyDefinition } from '@uw/contracts';
-import type { PropertyAccess } from '@uw/core/acl';
+import type { JdArea, PropertyDefinition } from '@uw/contracts';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import { loadCollection } from '../../collections/definitions.ts';
 import { mayReadCollection } from '../../collections/reader.ts';
-import { accessOf, scopeFor } from '../../collections/query/scope.ts';
+import { readsOnRow, scopeFor, type Scope } from '../../collections/query/scope.ts';
 
 export type TaskField =
   'status' | 'assignees' | 'priority' | 'due' | 'tags' | 'pageId' | 'description';
@@ -19,28 +18,33 @@ const fieldsByColumn: ReadonlyMap<string, TaskField> = new Map([
   ['description', 'description'],
 ]);
 
+export type ShownTaskFields = (area: JdArea) => ReadonlySet<TaskField>;
+
 const TASKS_COLLECTION = 'tasks';
 
 function fieldOf(property: PropertyDefinition): TaskField | undefined {
   return property.source.kind === 'column' ? fieldsByColumn.get(property.source.column) : undefined;
 }
 
-function shows(property: PropertyDefinition, access: PropertyAccess): boolean {
-  return access === 'all' && property.classification !== 'sensitive';
+function shows(scope: Scope, property: PropertyDefinition, area: JdArea): boolean {
+  if (property.classification === 'sensitive') return false;
+  return readsOnRow(scope, property, { area, ownerId: null });
 }
 
 export async function shownTaskFields(
   db: Executor,
   actor: Principal,
   at: Date,
-): Promise<ReadonlySet<TaskField> | null> {
+): Promise<ShownTaskFields | null> {
   const stored = await loadCollection(db, TASKS_COLLECTION);
   if (stored === null || !mayReadCollection(stored, actor, at)) return null;
   const scope = scopeFor(stored.definition, stored.id, actor, at);
-  const shown = new Set<TaskField>();
-  for (const property of stored.definition.properties) {
+  const fields = stored.definition.properties.flatMap((property) => {
     const field = fieldOf(property);
-    if (field !== undefined && shows(property, accessOf(scope, property))) shown.add(field);
-  }
-  return shown;
+    return field === undefined ? [] : [{ field, property }];
+  });
+  return (area) =>
+    new Set(
+      fields.filter(({ property }) => shows(scope, property, area)).map(({ field }) => field),
+    );
 }

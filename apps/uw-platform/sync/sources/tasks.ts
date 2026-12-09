@@ -1,10 +1,10 @@
 import { and, asc, gt, inArray, type SQL } from 'drizzle-orm';
-import { syncTaskSchema } from '@uw/contracts';
+import { jdAreaSchema, syncTaskSchema } from '@uw/contracts';
 import { tasks } from '@uw/db/schema';
 import { mayHoldArea } from '../areas.ts';
 import { pageOf, type Keyed, type SyncReader, type SyncSource } from '../source.ts';
 import { isoOf, uuidAfter, uuidKeys } from './keys.ts';
-import { shownTaskFields, type TaskField } from './task-fields.ts';
+import { shownTaskFields, type ShownTaskFields, type TaskField } from './task-fields.ts';
 
 type TaskRow = typeof tasks.$inferSelect;
 
@@ -25,7 +25,8 @@ function optionalValues(row: TaskRow): ReadonlyMap<TaskField, unknown> {
   ]);
 }
 
-function synced(row: TaskRow, shown: ReadonlySet<TaskField>): Keyed<'tasks'> {
+function synced(row: TaskRow, shownOn: ShownTaskFields): Keyed<'tasks'> {
+  const shown = shownOn(jdAreaSchema.parse(row.jdArea));
   const optional = [...optionalValues(row)].filter(([field]) => shown.has(field));
   return {
     key: row.id,
