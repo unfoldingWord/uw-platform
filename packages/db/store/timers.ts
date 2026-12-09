@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 import type { AnyExecutor } from '../any-database.ts';
 import { harnessTimers } from '../schema.ts';
 import { refusing } from './refusal.ts';
+import { openFor, reserve, reservedAmong } from './timer-items.ts';
 import type { TimerAdvance, TimerRow, TimersGateway } from './types.ts';
 
 const READ_MOST = 200;
@@ -106,6 +107,8 @@ export function bindTimers(executor: AnyExecutor): TimersGateway {
       liveFor: (harnessId, persona) => liveFor(executor, harnessId, persona),
       forHarness: (harnessId) => forHarness(executor, harnessId),
       due: (at, limit) => due(executor, at, limit),
+      reservedAmong: (harnessId, itemIds) => reservedAmong(executor, harnessId, itemIds),
+      openFor: (harnessId, persona) => openFor(executor, harnessId, persona),
     },
     write: {
       insert: (row) =>
@@ -114,6 +117,7 @@ export function bindTimers(executor: AnyExecutor): TimersGateway {
         }),
       clear: (timerId, at) => refusing(() => clear(executor, timerId, at)),
       advance: (change) => refusing(() => advance(executor, change)),
+      reserve: (item) => refusing(() => reserve(executor, item)),
     },
   };
 }

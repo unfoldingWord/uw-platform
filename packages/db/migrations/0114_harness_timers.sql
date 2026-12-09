@@ -1,3 +1,12 @@
+CREATE TABLE "harness_timer_items" (
+	"item_id" uuid PRIMARY KEY NOT NULL,
+	"harness_id" uuid NOT NULL,
+	"timer_id" uuid NOT NULL,
+	"persona" text NOT NULL,
+	"slot" timestamp with time zone NOT NULL,
+	CONSTRAINT "harness_timer_items_persona_form" CHECK ("harness_timer_items"."persona" ~ '^agent:[a-z0-9][a-z0-9_-]*$')
+);
+--> statement-breakpoint
 CREATE TABLE "harness_timers" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"harness_id" uuid NOT NULL,
@@ -24,9 +33,12 @@ CREATE TABLE "harness_timers" (
 --> statement-breakpoint
 ALTER TABLE "harness_events" DROP CONSTRAINT "harness_events_name_known";--> statement-breakpoint
 ALTER TABLE "command_requests" DROP CONSTRAINT "command_requests_command_known";--> statement-breakpoint
+ALTER TABLE "harness_timer_items" ADD CONSTRAINT "harness_timer_items_harness_id_harnesses_id_fk" FOREIGN KEY ("harness_id") REFERENCES "public"."harnesses"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "harness_timer_items" ADD CONSTRAINT "harness_timer_items_timer_id_harness_timers_id_fk" FOREIGN KEY ("timer_id") REFERENCES "public"."harness_timers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "harness_timers" ADD CONSTRAINT "harness_timers_harness_id_harnesses_id_fk" FOREIGN KEY ("harness_id") REFERENCES "public"."harnesses"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "harness_timers" ADD CONSTRAINT "harness_timers_input_page_id_pages_id_fk" FOREIGN KEY ("input_page_id") REFERENCES "public"."pages"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "harness_timers" ADD CONSTRAINT "harness_timers_set_by_people_id_fk" FOREIGN KEY ("set_by") REFERENCES "public"."people"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "harness_timer_items_persona" ON "harness_timer_items" USING btree ("harness_id","persona","slot");--> statement-breakpoint
 CREATE UNIQUE INDEX "harness_timers_one_live_per_persona" ON "harness_timers" USING btree ("harness_id","persona") WHERE "harness_timers"."cleared_at" IS NULL;--> statement-breakpoint
 CREATE INDEX "harness_timers_due" ON "harness_timers" USING btree ("next_run_at","id") WHERE "harness_timers"."cleared_at" IS NULL;--> statement-breakpoint
 CREATE INDEX "harness_timers_harness" ON "harness_timers" USING btree ("harness_id");--> statement-breakpoint

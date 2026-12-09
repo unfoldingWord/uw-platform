@@ -25,16 +25,27 @@ export type TimerAdvance = {
   readonly lastItemId: string | null;
 };
 
+export type TimerItem = {
+  readonly itemId: string;
+  readonly harnessId: string;
+  readonly timerId: string;
+  readonly persona: string;
+  readonly slot: Date;
+};
+
 export type TimersGateway = {
   readonly read: {
     byId(timerId: string): Promise<TimerRow | null>;
     liveFor(harnessId: string, persona: string): Promise<TimerRow | null>;
     forHarness(harnessId: string): Promise<readonly TimerRow[]>;
     due(at: Date, limit: number): Promise<readonly TimerRow[]>;
+    reservedAmong(harnessId: string, itemIds: readonly string[]): Promise<readonly TimerItem[]>;
+    openFor(harnessId: string, persona: string): Promise<TimerItem | null>;
   };
   readonly write: {
     insert(row: TimerRow): Promise<void>;
     clear(timerId: string, at: Date): Promise<boolean>;
     advance(change: TimerAdvance): Promise<boolean>;
+    reserve(item: TimerItem): Promise<void>;
   };
 };

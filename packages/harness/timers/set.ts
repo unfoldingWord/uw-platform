@@ -104,7 +104,9 @@ export async function setTimer(
     const context = recordContext(ports, caller, at);
     const live = await tx.harnessTimers.read.liveFor(harness.id, input.persona);
     if (live !== null) await tx.harnessTimers.write.clear(live.id, at);
-    const row = rowOf(input, ports.ids.next(), caller.actor.personId ?? '', at);
+    const fresh = rowOf(input, ports.ids.next(), caller.actor.personId ?? '', at);
+    const carried = live === null ? {} : { lastSlot: live.lastSlot, lastItemId: live.lastItemId };
+    const row = { ...fresh, ...carried };
     await tx.harnessTimers.write.insert(row);
     await recordHarnessEvents(tx, context, harness.id, [
       draft('timer_set', {

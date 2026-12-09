@@ -199,7 +199,7 @@ A row that lets unattended work run: a person holding `admin` on the harness's a
 _Avoid_: schedule, cron, impersonation, service token (that is how a routine authenticates; the delegation is what lets it act)
 
 **Timer**:
-A row that adds one item for a hosted persona at each slot (every day, week or month at a UTC time), under the persona's live **delegation**; the beat then runs the item. An area admin sets or clears it (`set_timer`, `clear_timer`). A slot it does not fill is recorded with a closed reason.
+A row that adds one item for a hosted persona at each slot (every day, week or month at a UTC time), under the persona's live **delegation**; the item is reserved for that persona, and the beat then runs it. An area admin sets or clears it (`set_timer`, `clear_timer`). A slot it does not fill is recorded with a closed reason.
 _Avoid_: routine (a person's own agent on their machine), schedule, cron
 
 **Lease**:

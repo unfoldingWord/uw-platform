@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Store, TimerRow } from '../ports.ts';
-import { at, hour, seedHarness, uid } from './store-gateway-fixtures.ts';
+import { at, hour, itemOf, refusedBy, seedHarness, uid } from './store-gateway-fixtures.ts';
 
 type TimersSubject = () => { readonly store: Store };
 
@@ -89,7 +89,79 @@ function describeOneLivePerPersona(subject: TimersSubject): void {
   });
 }
 
+function describeReservations(subject: TimersSubject): void {
+  it('HE-14 reserves each timed item for its persona and finds the newest one still open for the persona', async () => {
+    const harnessId = uid(base + 0x200);
+    const result = await subject().store.transaction(async (tx) => {
+      await seedHarness(tx, base + 0x200, 'gateway-timers-reserved');
+      const timer = timerOf(1, { id: uid(base + 0x211), harnessId });
+      await tx.harnessTimers.write.insert(timer);
+      await tx.harnessItems.write.insert(itemOf(base + 0x200, 1, { gateStatus: 'done' }), at);
+      await tx.harnessItems.write.insert(itemOf(base + 0x200, 2), at);
+      await tx.harnessItems.write.insert(itemOf(base + 0x200, 3), at);
+      const reserve = (n: number, persona: string) =>
+        tx.harnessTimers.write.reserve({
+          itemId: uid(base + 0x200 + 10 + n),
+          harnessId,
+          timerId: timer.id,
+          persona,
+          slot: new Date(at.getTime() + n * hour),
+        });
+      await reserve(1, 'agent:timed-1');
+      await reserve(2, 'agent:timed-1');
+      const among = await tx.harnessTimers.read.reservedAmong(harnessId, [
+        uid(base + 0x200 + 12),
+        uid(base + 0x200 + 13),
+      ]);
+      const none = await tx.harnessTimers.read.reservedAmong(harnessId, []);
+      const open = await tx.harnessTimers.read.openFor(harnessId, 'agent:timed-1');
+      const other = await tx.harnessTimers.read.openFor(harnessId, 'agent:timed-2');
+      return { among, none, open: open?.itemId ?? null, other };
+    });
+    expect(result).toEqual({
+      among: [
+        {
+          itemId: uid(base + 0x200 + 12),
+          harnessId,
+          timerId: uid(base + 0x211),
+          persona: 'agent:timed-1',
+          slot: new Date(at.getTime() + 2 * hour),
+        },
+      ],
+      none: [],
+      open: uid(base + 0x200 + 12),
+      other: null,
+    });
+  });
+}
+
+function describeReservationHarness(subject: TimersSubject): void {
+  it('HE-14 refuses a reservation that names an item on another workflow', async () => {
+    const own = uid(base + 0x300);
+    const refusal = await refusedBy(async (tx) => {
+      await seedHarness(tx, base + 0x300, 'gateway-timers-own');
+      await seedHarness(tx, base + 0x400, 'gateway-timers-other');
+      const timer = timerOf(1, { id: uid(base + 0x311), harnessId: own });
+      await tx.harnessTimers.write.insert(timer);
+      await tx.harnessItems.write.insert(itemOf(base + 0x400, 1), at);
+      await tx.harnessTimers.write.reserve({
+        itemId: uid(base + 0x400 + 11),
+        harnessId: own,
+        timerId: timer.id,
+        persona: timer.persona,
+        slot: at,
+      });
+    }, subject().store);
+    expect([refusal?.code, refusal?.constraint]).toEqual([
+      '23503',
+      'harness_timer_items_item_in_harness',
+    ]);
+  });
+}
+
 export function describeTimers(subject: TimersSubject): void {
   describeDueAndAdvance(subject);
   describeOneLivePerPersona(subject);
+  describeReservations(subject);
+  describeReservationHarness(subject);
 }

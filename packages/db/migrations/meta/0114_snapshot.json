@@ -1,5 +1,5 @@
 {
-  "id": "214b233c-37fb-4165-a0ed-ecaa10b34f6d",
+  "id": "dbff68db-44b6-405c-80c8-ff84cd40a32a",
   "prevId": "037958d8-07b8-4f0d-810a-2c798b6e80d3",
   "version": "7",
   "dialect": "postgresql",
@@ -11100,6 +11100,101 @@
         "page_suggested_changes_author_identity": {
           "name": "page_suggested_changes_author_identity",
           "value": "\"page_suggested_changes\".\"author\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.harness_timer_items": {
+      "name": "harness_timer_items",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "harness_id": {
+          "name": "harness_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timer_id": {
+          "name": "timer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona": {
+          "name": "persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "harness_timer_items_persona": {
+          "name": "harness_timer_items_persona",
+          "columns": [
+            {
+              "expression": "harness_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "persona",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "slot",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "harness_timer_items_harness_id_harnesses_id_fk": {
+          "name": "harness_timer_items_harness_id_harnesses_id_fk",
+          "tableFrom": "harness_timer_items",
+          "tableTo": "harnesses",
+          "columnsFrom": ["harness_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "harness_timer_items_timer_id_harness_timers_id_fk": {
+          "name": "harness_timer_items_timer_id_harness_timers_id_fk",
+          "tableFrom": "harness_timer_items",
+          "tableTo": "harness_timers",
+          "columnsFrom": ["timer_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "harness_timer_items_persona_form": {
+          "name": "harness_timer_items_persona_form",
+          "value": "\"harness_timer_items\".\"persona\" ~ '^agent:[a-z0-9][a-z0-9_-]*$'"
         }
       },
       "isRLSEnabled": false

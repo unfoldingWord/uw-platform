@@ -58,3 +58,23 @@ export const harnessTimers = declareTable(
     index('harness_timers_harness').on(t.harnessId),
   ],
 );
+
+export const harnessTimerItems = declareTable(
+  'harness_timer_items',
+  {
+    itemId: uuid('item_id').primaryKey(),
+    harnessId: uuid('harness_id')
+      .notNull()
+      .references(() => harnesses.id),
+    timerId: uuid('timer_id')
+      .notNull()
+      .references(() => harnessTimers.id),
+    persona: text('persona').notNull(),
+    slot: instant('slot').notNull(),
+  },
+  internalNever,
+  (t) => [
+    check('harness_timer_items_persona_form', matches(t.persona, PERSONA_IDENTITY_PATTERN)),
+    index('harness_timer_items_persona').on(t.harnessId, t.persona, t.slot),
+  ],
+);

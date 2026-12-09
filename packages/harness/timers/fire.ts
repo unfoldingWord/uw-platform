@@ -39,9 +39,7 @@ async function liveDelegation(
 }
 
 async function previousOpen(tx: StoreTransaction, timer: TimerRow): Promise<boolean> {
-  if (timer.lastItemId === null) return false;
-  const item = await tx.harnessItems.read.byId(timer.lastItemId);
-  return item !== null && item.gateStatus !== 'done';
+  return (await tx.harnessTimers.read.openFor(timer.harnessId, timer.persona)) !== null;
 }
 
 async function recordMisses(
@@ -86,7 +84,16 @@ async function addItem(
     issue: null,
   });
   if (recorded.status !== 'accepted') return { why: 'stage_not_found' };
-  return { itemId: recorded.value.item.itemId };
+  const { itemId } = recorded.value.item;
+  const { persona } = timer;
+  await tx.harnessTimers.write.reserve({
+    itemId,
+    harnessId: harness.id,
+    timerId: timer.id,
+    persona,
+    slot,
+  });
+  return { itemId };
 }
 
 async function outcomeFor(

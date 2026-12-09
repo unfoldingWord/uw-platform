@@ -16,6 +16,7 @@ import { delegableExit } from '../gates/delegable.ts';
 import { offeredForFix } from '../items/fix-offer.ts';
 import { leaseLapsed } from '../items/leases.ts';
 import { activePersonaOn } from '../personas/projection.ts';
+import { withoutOthersTimed } from '../timers/reserved.ts';
 import { accepted, refused, type KernelOutcome, type Refused } from '../outcome.ts';
 import type { Delegation, StoreTransaction } from '../ports.ts';
 import {
@@ -124,6 +125,7 @@ function claimable(stages: readonly Stage[], item: ItemState, judged: Judged, at
 
 async function claimableIn(
   tx: StoreTransaction,
+  actor: Principal,
   judged: Judged,
   at: Date,
 ): Promise<readonly ItemState[]> {
@@ -132,9 +134,10 @@ async function claimableIn(
   const items = await tx.harnessItems.read.forHarness(harness.id);
   const index = itemIndex(items);
   const waiting = (item: ItemState) => openBlockers(item, index, stages).length > 0;
-  const candidates = items.filter(
+  const claimableNow = items.filter(
     (candidate) => claimable(stages, candidate, judged, at) && !waiting(candidate),
   );
+  const candidates = await withoutOthersTimed(tx, actor, harness.id, claimableNow);
   const open: ItemState[] = [];
   for (const item of candidates) {
     if (await heldForPerson(tx, item)) continue;
@@ -174,7 +177,7 @@ export async function pollQueue(
   if ('status' in subscribed) return subscribed;
   const items: ItemState[] = [];
   for (const judged of subscribed.filter(workable(input, at))) {
-    items.push(...(await claimableIn(tx, judged, at)));
+    items.push(...(await claimableIn(tx, actor, judged, at)));
   }
   return accepted(items.sort(byPriorityThenId).slice(0, input.limit).map(polledItem));
 }

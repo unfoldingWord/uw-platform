@@ -46,6 +46,28 @@ export async function timedWorld(world: World): Promise<TimedWorld> {
   };
 }
 
+export const secondPersona = 'agent:second-task' as Identity;
+const secondPageId = '00000000-0000-4000-8000-000000009602';
+
+export async function addSecondPersona(scene: TimedWorld) {
+  const granted = await simDelegate(scene.world, scene.owner, {
+    harnessId: scene.harnessId,
+    persona: secondPersona,
+    capability: 'iterate',
+    expiresAt: null,
+    supersedes: null,
+  });
+  await seedPersona(scene, {
+    id: secondPageId,
+    frontmatter: builderFrontmatter(scene, {
+      identity: secondPersona,
+      capability: 'iterate',
+      toolset: ['read_page', 'write_page', 'record_run_step', 'submit_to_gate'],
+    }),
+  });
+  return { delegationId: value(granted).id, persona: personaPrincipal(scene.owner, secondPersona) };
+}
+
 export function setDaily(
   scene: TimedWorld,
   actor: Principal,
