@@ -2,7 +2,7 @@ import { memoryStore } from '@uw/sync-client/memory-store';
 import type { ReplicaStore } from '@uw/sync-client/store';
 import type { DesktopStore, FolderLedger, OwnedFile } from '../store/owned-files.ts';
 
-export function memoryLedger(): FolderLedger {
+function memoryLedger(): FolderLedger {
   const files = new Map<string, OwnedFile>();
   return {
     listOwned: async () =>

@@ -4,7 +4,7 @@ import { renderFile } from './markdown.ts';
 import type { FolderPort } from './port.ts';
 import { folderPages, type PageFile } from './view.ts';
 
-export const droppedEdit = (path: string) =>
+const droppedEdit = (path: string) =>
   `${path} had a change that was not sent, but its page is no longer kept on this computer, so the file was removed.`;
 
 async function readOf(port: FolderPort, path: string): Promise<string | null | undefined> {
