@@ -29,7 +29,7 @@ jobs:
       WORKER_NAME: uw-platform-pr-${{ github.event.workflow_run.pull_requests[0].number }}
       WORKER_URL: https://uw-platform-pr-${{ github.event.workflow_run.pull_requests[0].number }}.unfoldingword.workers.dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Skip unless the Cloudflare API token is set
         id: gate
         env:
@@ -38,7 +38,7 @@ jobs:
       - if: steps.gate.outputs.configured == 'true'
         uses: ./.github/actions/setup
       - if: steps.gate.outputs.configured == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: pr-worker
           path: ${{ runner.temp }}/pr-worker
@@ -62,7 +62,7 @@ jobs:
         run: bash .github/scripts/await-health.sh "$WORKER_URL/health/probe" "$HEAD_SHA"
       - name: Post the Worker URL on the PR
         if: steps.gate.outputs.configured == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const marker = '<!-- uw-platform-pr-worker -->';

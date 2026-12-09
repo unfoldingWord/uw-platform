@@ -134,8 +134,9 @@ export async function frameOf(
   c: Context<AppEnv>,
   read: () => Promise<FrameCounts> | null,
 ): Promise<Frame> {
-  const counts = (await read()) ?? noCounts;
-  const report = (await c.get('frameHealth')?.()) ?? null;
+  const [readCounts, health] = await Promise.all([read(), c.get('frameHealth')?.()]);
+  const counts = readCounts ?? noCounts;
+  const report = health ?? null;
   const now = c.get('now');
   const loaded = formatInstant(now).slice(formatDate(now).length + 1);
   return {

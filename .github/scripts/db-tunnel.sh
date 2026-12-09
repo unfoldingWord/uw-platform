@@ -3,7 +3,8 @@ set -euo pipefail
 
 host="${DATABASE_TUNNEL_HOST:-}"
 port="${DATABASE_TUNNEL_PORT:-15432}"
-version="${CLOUDFLARED_VERSION:-2025.7.0}"
+version="2025.7.0"
+sha256="51e3909335fd7ba2ed5c696b0a6fb7d4a74f6a15bf36615cea0fccba620cfb3f"
 
 if [[ -z "$host" ]]; then
   echo "::notice::DATABASE_TUNNEL_HOST is not set, so migrations connect to DATABASE_URL directly."
@@ -17,6 +18,11 @@ fi
 
 bin="${RUNNER_TEMP:-/tmp}/cloudflared"
 curl -fsSL -o "$bin" "https://github.com/cloudflare/cloudflared/releases/download/${version}/cloudflared-linux-amd64"
+if ! echo "${sha256}  ${bin}" | sha256sum --check --status -; then
+  rm -f "$bin"
+  echo "::error::The downloaded cloudflared ${version} does not match its pinned SHA-256, so it was deleted and not run."
+  exit 1
+fi
 chmod +x "$bin"
 
 nohup "$bin" access tcp \

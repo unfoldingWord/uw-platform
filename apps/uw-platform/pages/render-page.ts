@@ -102,24 +102,18 @@ async function titlesOf(
   ids: readonly string[],
 ): Promise<ReadonlyMap<string, Titles>> {
   if (ids.length === 0) return new Map();
-  const current = await db
-    .select({ id: pages.id, title: pages.title, jdArea: pages.jdArea })
-    .from(pages)
-    .where(inArray(pages.id, [...ids]));
+  const [current, earlier] = await Promise.all([
+    db
+      .select({ id: pages.id, title: pages.title, jdArea: pages.jdArea })
+      .from(pages)
+      .where(inArray(pages.id, [...ids])),
+    db
+      .selectDistinct({ id: pageVersions.pageId, title: pageVersions.title })
+      .from(pageVersions)
+      .innerJoin(pages, eq(pages.id, pageVersions.pageId))
+      .where(inArray(pageVersions.pageId, [...ids])),
+  ]);
   const readable = current.filter((row) => mayRead(reader, row.jdArea));
-  if (readable.length === 0) return new Map();
-  const earlier = await db
-    .selectDistinct({ id: pageVersions.pageId, title: pageVersions.title })
-    .from(pageVersions)
-    .innerJoin(pages, eq(pages.id, pageVersions.pageId))
-    .where(
-      and(
-        inArray(
-          pageVersions.pageId,
-          readable.map((row) => row.id),
-        ),
-      ),
-    );
   return new Map(
     readable.map((row) => [
       row.id,
@@ -205,16 +199,21 @@ export async function renderPageDrawn(
   revision = UNVERSIONED,
 ): Promise<PageRender> {
   const { actor, at } = reader;
-  const embeds = await gatherEmbeds(db, reader, page.bodyMd);
+  const embeds =
+    pageRefs(page.bodyMd).embeds.length === 0
+      ? new Map<string, EmbedSource>()
+      : await gatherEmbeds(db, reader, page.bodyMd);
   const bodies = [
     page.bodyMd,
     ...[...embeds.values()].flatMap((source) => (source.kind === 'page' ? [source.bodyMd] : [])),
   ];
   const linked = [...new Set(bodies.flatMap((body) => pageRefs(body).links))];
-  const titles = await titlesOf(db, reader, linked);
   const targets = bodies.flatMap((body) => wikiRefs(body).map((ref) => ref.target));
-  const wiki = await resolverFor(db, actor, { targets, area: page.jdArea }, at);
-  const files = await fileKindsOf(db, bodies);
+  const [titles, wiki, files] = await Promise.all([
+    titlesOf(db, reader, linked),
+    resolverFor(db, actor, { targets, area: page.jdArea }, at),
+    fileKindsOf(db, bodies),
+  ]);
   const hooks: RenderHooks = {
     wiki,
     embed: (id) => embeds.get(id) ?? { kind: 'missing' },

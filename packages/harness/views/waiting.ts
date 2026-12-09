@@ -207,18 +207,22 @@ export async function waitingOn(
 ): Promise<Waiting> {
   const { personId } = caller.actor;
   if (personId === null || isAgent(caller.actor)) return nothingWaiting;
-  const gates = await decidableGates(ports, tx, caller, at);
-  const shown = await readableHarnesses(ports, tx, caller, at);
+  const [gates, shown] = await Promise.all([
+    decidableGates(ports, tx, caller, at),
+    readableHarnesses(ports, tx, caller, at),
+  ]);
   const readable = new Map(shown.map((harness) => [harness.id, harness]));
   const administered = new Map(
     shown.filter((harness) => allowed(caller.actor, 'admin', harness, at)).map((h) => [h.id, h]),
   );
   const scope = { tx, actor: caller.actor, personId, readable, administered, at };
-  const own = await lapsedRows(scope);
-  const orphaned = await orphanedRows(scope);
+  const [own, orphaned, failed, handed] = await Promise.all([
+    lapsedRows(scope),
+    orphanedRows(scope),
+    failedRows(scope),
+    handedRows(scope),
+  ]);
   const lapsed = { rows: [...own.rows, ...orphaned.rows], capped: own.capped || orphaned.capped };
-  const failed = await failedRows(scope);
-  const handed = await handedRows(scope);
   const gateRows = gates.rows.map((gate): WaitingRow => ({ kind: 'gate', gate }));
   const rows = [...gateRows, ...lapsed.rows, ...failed.rows, ...handed.rows];
   return {

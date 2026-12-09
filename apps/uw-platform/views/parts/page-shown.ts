@@ -8,12 +8,12 @@ import {
 } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { AppEnv } from '../../deps.ts';
-import { pageHistory, type PageVersion } from '../../pages/history.ts';
+import { versionsOf, type PageVersion } from '../../pages/history.ts';
 import { backlinksOf } from '../../pages/links.ts';
 import { listPages } from '../../pages/listing.ts';
 import { readPage } from '../../pages/store.ts';
-import { ancestorsOf, type Ancestor } from '../../pages/tree.ts';
-import type { ScreenKernel } from './frame.tsx';
+import { ancestorsAbove, type Ancestor } from '../../pages/tree.ts';
+import { mainFragment, type ScreenKernel } from './frame.tsx';
 import { moduleCodes, pageNames } from './names.ts';
 import {
   agentQueuesPath,
@@ -85,16 +85,18 @@ export async function shownPage(
   const database = c.get('database');
   if (database === null) return null;
   const { actor } = screen.caller;
-  const page = await readPage(database.db, actor, pageId, screen.at);
-  const versions = await pageHistory(database.db, actor, pageId, screen.at);
-  if (page === null || versions === null) return null;
+  const under = { parent: pageId, limit: CHILDREN_SHOWN };
+  const [page, versions, listed, backlinks, ancestors] = await Promise.all([
+    readPage(database.db, actor, pageId, screen.at),
+    versionsOf(database.db, pageId),
+    listPages(database.db, actor, under, screen.at),
+    backlinksOf(database.db, actor, pageId, screen.at),
+    ancestorsAbove(database.db, actor, pageId, screen.at),
+  ]);
+  if (page === null) return null;
   const mayWrite = can(actor, 'write', { kind: 'area', area: page.jdArea }, screen.at);
-  const ancestors = await ancestorsOf(database.db, actor, page, screen.at);
-  const under = { parent: page.id, limit: CHILDREN_SHOWN };
-  const children = (await listPages(database.db, actor, under, screen.at))?.pages ?? [];
-  const backlinks = await backlinksOf(database.db, actor, page.id, screen.at);
   const canEdit = mayWrite && !FIXED_TYPES.has(page.type);
-  return { page, versions, canEdit, ancestors, children, backlinks };
+  return { page, versions, canEdit, ancestors, children: listed?.pages ?? [], backlinks };
 }
 
 function knowledgeCrumbs(shown: ShownPage) {
@@ -176,15 +178,19 @@ export async function pageScreenSpec(
   screen: ScreenKernel,
   shown: ShownPage,
   last: string | null,
-  pages?: readonly PageEntry[],
+  pages?: readonly PageEntry[] | Promise<readonly PageEntry[]>,
 ) {
   const spec = pageSpec(shown, last);
   const database = c.get('database');
   const category = categoryOf(shown.page);
-  if (category === null || database === null) return spec;
+  if (category === null || database === null || mainFragment(c)) return spec;
   const { page, ancestors } = shown;
   const current = { id: page.id, title: page.title, topId: ancestors[0]?.id ?? page.id };
-  const here = { category, current, ...(pages === undefined ? {} : { pages }) };
+  const here = {
+    category,
+    current,
+    ...(pages === undefined ? {} : { listing: Promise.resolve(pages) }),
+  };
   const branch = await wikiBranch(database.db, screen.caller.actor, screen.at, here);
   return { ...spec, current: pagePath(shown.page.id), branch };
 }

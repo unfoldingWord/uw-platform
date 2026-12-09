@@ -2,7 +2,7 @@ import type { Clock, DirectDelivery, DirectMessage, DirectMessages } from '@uw/h
 import type { Executor } from '@uw/db/client';
 import { deliveryTarget, type BotRow } from '../assistants/zulip/bots.ts';
 import { sendDirect } from '../assistants/zulip/direct.ts';
-import { openBotKey } from '../credentials/assistant-bot-keys.ts';
+import { withBotKey } from '../credentials/assistant-bot-keys.ts';
 import { claimSend, markSent, releaseSend } from '../assistants/zulip/sends.ts';
 import type { DataKeys } from '../credentials/data-keys.ts';
 import type { Timers } from '../timers.ts';
@@ -34,18 +34,18 @@ async function pairedBot(deps: ZulipDirectDeps, message: DirectMessage): Promise
   return target.address === message.replyAddress ? target.bot : null;
 }
 
-async function delivered(
+async function sentWith(
   deps: ZulipDirectDeps,
   bot: BotRow,
   message: DirectMessage,
+  apiKey: string,
 ): Promise<DirectDelivery> {
-  const userId = Number(ZULIP_ADDRESS.exec(message.replyAddress)?.[1]);
-  const apiKey = await openBotKey(deps.keys, bot, bot.sealedKey);
   const remaining = remainingMs(deps, message);
-  if (apiKey === null || remaining <= 0) {
+  if (remaining <= 0) {
     await releaseSend(deps.db, message.effectId);
-    return apiKey === null ? dropped : deadlinePassed;
+    return deadlinePassed;
   }
+  const userId = Number(ZULIP_ADDRESS.exec(message.replyAddress)?.[1]);
   const sent = await sendDirect(
     {
       site: deps.site,
@@ -60,6 +60,19 @@ async function delivered(
     return { outcome: 'sent' };
   }
   if (sent.failure !== 'unknown') await releaseSend(deps.db, message.effectId);
+  return dropped;
+}
+
+async function delivered(
+  deps: ZulipDirectDeps,
+  bot: BotRow,
+  message: DirectMessage,
+): Promise<DirectDelivery> {
+  const delivery = await withBotKey(deps.keys, bot, (apiKey) =>
+    sentWith(deps, bot, message, apiKey),
+  );
+  if (delivery !== null) return delivery;
+  await releaseSend(deps.db, message.effectId);
   return dropped;
 }
 

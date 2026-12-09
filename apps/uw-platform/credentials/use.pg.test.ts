@@ -33,6 +33,16 @@ const lapsed = { id: '00000000-0000-4000-8000-0000000158b2', email: 'cred-lapsed
 
 type Sent = { readonly url: string; readonly authorization: string | null };
 
+function hexOf(value: string): string {
+  return Array.from(new TextEncoder().encode(value), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+function escapedOf(value: string): string {
+  return hexOf(value).replaceAll(/../g, '%$&');
+}
+
 function partner() {
   const sent: Sent[] = [];
   const secrets: Secret<string>[] = [];
@@ -48,8 +58,8 @@ function partner() {
   return { sent, secrets, call };
 }
 
-async function bound(name: string): Promise<string> {
-  const id = await world.created(name, planted);
+async function bound(name: string, value = planted): Promise<string> {
+  const id = await world.created(name, value);
   await bindCredential(world.deps, person('admin'), { credentialId: id, ...send }, traceId);
   return id;
 }
@@ -239,6 +249,42 @@ function unconfigured(): void {
   });
 }
 
+type Leak = (value: string) => unknown;
+
+const leaks: readonly (readonly [string, Leak])[] = [
+  ['as a detail', (value: string) => ({ outcome: 'succeeded', detail: { echoed: value } })],
+  ['inside a longer text', (value: string) => ({ outcome: 'refused', reason: `bad ${value}!` })],
+  ['as a key', (value: string) => ({ [value]: 1 })],
+  ['in a list', (value: string) => ({ seen: [[value]] })],
+  ['as the whole outcome', (value: string) => value],
+  ['in base64', (value: string) => ({ basic: btoa(value) })],
+  ['in hex', (value: string) => ({ digest: hexOf(value) })],
+  ['in upper-case hex', (value: string) => ({ digest: hexOf(value).toUpperCase() })],
+  ['as a URI component', (value: string) => `?key=${encodeURIComponent(`${value}/`)}`],
+  [
+    'in hex of mixed case',
+    (value: string) => {
+      let letters = 0;
+      const mixed = Array.from(hexOf(value), (digit) =>
+        /[a-f]/.test(digit) && letters++ % 2 === 0 ? digit.toUpperCase() : digit,
+      );
+      return { digest: mixed.join('') };
+    },
+  ],
+  ['with every byte escaped', (value: string) => ({ echoed: escapedOf(value) })],
+];
+
+function containingEncoded(): void {
+  it('answers value_in_outcome when the call hands back a spaced value as a form field', async () => {
+    const spaced = 'uw planted+credential 158/use';
+    const id = await bound('A call that leaks a form field', spaced);
+    const used = await useCredential(world.deps, useOf(agentOf('editor'), id), async (secret) => ({
+      body: new URLSearchParams({ key: exposeSecret(secret) }).toString(),
+    }));
+    expect(used).toEqual({ ok: false, reason: 'value_in_outcome' });
+  });
+}
+
 function containing(): void {
   it('answers connector_failed, with no text, when the call throws the value', async () => {
     const id = await bound('A call that throws');
@@ -253,20 +299,16 @@ function containing(): void {
     expect(() => (kept === undefined ? '' : exposeSecret(kept))).toThrow('secret_spent');
   });
 
-  it.each([
-    ['as a detail', (value: string) => ({ outcome: 'succeeded', detail: { echoed: value } })],
-    ['inside a longer text', (value: string) => ({ outcome: 'refused', reason: `bad ${value}!` })],
-    ['as a key', (value: string) => ({ [value]: 1 })],
-    ['in a list', (value: string) => ({ seen: [[value]] })],
-    ['as the whole outcome', (value: string) => value],
-    ['in base64', (value: string) => ({ basic: btoa(value) })],
-  ])('answers value_in_outcome when the call hands the value back %s', async (_name, leak) => {
-    const id = await bound(`A call that leaks ${_name}`);
-    const used = await useCredential(world.deps, useOf(agentOf('editor'), id), async (secret) =>
-      leak(exposeSecret(secret)),
-    );
-    expect(used).toEqual({ ok: false, reason: 'value_in_outcome' });
-  });
+  it.each(leaks)(
+    'answers value_in_outcome when the call hands the value back %s',
+    async (_name, leak) => {
+      const id = await bound(`A call that leaks ${_name}`);
+      const used = await useCredential(world.deps, useOf(agentOf('editor'), id), async (secret) =>
+        leak(exposeSecret(secret)),
+      );
+      expect(used).toEqual({ ok: false, reason: 'value_in_outcome' });
+    },
+  );
 
   it('answers value_in_outcome for an outcome it cannot walk to the end', async () => {
     const id = await bound('A call that answers a loop');
@@ -301,6 +343,7 @@ describe.skipIf(!testServer)('#158 a connector uses a credential by reference, o
 
   describe('a use where it is bound, by the person the run works for', using);
   describe('a use that is refused never calls out', refusing);
+  describe('a use whose outcome encodes the value is refused', containingEncoded);
   describe('a person who may not act is refused', refusingByPerson);
   describe('a use the facts refuse never calls out', refusingByFacts);
   describe('a key service with no settings refuses', unconfigured);

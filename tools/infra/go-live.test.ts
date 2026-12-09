@@ -459,11 +459,41 @@ describe('P13 per-PR Workers never register as a queue consumer', () => {
   });
 });
 
-describe('P33 preview shares staging Hyperdrive', () => {
-  it('binds the same Hyperdrive id in preview as in staging', () => {
-    const idOf = (name: string): string | undefined =>
-      hyperdriveOf(environment('uw-platform', name, goLive))[0]?.id;
-    expect(idOf('preview')).toBeDefined();
-    expect(idOf('preview')).toBe(idOf('staging'));
+type Bucket = { bucket_name?: string };
+
+function bucketsOf(block: Block): Bucket[] {
+  return (block['r2_buckets'] ?? []) as Bucket[];
+}
+
+function dataResourceNames(file: string): string[] {
+  return deployedEnvironments
+    .map((name) => environment('uw-platform', name, file))
+    .flatMap((block) => [
+      ...hyperdriveOf(block).map((entry) => entry.id ?? ''),
+      ...bucketsOf(block).map((bucket) => bucket.bucket_name ?? ''),
+    ])
+    .filter((name) => name !== '' && name !== placeholder);
+}
+
+describe('a per-PR Worker holds no data binding', () => {
+  it.each([live, goLive])('uw-platform %s preview declares no Hyperdrive and no bucket', (file) => {
+    const preview = environment('uw-platform', 'preview', file);
+    expect(Object.keys(preview).length).toBeGreaterThan(0);
+    expect(preview['hyperdrive']).toBeUndefined();
+    expect(preview['r2_buckets']).toBeUndefined();
+  });
+
+  it.each([live, goLive])(
+    'uw-platform %s preview names no Hyperdrive id or bucket of staging or production',
+    (file) => {
+      const names = dataResourceNames(file);
+      const preview = JSON.stringify(environment('uw-platform', 'preview', file));
+      expect(names.length).toBeGreaterThanOrEqual(4);
+      expect(names.filter((name) => preview.includes(name))).toEqual([]);
+    },
+  );
+
+  it.each([live, goLive])('uw-ingest %s declares no preview environment', (file) => {
+    expect(environments(load(`infra/uw-ingest/${file}`))['preview']).toBeUndefined();
   });
 });

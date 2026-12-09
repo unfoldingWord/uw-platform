@@ -8,6 +8,7 @@ import {
   type IngestRefusal,
   type IngestSource,
 } from '@uw/contracts';
+import { boundedBodyText } from '@uw/core/body';
 import { ingestPrincipal } from '@uw/core/principal';
 import type { IngestDeps, IngestEnv } from './deps.ts';
 import type { DeliveryLedger, LedgerHandle } from './deliveries/ledger.ts';
@@ -33,8 +34,8 @@ const WEBHOOK_BODY_LIMIT_BYTES = 25 * 1024 * 1024;
 
 type Queue = NonNullable<IngestEnv['Bindings']['INGEST_QUEUE']>;
 
-function declaredTooLarge(headers: Headers): boolean {
-  return Number(headers.get('content-length') ?? 0) > WEBHOOK_BODY_LIMIT_BYTES;
+function cappedRawBody(request: Request): Promise<string | null> {
+  return boundedBodyText(request, WEBHOOK_BODY_LIMIT_BYTES, new TextDecoder());
 }
 
 function parseJson(rawBody: string): { readonly value: unknown } | null {
@@ -120,8 +121,8 @@ async function botTokenDelivery(
 ): Promise<Checked | IngestRefusal> {
   const tokens = handle?.botTokens;
   if (tokens === undefined) return 'replay_store_not_configured';
-  if (declaredTooLarge(c.req.raw.headers)) return 'payload_too_large';
-  const rawBody = await c.req.text();
+  const rawBody = await cappedRawBody(c.req.raw);
+  if (rawBody === null) return 'payload_too_large';
   const delivery = await source.verifyWith(rawBody, tokens);
   if (typeof delivery === 'string') return delivery;
   const parsed = parseJson(rawBody);
@@ -135,8 +136,8 @@ async function sharedSecretDelivery(
 ): Promise<Checked | IngestRefusal> {
   const secret = source.secret(c.env);
   if (!secret) return 'source_not_configured';
-  if (declaredTooLarge(c.req.raw.headers)) return 'payload_too_large';
-  const rawBody = await c.req.text();
+  const rawBody = await cappedRawBody(c.req.raw);
+  if (rawBody === null) return 'payload_too_large';
   const headers = c.req.raw.headers;
   const delivery = await source.verify(headers, rawBody, secret);
   if (typeof delivery === 'string') return delivery;

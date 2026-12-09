@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectionDefinitionSchema,
   propertyDefinitionSchema,
+  storedCollectionDefinitionSchema,
   type CollectionDefinition,
   type PropertyDefinition,
 } from './collections.ts';
@@ -126,6 +127,17 @@ describe('#206 a definition compiles to a row schema at runtime', () => {
     expect(
       propertyDefinitionSchema.safeParse({ ...phone, classification: 'restricted', rule }).success,
     ).toBe(true);
+  });
+
+  it('keeps a title internal, since every reader of a row reads its title', () => {
+    const title = { key: 'name', name: 'Name', source: frontmatter, config: { type: 'title' } };
+    const rule = { steward: null, role: 'editor', owner: false };
+    for (const classification of ['restricted', 'sensitive'] as const) {
+      expect(propertyDefinitionSchema.safeParse({ ...title, classification, rule }).success).toBe(
+        false,
+      );
+    }
+    expect(propertyDefinitionSchema.safeParse(title).success).toBe(true);
   });
 });
 
@@ -256,5 +268,38 @@ describe('#206 the filter, sort and group tree', () => {
     expect(
       viewSettingsSchema.safeParse({ name: 'C', layout: 'calendar', scope: 'shared' }).success,
     ).toBe(false);
+  });
+});
+
+describe('#297 a stored collection may hold one property over the limit', () => {
+  const titleProperty = {
+    key: 'name',
+    name: 'Name',
+    config: { type: 'title' },
+    source: { kind: 'column', column: 'title' },
+  };
+  const filler = (n: number) => ({
+    key: `f_${n.toString()}`,
+    name: `F ${n.toString()}`,
+    config: { type: 'text' },
+    source: { kind: 'frontmatter' },
+  });
+  const withProperties = (count: number) => ({
+    key: 'full',
+    name: 'Full',
+    jdArea: '60-69',
+    rowSource: 'pages',
+    pageType: 'entry',
+    properties: [titleProperty, ...Array.from({ length: count - 1 }, (_, n) => filler(n))],
+  });
+
+  it('defines and saves at most 100 properties', () => {
+    expect(collectionDefinitionSchema.safeParse(withProperties(100)).success).toBe(true);
+    expect(collectionDefinitionSchema.safeParse(withProperties(101)).success).toBe(false);
+  });
+
+  it('loads a stored definition with 101, the upgrade placeholder, and no more', () => {
+    expect(storedCollectionDefinitionSchema.safeParse(withProperties(101)).success).toBe(true);
+    expect(storedCollectionDefinitionSchema.safeParse(withProperties(102)).success).toBe(false);
   });
 });

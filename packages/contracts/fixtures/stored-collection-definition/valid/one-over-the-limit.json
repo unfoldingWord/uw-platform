@@ -1,0 +1,1728 @@
+{
+  "key": "full",
+  "name": "Full",
+  "jdArea": "60-69",
+  "rowSource": "pages",
+  "pageType": "entry",
+  "description": "",
+  "locked": false,
+  "properties": [
+    {
+      "key": "name",
+      "name": "Name",
+      "config": {
+        "type": "title"
+      },
+      "source": {
+        "kind": "column",
+        "column": "title"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_0",
+      "name": "F 0",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_1",
+      "name": "F 1",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_2",
+      "name": "F 2",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_3",
+      "name": "F 3",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_4",
+      "name": "F 4",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_5",
+      "name": "F 5",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_6",
+      "name": "F 6",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_7",
+      "name": "F 7",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_8",
+      "name": "F 8",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_9",
+      "name": "F 9",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_10",
+      "name": "F 10",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_11",
+      "name": "F 11",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_12",
+      "name": "F 12",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_13",
+      "name": "F 13",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_14",
+      "name": "F 14",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_15",
+      "name": "F 15",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_16",
+      "name": "F 16",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_17",
+      "name": "F 17",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_18",
+      "name": "F 18",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_19",
+      "name": "F 19",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_20",
+      "name": "F 20",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_21",
+      "name": "F 21",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_22",
+      "name": "F 22",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_23",
+      "name": "F 23",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_24",
+      "name": "F 24",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_25",
+      "name": "F 25",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_26",
+      "name": "F 26",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_27",
+      "name": "F 27",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_28",
+      "name": "F 28",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_29",
+      "name": "F 29",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_30",
+      "name": "F 30",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_31",
+      "name": "F 31",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_32",
+      "name": "F 32",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_33",
+      "name": "F 33",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_34",
+      "name": "F 34",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_35",
+      "name": "F 35",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_36",
+      "name": "F 36",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_37",
+      "name": "F 37",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_38",
+      "name": "F 38",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_39",
+      "name": "F 39",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_40",
+      "name": "F 40",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_41",
+      "name": "F 41",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_42",
+      "name": "F 42",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_43",
+      "name": "F 43",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_44",
+      "name": "F 44",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_45",
+      "name": "F 45",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_46",
+      "name": "F 46",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_47",
+      "name": "F 47",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_48",
+      "name": "F 48",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_49",
+      "name": "F 49",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_50",
+      "name": "F 50",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_51",
+      "name": "F 51",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_52",
+      "name": "F 52",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_53",
+      "name": "F 53",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_54",
+      "name": "F 54",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_55",
+      "name": "F 55",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_56",
+      "name": "F 56",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_57",
+      "name": "F 57",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_58",
+      "name": "F 58",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_59",
+      "name": "F 59",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_60",
+      "name": "F 60",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_61",
+      "name": "F 61",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_62",
+      "name": "F 62",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_63",
+      "name": "F 63",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_64",
+      "name": "F 64",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_65",
+      "name": "F 65",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_66",
+      "name": "F 66",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_67",
+      "name": "F 67",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_68",
+      "name": "F 68",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_69",
+      "name": "F 69",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_70",
+      "name": "F 70",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_71",
+      "name": "F 71",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_72",
+      "name": "F 72",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_73",
+      "name": "F 73",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_74",
+      "name": "F 74",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_75",
+      "name": "F 75",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_76",
+      "name": "F 76",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_77",
+      "name": "F 77",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_78",
+      "name": "F 78",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_79",
+      "name": "F 79",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_80",
+      "name": "F 80",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_81",
+      "name": "F 81",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_82",
+      "name": "F 82",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_83",
+      "name": "F 83",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_84",
+      "name": "F 84",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_85",
+      "name": "F 85",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_86",
+      "name": "F 86",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_87",
+      "name": "F 87",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_88",
+      "name": "F 88",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_89",
+      "name": "F 89",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_90",
+      "name": "F 90",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_91",
+      "name": "F 91",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_92",
+      "name": "F 92",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_93",
+      "name": "F 93",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_94",
+      "name": "F 94",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_95",
+      "name": "F 95",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_96",
+      "name": "F 96",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_97",
+      "name": "F 97",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_98",
+      "name": "F 98",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    },
+    {
+      "key": "f_99",
+      "name": "F 99",
+      "config": {
+        "type": "text",
+        "multiline": false
+      },
+      "source": {
+        "kind": "frontmatter"
+      },
+      "classification": "internal",
+      "rule": null,
+      "required": false,
+      "hide_when_empty": false,
+      "section": null,
+      "description": ""
+    }
+  ]
+}
