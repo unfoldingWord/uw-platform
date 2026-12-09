@@ -43,7 +43,7 @@ describe('offline sync records its rules, its requirements and the exception it 
   it('lists the OF requirements, each proven by a test that exists under that name', () => {
     const rows = offlineRows();
     expect(rows.map((row) => row.split(' | ')[0])).toEqual(
-      Array.from({ length: 10 }, (_, index) => `| OF-${String(index + 1)}`),
+      Array.from({ length: 14 }, (_, index) => `| OF-${String(index + 1)}`),
     );
     for (const row of rows) {
       const names = provenBy(row);

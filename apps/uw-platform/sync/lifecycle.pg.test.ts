@@ -183,19 +183,19 @@ async function lapsedInterestKeepsTheDirectory(db: Database): Promise<void> {
 describe.skipIf(!testServer)(
   'a browser copy over its lifetime, against the real sync routes',
   () => {
-    it('OF-7 purges pages, categories and the person directory once the grants to them are revoked', () =>
+    it('OF-4 purges pages, categories and the person directory once the grants to them are revoked', () =>
       withAppDatabase(revokedGrantsPurgeEverything));
 
-    it('OF-1 erases one person’s copy before another person signed in on the same browser gets theirs', () =>
+    it('OF-11 erases one person’s copy before another person signed in on the same browser gets theirs', () =>
       withAppDatabase(anotherPersonGetsNoneOfTheCopy));
 
     it('OF-7 keeps the person directory when interest in its area lapses but the grant stays', () =>
       withAppDatabase(lapsedInterestKeepsTheDirectory));
 
-    it('OF-4 stops a revoked copy for good while the person’s other copy keeps syncing', () =>
+    it('OF-7 stops a revoked copy for good while the person’s other copy keeps syncing', () =>
       withAppDatabase(revokedLaptopStopsAndPhoneCarriesOn));
 
-    it('OF-4 lets a revoked browser start a new copy only from a session that began after the revocation', () =>
+    it('OF-7 lets a revoked browser start a new copy only from a session that began after the revocation', () =>
       withAppDatabase(revokedCopyNeedsAFreshSignIn));
   },
 );

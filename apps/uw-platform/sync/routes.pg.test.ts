@@ -218,7 +218,7 @@ describe.skipIf(!testServer)('the sync routes', () => {
   it('registers a replica, lists only the caller’s own, and revokes only the caller’s own', () =>
     withAppDatabase(registersListsAndRevokes));
 
-  it('OF-4 refuses to register a copy from a session that began before one of the person’s copies was revoked', () =>
+  it('OF-7 refuses to register a copy from a session that began before one of the person’s copies was revoked', () =>
     withAppDatabase(registersAfterRevocationOnlyFromAFreshSession));
 
   it('lets an org admin revoke anyone’s replica', () => withAppDatabase(orgAdminRevokesAnyone));

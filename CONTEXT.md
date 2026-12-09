@@ -1182,6 +1182,14 @@ _Avoid_: subscribed areas, offline areas, scope
 A replica past its maximum offline age, 30 days without a sync by default. The server sends it nothing more, and the client erases it, unsent changes included.
 _Avoid_: expired replica, locked replica, wiped device
 
+**Revoked replica**:
+A replica its person or an org admin revoked. The server sends it nothing more, its browser erases the copy and never registers again on its own, and the person gets a new copy only from a sign-in that began after the revocation.
+_Avoid_: blocked device, banned replica, sealed replica (that is a replica past its offline age)
+
+**Access digest**:
+A hash, stored on each replica, of what can shape the rows that replica may hold: its person's relevant grants and the relevant collections with their property classifications, rules and sources. When it changes, the next pull makes the replica start over.
+_Avoid_: access version, permissions hash, grant cache
+
 **Outbox**:
 The commands a replica recorded offline, replayed with their original request ids when it reconnects. An entry that conflicts, or that the server refuses, is held for its person.
 _Avoid_: queue (that is the ingest queue), pending changes, drafts (that is a working draft of a page)
