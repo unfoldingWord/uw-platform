@@ -37,7 +37,7 @@ function section(text: string, start: string, end: string): string {
 
 describe('offline sync records its rules, its requirements and the exception it takes', () => {
   it('names the offline issue and its decision in the PRD', () => {
-    expect(prd).toMatch(/^Issue: #196 \(sync manifest and offline\)\. Rules: ADR 0065\.$/m);
+    expect(prd).toMatch(/^Issue: #196 \(sync manifest and offline\)\. Rules: ADR 0066\.$/m);
   });
 
   it('lists the OF requirements, each proven by a test that exists under that name', () => {
@@ -53,15 +53,15 @@ describe('offline sync records its rules, its requirements and the exception it 
   });
 
   it('answers open question 12 by the owner and keeps question 8 open', () => {
-    expect(prd).toMatch(/^\| 12 \| Answered 2026-12-08 by the owner: .*ADR 0065.*\|$/m);
+    expect(prd).toMatch(/^\| 12 \| Answered 2026-12-08 by the owner: .*ADR 0066.*\|$/m);
     expect(prd).toMatch(/^\| 8 \| Does a native phone app follow/m);
   });
 
-  it('records ADR 0065 and marks the entries it changes', () => {
-    expect(decisions).toContain('## 0065 Offline: the browser is the first replica');
+  it('records ADR 0066 and marks the entries it changes', () => {
+    expect(decisions).toContain('## 0066 Offline: the browser is the first replica');
     const adr0033 = section(decisions, '## 0033 ', '\n---');
-    expect(adr0033).toMatch(/\*\*Changes \/ changed by\.\*\* .*0065/);
-    expect(decisions).toMatch(/^\| P32 \| .*0065.*\|$/m);
+    expect(adr0033).toMatch(/\*\*Changes \/ changed by\.\*\* .*0066/);
+    expect(decisions).toMatch(/^\| P32 \| .*0066.*\|$/m);
   });
 
   it('describes the built browser replica in Part 1 and only the desktop app in Part 2', () => {

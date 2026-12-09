@@ -126,7 +126,7 @@ export function dohResolver(fetcher: Fetcher): Resolve {
     const found = await Promise.all(
       ADDRESS_RECORDS.map(([type, code]) => records(fetcher, hostname, type, code)),
     );
-    if (found.every((answer) => answer === null)) return null;
-    return found.flatMap((answer) => answer ?? []);
+    const answered = found.filter((answer) => answer !== null);
+    return answered.length === found.length ? answered.flat() : null;
   };
 }

@@ -1,4 +1,8 @@
 import type { Context, MiddlewareHandler } from 'hono';
+import {
+  STRICT_TRANSPORT_SECURITY,
+  STRICT_TRANSPORT_SECURITY_HEADER,
+} from '@uw/core/transport-security';
 import { policyOf } from '@uw/ui/components/csp.ts';
 import { inlineScripts } from '@uw/ui/components/inline-scripts.ts';
 import type { AppEnv } from '../deps.ts';
@@ -31,6 +35,7 @@ export function securityHeaders(): MiddlewareHandler<AppEnv> {
     );
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'same-origin');
+    c.header(STRICT_TRANSPORT_SECURITY_HEADER, STRICT_TRANSPORT_SECURITY);
   };
 }
 

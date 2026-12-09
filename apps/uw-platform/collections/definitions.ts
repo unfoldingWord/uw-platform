@@ -1,6 +1,6 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import {
-  collectionDefinitionSchema,
+  storedCollectionDefinitionSchema,
   definitionProblems,
   propertyDefinitionSchema,
   type CollectionDefinition,
@@ -23,7 +23,7 @@ type CollectionRow = typeof collections.$inferSelect;
 type PropertyRow = typeof collectionProperties.$inferSelect;
 
 function assemble(row: CollectionRow, properties: readonly PropertyRow[]): StoredCollection {
-  const definition = collectionDefinitionSchema.parse({
+  const definition = storedCollectionDefinitionSchema.parse({
     key: row.key,
     name: row.name,
     jdArea: row.jdArea,
