@@ -1,9 +1,16 @@
 import type { OutboxEntry } from '@uw/contracts';
+import type { SyncReport } from './engine.ts';
 import { sealState } from './seal.ts';
 import type { ReplicaMeta } from './store.ts';
 
+export const refusedReasons = ['not_wired', 'pending_approval', 'not_permitted'] as const;
+
+export type RefusedReason = (typeof refusedReasons)[number];
+
 export type SyncStatus =
   | { readonly kind: 'revoked' }
+  | { readonly kind: 'update_needed' }
+  | { readonly kind: 'refused'; readonly reason: RefusedReason }
   | { readonly kind: 'check_owner' }
   | { readonly kind: 'erased' }
   | { readonly kind: 'sign_in' }
@@ -21,7 +28,22 @@ export type StatusInput = {
   readonly syncing: boolean;
   readonly online: boolean;
   readonly erased: boolean;
+  readonly refused: RefusedReason | null;
+  readonly updateNeeded: boolean;
 };
+
+type Stopped = Pick<SyncReport, 'outcome' | 'reason'>;
+
+function refusedOf(reason: string | null): RefusedReason | null {
+  return refusedReasons.find((known) => known === reason) ?? null;
+}
+
+export function stopShown(report: Stopped | null): Pick<StatusInput, 'refused' | 'updateNeeded'> {
+  return {
+    refused: report?.outcome === 'refused' ? refusedOf(report.reason) : null,
+    updateNeeded: report?.outcome === 'update_needed',
+  };
+}
 
 function countIn(outbox: readonly OutboxEntry[], states: readonly string[]): number {
   return outbox.filter((entry) => states.includes(entry.state)).length;
@@ -36,10 +58,17 @@ function activity(input: StatusInput): SyncStatus | null {
   return null;
 }
 
-function alarm(input: StatusInput): SyncStatus | null {
+function stopped(input: StatusInput): SyncStatus | null {
   if (input.meta?.revoked === true) return { kind: 'revoked' };
   if (input.erased) return { kind: 'erased' };
-  if (input.meta === null) return null;
+  if (input.updateNeeded) return { kind: 'update_needed' };
+  if (input.refused !== null) return { kind: 'refused', reason: input.refused };
+  return null;
+}
+
+function alarm(input: StatusInput): SyncStatus | null {
+  const stop = stopped(input);
+  if (stop !== null || input.meta === null) return stop;
   if (input.meta.checkOwner) return { kind: 'check_owner' };
   if (input.meta.signedOut) return { kind: 'sign_in' };
   const seal = sealState(input.meta, input.now);

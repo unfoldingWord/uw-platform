@@ -8,6 +8,7 @@
     "./cache": "./cache.ts",
     "./conflict": "./conflict.ts",
     "./engine": "./engine.ts",
+    "./holds": "./holds.ts",
     "./idb-store": "./idb-store.ts",
     "./memory-store": "./memory-store.ts",
     "./merge": "./merge.ts",
@@ -16,7 +17,8 @@
     "./seal": "./seal.ts",
     "./status": "./status.ts",
     "./store": "./store.ts",
-    "./testing/rows": "./testing/rows.ts"
+    "./testing/rows": "./testing/rows.ts",
+    "./testing/store-contract": "./testing/store-contract.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.json"

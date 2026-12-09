@@ -50,6 +50,7 @@ export default defineConfig({
             'sim/**/*.test.ts',
             'apps/**/*.pg.test.ts',
             'apps/**/*.node.test.ts',
+            'apps/uw-desktop/**/*.test.ts',
             'apps/uw-platform/islands/browser/**/*.test.ts',
             'apps/uw-platform/islands/editor/**/*.test.ts',
             'apps/uw-platform/islands/worker/**/*.test.ts',

@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { collectionDefinitionSchema, principalSchema, type Principal } from '@uw/contracts';
+import {
+  SYNC_PROTOCOL,
+  collectionDefinitionSchema,
+  principalSchema,
+  type Principal,
+} from '@uw/contracts';
 import type { Database } from '@uw/db/client';
 import { ensureBuiltIns } from '../collections/builtins/seed.ts';
 import { setProperty } from '../collections/rows.ts';
@@ -44,7 +49,12 @@ function absorb(rows: Held, reply: Pulled): void {
 async function followed(call: SyncCall, replica: Replica): Promise<string[]> {
   const statuses: string[] = [];
   for (let rounds = 0; rounds < 50; rounds += 1) {
-    const body = { replicaId: replica.id, cursor: replica.cursor, held: replica.held };
+    const body = {
+      protocol: SYNC_PROTOCOL,
+      replicaId: replica.id,
+      cursor: replica.cursor,
+      held: replica.held,
+    };
     const reply = (await call('POST', '/pull', body)).body as Pulled;
     statuses.push(reply.status);
     if (reply.status === 'resync') {
@@ -172,7 +182,12 @@ async function keepsAskingUntilTheReplicaStartsOver(db: Database): Promise<void>
   const call = caller(db, reader);
   const replica = await syncedReplica(call);
   await classifyTaskProperty(db, 'description', 'sensitive');
-  const stale = { replicaId: replica.id, cursor: replica.cursor, held: replica.held };
+  const stale = {
+    protocol: SYNC_PROTOCOL,
+    replicaId: replica.id,
+    cursor: replica.cursor,
+    held: replica.held,
+  };
   expect((await call('POST', '/pull', stale)).body['status']).toBe('resync');
   expect((await call('POST', '/pull', stale)).body['status']).toBe('resync');
 }

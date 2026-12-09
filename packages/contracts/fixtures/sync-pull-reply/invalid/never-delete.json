@@ -1,5 +1,6 @@
 {
   "status": "ok",
+  "protocol": 1,
   "cursor": "eyJ0eCI6IjEwMjQiLCJzZXEiOiI3IiwiYm9vdCI6bnVsbH0",
   "areas": [],
   "purge": [],
@@ -13,5 +14,6 @@
   "more": false,
   "syncedAt": "2026-12-08T09:00:00.000Z",
   "maxOfflineDays": 30,
-  "cacheDays": 7
+  "cacheDays": 7,
+  "holds": []
 }

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   jdAreaSchema,
   replicaPlatformSchema,
@@ -138,12 +138,24 @@ export async function revokeReplica(
     .where(and(eq(replicas.id, replicaId), isNull(replicas.revokedAt)));
 }
 
-export async function pruneReplicas(db: Executor, before: Date): Promise<number> {
+function idleBefore(before: Date) {
+  return sql`coalesce(${replicas.lastPulledAt}, ${replicas.createdAt}) < ${before.toISOString()}::timestamptz`;
+}
+
+export async function idleReplicaIds(db: Executor, before: Date): Promise<string[]> {
+  const rows = await db.select({ id: replicas.id }).from(replicas).where(idleBefore(before));
+  return rows.map((row) => row.id);
+}
+
+export async function pruneReplicas(
+  db: Executor,
+  before: Date,
+  ids: readonly string[],
+): Promise<number> {
+  if (ids.length === 0) return 0;
   const gone = await db
     .delete(replicas)
-    .where(
-      sql`coalesce(${replicas.lastPulledAt}, ${replicas.createdAt}) < ${before.toISOString()}::timestamptz`,
-    )
+    .where(and(idleBefore(before), inArray(replicas.id, [...ids])))
     .returning({ id: replicas.id });
   return gone.length;
 }

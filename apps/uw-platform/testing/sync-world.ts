@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import type { PageType, Principal } from '@uw/contracts';
+import { SYNC_PROTOCOL, type PageType, type Principal } from '@uw/contracts';
 import type { Database } from '@uw/db/client';
 import { seedPage } from '@uw/db/test-seed';
 import type { AccessIdentity } from '../auth/access.ts';
@@ -134,6 +134,8 @@ export type Synced = {
   readonly deletes: readonly string[];
   readonly purged: readonly string[];
   readonly rounds: number;
+  readonly holds: readonly unknown[];
+  readonly maxOfflineDays: number;
 };
 
 type Pulled = {
@@ -144,6 +146,8 @@ type Pulled = {
   readonly upserts: Record<string, Record<string, unknown>[]>;
   readonly deletes: { table: string; key: string }[];
   readonly more: boolean;
+  readonly holds: unknown[];
+  readonly maxOfflineDays: number;
 };
 
 function keyOf(row: Record<string, unknown>): string {
@@ -171,14 +175,18 @@ export async function syncUntilDone(
   let { cursor } = start;
   let areas = [...start.held];
   for (let rounds = 1; rounds <= 50; rounds += 1) {
-    const sent = await call('POST', '/pull', { replicaId, cursor, held: areas }, at);
+    const asked = { protocol: SYNC_PROTOCOL, replicaId, cursor, held: areas };
+    const sent = await call('POST', '/pull', asked, at);
     const reply = sent.body as Pulled;
     if (reply.status !== 'ok') throw new Error(`pull answered ${JSON.stringify(sent.body)}`);
     absorb(rows, reply);
     deletes.push(...reply.deletes.map((gone) => `${gone.table}:${gone.key}`));
     purged.push(...reply.purge);
     ({ cursor, areas } = reply);
-    if (!reply.more) return { cursor, areas, rows, deletes, purged, rounds };
+    if (!reply.more) {
+      const { holds, maxOfflineDays } = reply;
+      return { cursor, areas, rows, deletes, purged, rounds, holds, maxOfflineDays };
+    }
   }
   throw new Error('a sync did not finish in 50 rounds');
 }
@@ -186,8 +194,9 @@ export async function syncUntilDone(
 export async function registered(
   call: SyncCall,
   label = 'Laptop',
+  platform: 'browser' | 'desktop' = 'browser',
 ): Promise<{ readonly replicaId: string; readonly cursor: string }> {
-  const sent = await call('POST', '/replicas', { platform: 'browser', label });
+  const sent = await call('POST', '/replicas', { protocol: SYNC_PROTOCOL, platform, label });
   if (sent.body['status'] !== 'accepted') throw new Error(JSON.stringify(sent.body));
   return { replicaId: String(sent.body['replicaId']), cursor: String(sent.body['cursor']) };
 }

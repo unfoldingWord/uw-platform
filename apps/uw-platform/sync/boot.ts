@@ -1,4 +1,4 @@
-import type { SyncBoot, SyncTable } from '@uw/contracts';
+import type { JdArea, SyncBoot, SyncTable } from '@uw/contracts';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
 import type { AnySource } from './source.ts';
@@ -6,19 +6,31 @@ import { bootOrder } from './sources/registry.ts';
 
 const BOOT_LIMIT = 500;
 
-export type Upserts = Map<SyncTable, unknown[]>;
+export type Upserted = { readonly row: unknown; readonly area: JdArea };
+
+export type Upserts = Map<SyncTable, Upserted[]>;
 
 export type BootResult = { readonly upserts: Upserts; readonly boot: SyncBoot | null };
 
-type Booting = { readonly db: Executor; readonly actor: Principal; readonly at: Date };
+type Booting = {
+  readonly db: Executor;
+  readonly actor: Principal;
+  readonly at: Date;
+  readonly holds: ReadonlySet<JdArea>;
+};
 
 function applies(source: AnySource, boot: SyncBoot): boolean {
   return source.scope === 'readable' ? boot.readable : boot.areas.length > 0;
 }
 
-export function collect(upserts: Upserts, table: SyncTable, rows: readonly { row: unknown }[]) {
+export function collect(upserts: Upserts, table: SyncTable, rows: readonly Upserted[]) {
   if (rows.length === 0) return;
-  upserts.set(table, [...(upserts.get(table) ?? []), ...rows.map((keyed) => keyed.row)]);
+  const kept = rows.map(({ row, area }) => ({ row, area }));
+  upserts.set(table, [...(upserts.get(table) ?? []), ...kept]);
+}
+
+export function rowsOf(upserts: Upserts): Record<string, unknown[]> {
+  return Object.fromEntries([...upserts].map(([table, rows]) => [table, rows.map((u) => u.row)]));
 }
 
 export async function bootStep(booting: Booting, boot: SyncBoot): Promise<BootResult> {

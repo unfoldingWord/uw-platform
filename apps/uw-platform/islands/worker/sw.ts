@@ -1,6 +1,6 @@
 import '../browser/jitless.ts';
 import { routeOf } from './navigate-core.ts';
-import { offlineConfigOf } from './offline-config.ts';
+import { offlineConfigOf } from '@uw/offline-ui/offline-config';
 import { offlineWorker, SYNC_TAG } from './offline-worker.ts';
 import {
   isShellAsset,

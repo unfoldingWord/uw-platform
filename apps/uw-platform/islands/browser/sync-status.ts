@@ -1,6 +1,6 @@
-import type { SyncStatus } from '@uw/sync-client/status';
+import { refusedReasons, type SyncStatus } from '@uw/sync-client/status';
 import { z } from 'zod';
-import { statusLine } from '../worker/status-words.ts';
+import { statusLine } from '@uw/offline-ui/status-words';
 
 export const SYNC_EVERY_MS = 300_000;
 
@@ -17,6 +17,8 @@ const count = z.number().int().min(0);
 
 const statusSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('revoked') }),
+  z.strictObject({ kind: z.literal('update_needed') }),
+  z.strictObject({ kind: z.literal('refused'), reason: z.enum(refusedReasons) }),
   z.strictObject({ kind: z.literal('check_owner') }),
   z.strictObject({ kind: z.literal('erased') }),
   z.strictObject({ kind: z.literal('sign_in') }),

@@ -77,3 +77,33 @@ describe('the sync client is host-agnostic and imports the contracts only', () =
     );
   });
 });
+
+describe('the sync client test helpers stay in tests', () => {
+  it('lets its store contract helper import Vitest, and keeps that helper out of non-test code', async () => {
+    const helper = {
+      'packages/sync-client/testing/store-contract.ts': "import 'vitest'; import '../store.ts';",
+      'packages/sync-client/store.ts': leaf,
+    };
+    expect(await rules(helper)).toEqual([]);
+    expect(
+      await rules({
+        ...helper,
+        'apps/uw-desktop/src/a.ts':
+          "import '../../../packages/sync-client/testing/store-contract.ts';",
+      }),
+    ).toContain('sync-client-testing-only-in-tests');
+    expect(
+      await rules({
+        ...helper,
+        'apps/uw-desktop/src/a.test.ts':
+          "import '../../../packages/sync-client/testing/store-contract.ts';",
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses a sync client file outside testing that imports Vitest', async () => {
+    expect(await rules({ 'packages/sync-client/a.ts': "import 'vitest';" })).toContain(
+      'sync-client-imports-contracts-only',
+    );
+  });
+});

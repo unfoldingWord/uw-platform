@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { syncStatus } from './status.ts';
+import { stopShown, syncStatus } from './status.ts';
 import { emptyMeta } from './store.ts';
 import { entry, replicaId } from './testing/rows.ts';
 
 const now = new Date('2026-12-08T10:00:00.000Z');
 const meta = { ...emptyMeta, replicaId, lastSyncedAt: '2026-12-08T09:00:00.000Z' };
-const base = { meta, outbox: [], now, syncing: false, online: true, erased: false };
+const base = {
+  meta,
+  outbox: [],
+  now,
+  syncing: false,
+  online: true,
+  erased: false,
+  refused: null,
+  updateNeeded: false,
+};
 
 describe('the sync status line', () => {
   it('is up to date with the time of the last sync', () => {
@@ -64,5 +73,52 @@ describe('the sync status line', () => {
   it('says the copy waits to learn whose it is, ahead of an expired session', () => {
     const unknown = { ...emptyMeta, signedOut: true, checkOwner: true };
     expect(syncStatus({ ...base, meta: unknown })).toEqual({ kind: 'check_owner' });
+  });
+});
+
+describe('the sync status line when sync stops', () => {
+  it('says sync is not available when the server refuses it, never up to date', () => {
+    for (const reason of ['not_wired', 'pending_approval', 'not_permitted'] as const) {
+      expect(syncStatus({ ...base, refused: reason })).toEqual({ kind: 'refused', reason });
+      expect(syncStatus({ ...base, meta: null, refused: reason })).toEqual({
+        kind: 'refused',
+        reason,
+      });
+    }
+  });
+
+  it('says the app needs an update, ahead of a refusal and of held changes', () => {
+    const outbox = [entry(1, { state: 'held', held: { reason: 'conflict' } })];
+    expect(syncStatus({ ...base, outbox, refused: 'not_wired', updateNeeded: true })).toEqual({
+      kind: 'update_needed',
+    });
+  });
+
+  it('still says the copy was removed ahead of an update', () => {
+    const revoked = { ...emptyMeta, revoked: true };
+    expect(syncStatus({ ...base, meta: revoked, updateNeeded: true })).toEqual({
+      kind: 'revoked',
+    });
+  });
+});
+
+describe('the stop a status line shows', () => {
+  it('shows a refusal only for the reasons a person can be told about', () => {
+    expect(stopShown({ outcome: 'refused', reason: 'pending_approval' })).toEqual({
+      refused: 'pending_approval',
+      updateNeeded: false,
+    });
+    expect(stopShown({ outcome: 'refused', reason: 'internal_error' })).toEqual({
+      refused: null,
+      updateNeeded: false,
+    });
+  });
+
+  it('shows an update for a client that speaks another protocol', () => {
+    expect(stopShown({ outcome: 'update_needed', reason: null })).toEqual({
+      refused: null,
+      updateNeeded: true,
+    });
+    expect(stopShown(null)).toEqual({ refused: null, updateNeeded: false });
   });
 });

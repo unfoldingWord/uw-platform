@@ -47,11 +47,14 @@ A pnpm workspace on Node 22, TypeScript strict throughout. It runs on Cloudflare
 |---|---|
 | `apps/uw-platform/` | The Worker: server-rendered pages with small browser scripts ("islands"), the command API, the MCP endpoint agents use, the live-update hub, hosted agent runs, the Cloudflare Workflows, the queue consumer and the crons |
 | `apps/uw-ingest/` | Public webhooks: signature checks, then onto a queue. Nothing else |
+| `apps/uw-desktop/` | The desktop app: a Tauri shell in Rust that keeps the offline copy, the sign-in and an optional markdown folder, and the local screens it shows |
 | `packages/harness/` | The workflow kernel: commands, reads and views as pure TypeScript over ports. It runs in plain Node and imports no Workers, database or vendor code |
 | `packages/contracts/` | Commands, events, outcomes and the verb registry as Zod schemas, versioned, with fixtures |
 | `packages/db/` | The schema, migrations, and the one store implementation of the kernel's ports |
 | `packages/core/` | Shared basics: dates, access rules, logging, money, principals, modules |
 | `packages/ui/` | Design tokens, the stylesheet, the page shapes and the parts screens are made of |
+| `packages/sync-client/` | The offline copy every replica keeps: its store, the sync engine, the outbox and the seal |
+| `packages/offline-ui/` | The offline screens, command core and status words the service worker and the desktop app share |
 | `sim/` | Scenarios that drive the kernel end to end without a network |
 | `tools/` | Lint rules, architecture checks, CI and infra tests, and the UI build scripts |
 | `infra/` | Wrangler configs, Access policies, container and GitHub App setup |

@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, type SQL } from 'drizzle-orm';
-import { syncPageCommentSchema } from '@uw/contracts';
+import { jdAreaSchema, syncPageCommentSchema, type JdArea } from '@uw/contracts';
 import { pageComments, pages } from '@uw/db/schema';
 import { pageOf, type Keyed, type SyncReader, type SyncSource } from '../source.ts';
 import { isoOf, uuidAfter, uuidKeys } from './keys.ts';
@@ -7,9 +7,10 @@ import { visiblePages } from './pages.ts';
 
 type CommentRow = typeof pageComments.$inferSelect;
 
-function synced(row: CommentRow): Keyed<'page_comments'> {
+function synced(row: CommentRow, area: JdArea): Keyed<'page_comments'> {
   return {
     key: row.id,
+    area,
     row: syncPageCommentSchema.parse({
       id: row.id,
       pageId: row.pageId,
@@ -30,13 +31,13 @@ async function commentsWhere(
   const visible = visiblePages(reader);
   if (visible === null) return [];
   const rows = await reader.db
-    .select({ comment: pageComments })
+    .select({ comment: pageComments, area: pages.jdArea })
     .from(pageComments)
     .innerJoin(pages, eq(pages.id, pageComments.pageId))
     .where(and(visible, where))
     .orderBy(asc(pageComments.id))
     .limit(limit);
-  return rows.map((row) => synced(row.comment));
+  return rows.map((row) => synced(row.comment, jdAreaSchema.parse(row.area)));
 }
 
 export const pageCommentsSource: SyncSource<'page_comments'> = {

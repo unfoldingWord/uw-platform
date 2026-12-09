@@ -1159,7 +1159,7 @@ _Avoid_: purge, delete (the rows stay)
 ## Offline
 
 **Replica**:
-One browser's (later one desktop app's) local copy of what its person may hold offline. It is registered on the server as a `replicas` row, belongs to one person, and is sealed or revoked as a whole.
+One browser's or one desktop app's local copy of what its person may hold offline. It is registered on the server as a `replicas` row, belongs to one person, and is sealed or revoked as a whole.
 _Avoid_: device (that is the second segment of an agent identity), cache (that is the shell cache), local copy
 
 **Sync manifest**:
@@ -1175,7 +1175,7 @@ _Avoid_: feed, sync table (that is any table in the manifest), adapter
 _Avoid_: event log (that is `harness_events`), outbox, audit log
 
 **Held areas**:
-The areas a replica holds, computed by the server on every pull from its person's browsing: the areas of pages they viewed in the last 30 days, of their favourite pages, and of the open tasks they made or are assigned to, within the areas they may read, never a sensitive area, and at most 20.
+The areas a replica holds, computed by the server on every pull from its person's browsing: the areas of pages they viewed in the last 30 days, of their favourite pages, and of the open tasks they made or are assigned to, within the areas they may read, never a sensitive area, and at most 20. A desktop replica also holds each area of a live sensitive hold, outside that limit.
 _Avoid_: subscribed areas, offline areas, scope
 
 **Sealed replica**:
@@ -1197,6 +1197,22 @@ _Avoid_: queue (that is the ingest queue), pending changes, drafts (that is a wo
 **Reconnect review**:
 The screen listing what a replica sent on reconnect and what waits for its person, with the reason each waits.
 _Avoid_: merge screen, conflict list, sync log
+
+**Desktop replica**:
+A replica kept by the desktop app (`apps/uw-desktop`) on one computer, registered with the platform `desktop` and labelled "Desktop on" the computer's name. Its window always shows the local screens, and only a desktop replica can hold a sensitive hold or a markdown folder.
+_Avoid_: desktop client, native app, device (that is the second segment of an agent identity)
+
+**Sensitive hold**:
+An area admin's permission, with an end date at most 90 days away, for one desktop replica to hold one sensitive area (`60-69` or `70-79`). Its person asks for it; an admin of the area or an org admin other than that person grants it; an admin of the area or an org admin declines it; that person, an admin of the area or an org admin revokes it. It is `requested`, `granted`, `declined`, `revoked` or `expired`, and every step, and every pull that sends the area's rows, is audited.
+_Avoid_: opt-in (that is the per-browser idea ADR 0066 rejected), exemption, clearance (that is what a principal may read)
+
+**Markdown folder**:
+A folder the person picks on the desktop where the app keeps one markdown file per page of its held areas outside `60-79`, as `<area>/<slug>.md`. A change to a file's title or body becomes a waiting page edit; erasing or purging the copy deletes the files.
+_Avoid_: vault, sync folder, export
+
+**Protocol version**:
+The whole number, `protocol`, that every sync request and reply carries, naming the sync protocol the client and the server speak. A client that meets another stops syncing and says it needs an update.
+_Avoid_: contract version (that is the version of `packages/contracts`), API version, schema version (that is the desktop's local store)
 
 ## The repo and the build
 

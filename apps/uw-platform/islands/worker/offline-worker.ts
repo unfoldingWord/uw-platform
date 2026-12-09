@@ -2,14 +2,14 @@ import { syncOnce } from '@uw/sync-client/engine';
 import { openIdbStore } from '@uw/sync-client/idb-store';
 import { eraseIfExpired } from '@uw/sync-client/seal';
 import type { ReplicaStore } from '@uw/sync-client/store';
-import { queueCommand, type QueueTarget } from './command-core.ts';
-import { replicaLabel } from './label.ts';
+import { queueCommand, type QueueTarget } from '@uw/offline-ui/command-core';
+import { replicaLabel } from '@uw/offline-ui/label';
 import { throughNetwork, type Route } from './navigate-core.ts';
-import type { OfflineConfig } from './offline-config.ts';
+import type { OfflineConfig } from '@uw/offline-ui/offline-config';
 import { htmlResponse, jsonResponse } from './respond.ts';
-import { renderOffline } from './screens/render.tsx';
-import { statusMessage, statusNow } from './status-core.ts';
-import { createSyncLoop, type LoopState, type SyncLoop } from './sync-loop.ts';
+import { renderOffline } from '@uw/offline-ui/screens/render';
+import { statusMessage, statusNow } from '@uw/offline-ui/status-core';
+import { createSyncLoop, type LoopState, type SyncLoop } from '@uw/offline-ui/sync-loop';
 
 export const SYNC_TAG = 'uw-sync';
 
@@ -42,6 +42,7 @@ function loopOf(parts: Parts): SyncLoop {
         fetch: (input, init) => parts.scope.fetch(input, init),
         store: await parts.store(),
         now: () => new Date(),
+        platform: 'browser',
         label: replicaLabel(parts.scope.navigator.userAgent),
       }),
   });

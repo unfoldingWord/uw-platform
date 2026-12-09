@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { principalSchema, type Principal } from '@uw/contracts';
+import { SYNC_PROTOCOL, principalSchema, type Principal } from '@uw/contracts';
 import type { Database } from '@uw/db/client';
 import { ensureBuiltIns } from '../collections/builtins/seed.ts';
 import { setProperty } from '../collections/rows.ts';
@@ -98,7 +98,12 @@ async function purgesRevokedArea(db: Database): Promise<void> {
   const first = await syncUntilDone(before, replicaId, { cursor, held: [] });
   expect(first.areas).toEqual(['30-39']);
   const after = caller(db, withoutGrantOn(reader, '30-39'));
-  const sent = await after('POST', '/pull', { replicaId, cursor: first.cursor, held: first.areas });
+  const sent = await after('POST', '/pull', {
+    protocol: SYNC_PROTOCOL,
+    replicaId,
+    cursor: first.cursor,
+    held: first.areas,
+  });
   expect(sent.body['status']).toBe('resync');
   const second = await syncUntilDone(after, replicaId, {
     cursor: String(sent.body['cursor']),
@@ -118,14 +123,20 @@ async function sealsAnOldReplica(db: Database): Promise<void> {
   await db.execute(
     sql`UPDATE replicas SET last_pulled_at = ${old.toISOString()}::timestamptz WHERE id = ${replicaId}`,
   );
-  const body = { replicaId, cursor: first.cursor, held: first.areas };
-  expect(await call('POST', '/pull', body)).toEqual({ status: 200, body: { status: 'sealed' } });
+  const body = { protocol: SYNC_PROTOCOL, replicaId, cursor: first.cursor, held: first.areas };
+  expect(await call('POST', '/pull', body)).toEqual({
+    status: 200,
+    body: { status: 'sealed', protocol: SYNC_PROTOCOL },
+  });
   const rows = await db.execute<{ sealed: boolean }>(
     sql`SELECT sealed_at IS NOT NULL AS sealed FROM replicas WHERE id = ${replicaId}`,
   );
   expect([...rows]).toEqual([{ sealed: true }]);
   const later = new Date(syncAt.getTime() + DAY);
-  expect((await call('POST', '/pull', body, later)).body).toEqual({ status: 'sealed' });
+  expect((await call('POST', '/pull', body, later)).body).toEqual({
+    status: 'sealed',
+    protocol: SYNC_PROTOCOL,
+  });
 }
 
 async function sendsNothingToRevoked(db: Database): Promise<void> {
@@ -135,9 +146,11 @@ async function sendsNothingToRevoked(db: Database): Promise<void> {
   const { replicaId, cursor } = await registered(call);
   const revoke = { command: 'revoke_replica', requestId: randomUUID(), replicaId };
   expect((await call('POST', '/commands/revoke_replica', revoke)).status).toBe(200);
-  expect(await call('POST', '/pull', { replicaId, cursor, held: [] })).toEqual({
+  expect(
+    await call('POST', '/pull', { protocol: SYNC_PROTOCOL, replicaId, cursor, held: [] }),
+  ).toEqual({
     status: 200,
-    body: { status: 'revoked' },
+    body: { status: 'revoked', protocol: SYNC_PROTOCOL },
   });
 }
 
@@ -145,7 +158,14 @@ async function refusesSomeoneElsesReplica(db: Database): Promise<void> {
   const ana = await personWith(db, 'ana', []);
   const ben = await personWith(db, 'ben', []);
   const { replicaId, cursor } = await registered(caller(db, ana));
-  expect(await caller(db, ben)('POST', '/pull', { replicaId, cursor, held: [] })).toEqual({
+  expect(
+    await caller(db, ben)('POST', '/pull', {
+      protocol: SYNC_PROTOCOL,
+      replicaId,
+      cursor,
+      held: [],
+    }),
+  ).toEqual({
     status: 403,
     body: { status: 'error', reason: 'not_permitted' },
   });
@@ -160,7 +180,12 @@ async function resyncsAfterTheLogIsPruned(db: Database): Promise<void> {
   await db.execute(
     sql`UPDATE replicas SET last_pulled_at = ${old.toISOString()}::timestamptz, max_offline_days = 60 WHERE id = ${replicaId}`,
   );
-  const sent = await call('POST', '/pull', { replicaId, cursor: first.cursor, held: [] });
+  const sent = await call('POST', '/pull', {
+    protocol: SYNC_PROTOCOL,
+    replicaId,
+    cursor: first.cursor,
+    held: [],
+  });
   expect(sent.body['status']).toBe('resync');
   const again = await syncUntilDone(call, replicaId, {
     cursor: String(sent.body['cursor']),

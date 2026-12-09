@@ -114,7 +114,7 @@ export default defineConfig([
     rules: { 'uw/no-comments': 'error' },
   },
   {
-    files: ['tools/**', '**/*.test.ts'],
+    files: ['tools/**', '**/*.test.ts', 'apps/uw-desktop/e2e/**'],
     rules: {
       'security/detect-non-literal-fs-filename': 'off',
       'security/detect-object-injection': 'off',

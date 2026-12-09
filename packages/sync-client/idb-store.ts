@@ -19,6 +19,7 @@ const META = 'meta';
 const META_KEY = 'replica';
 const OUTBOX = 'outbox';
 const everyStore = [META, OUTBOX, ...syncTableSchema.options];
+const everyStoreButOutbox = everyStore.filter((name) => name !== OUTBOX);
 
 function keyPathOf(table: SyncTable): string {
   return table === 'jd_categories' ? 'code' : 'id';
@@ -104,12 +105,20 @@ class IdbStore implements ReplicaStore {
     await this.database.delete(OUTBOX, id);
   }
 
-  async erase(): Promise<void> {
-    const transaction = this.database.transaction(everyStore, 'readwrite');
+  private async clear(names: readonly string[]): Promise<void> {
+    const transaction = this.database.transaction(names, 'readwrite');
     await Promise.all([
-      ...everyStore.map((name) => transaction.objectStore(name).clear()),
+      ...names.map((name) => transaction.objectStore(name).clear()),
       transaction.done,
     ]);
+  }
+
+  erase(): Promise<void> {
+    return this.clear(everyStore);
+  }
+
+  eraseRowsKeepOutbox(): Promise<void> {
+    return this.clear(everyStoreButOutbox);
   }
 }
 

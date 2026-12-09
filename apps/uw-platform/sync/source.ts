@@ -4,7 +4,11 @@ import type { Executor } from '@uw/db/client';
 
 type SyncRowOf<T extends SyncTable> = NonNullable<SyncRows[T]>[number];
 
-export type Keyed<T extends SyncTable> = { readonly key: string; readonly row: SyncRowOf<T> };
+export type Keyed<T extends SyncTable> = {
+  readonly key: string;
+  readonly row: SyncRowOf<T>;
+  readonly area: JdArea;
+};
 
 export type BootPage<T extends SyncTable> = {
   readonly rows: readonly Keyed<T>[];
@@ -16,6 +20,7 @@ export type SyncReader = {
   readonly actor: Principal;
   readonly at: Date;
   readonly areas: readonly JdArea[];
+  readonly holds: ReadonlySet<JdArea>;
 };
 
 type BootStep = { readonly after: string | null; readonly limit: number };

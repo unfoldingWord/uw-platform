@@ -1,17 +1,31 @@
 import { Hono, type Context } from 'hono';
+import type { ZodType } from 'zod';
 import {
+  SYNC_PROTOCOL,
+  declineReplicaHoldCommandSchema,
+  grantReplicaHoldCommandSchema,
   registerReplicaReplySchema,
   registerReplicaRequestSchema,
   replicaListReplySchema,
+  requestReplicaHoldCommandSchema,
   revokeReplicaCommandSchema,
+  revokeReplicaHoldCommandSchema,
   syncPullReplySchema,
   syncPullRequestSchema,
+  type ErrorReason,
 } from '@uw/contracts';
 import type { AppEnv } from '../deps.ts';
 import { readJson } from '../http/commands.ts';
 import { refuse, reply } from '../http/outcomes.ts';
+import { declineHold, grantHold, requestHold, revokeHold } from './hold-commands.ts';
 import { pull } from './pull.ts';
 import { listReplicas, registerReplica, revokeOne, type SyncCaller } from './register.ts';
+
+function spoken<T extends { readonly protocol: number }>(
+  parsed: { success: true; data: T } | { success: false },
+): T | null {
+  return parsed.success && parsed.data.protocol === SYNC_PROTOCOL ? parsed.data : null;
+}
 
 function callerOf(c: Context<AppEnv>): SyncCaller | Response {
   if (c.env.OFFLINE_SYNC !== 'on') return refuse(c, 'not_wired');
@@ -36,9 +50,9 @@ function accepted(c: Context<AppEnv>, body: unknown): Response {
 async function handleRegister(c: Context<AppEnv>): Promise<Response> {
   const caller = callerOf(c);
   if (caller instanceof Response) return caller;
-  const parsed = registerReplicaRequestSchema.safeParse(await readJson(c));
-  if (!parsed.success) return refuse(c, 'malformed_command');
-  const made = await registerReplica(caller, parsed.data, sessionFrom(c));
+  const asked = spoken(registerReplicaRequestSchema.safeParse(await readJson(c)));
+  if (asked === null) return refuse(c, 'malformed_command');
+  const made = await registerReplica(caller, asked, sessionFrom(c));
   if (typeof made === 'string') return refuse(c, made);
   return accepted(c, registerReplicaReplySchema.parse(made));
 }
@@ -52,26 +66,31 @@ async function handleList(c: Context<AppEnv>): Promise<Response> {
 async function handlePull(c: Context<AppEnv>): Promise<Response> {
   const caller = callerOf(c);
   if (caller instanceof Response) return caller;
-  const parsed = syncPullRequestSchema.safeParse(await readJson(c));
-  if (!parsed.success) return refuse(c, 'malformed_command');
-  const pulled = await pull(caller, parsed.data);
+  const asked = spoken(syncPullRequestSchema.safeParse(await readJson(c)));
+  if (asked === null) return refuse(c, 'malformed_command');
+  const pulled = await pull(caller, asked);
   if (!pulled.ok) return refuse(c, pulled.reason);
   return accepted(c, syncPullReplySchema.parse(pulled.reply));
 }
 
-async function handleRevoke(c: Context<AppEnv>): Promise<Response> {
-  const caller = callerOf(c);
-  if (caller instanceof Response) return caller;
-  const parsed = revokeReplicaCommandSchema.safeParse(await readJson(c));
-  if (!parsed.success) return refuse(c, 'malformed_command');
-  const { requestId } = parsed.data;
-  const refused = await revokeOne(caller, parsed.data);
-  return reply(
-    c,
-    refused === null
-      ? { status: 'accepted', requestId }
-      : { status: 'error', requestId, reason: refused },
-  );
+type Command = { readonly requestId: string };
+type Run<T> = (caller: SyncCaller, command: T) => Promise<ErrorReason | null>;
+
+function commandRoute<T extends Command>(schema: ZodType<T>, run: Run<T>) {
+  return async (c: Context<AppEnv>): Promise<Response> => {
+    const caller = callerOf(c);
+    if (caller instanceof Response) return caller;
+    const parsed = schema.safeParse(await readJson(c));
+    if (!parsed.success) return refuse(c, 'malformed_command');
+    const { requestId } = parsed.data;
+    const refused = await run(caller, parsed.data);
+    return reply(
+      c,
+      refused === null
+        ? { status: 'accepted', requestId }
+        : { status: 'error', requestId, reason: refused },
+    );
+  };
 }
 
 export function syncRoutes(): Hono<AppEnv> {
@@ -79,6 +98,22 @@ export function syncRoutes(): Hono<AppEnv> {
   routes.post('/replicas', handleRegister);
   routes.get('/replicas', handleList);
   routes.post('/pull', handlePull);
-  routes.post('/commands/revoke_replica', handleRevoke);
+  routes.post('/commands/revoke_replica', commandRoute(revokeReplicaCommandSchema, revokeOne));
+  routes.post(
+    '/commands/request_replica_hold',
+    commandRoute(requestReplicaHoldCommandSchema, requestHold),
+  );
+  routes.post(
+    '/commands/grant_replica_hold',
+    commandRoute(grantReplicaHoldCommandSchema, grantHold),
+  );
+  routes.post(
+    '/commands/decline_replica_hold',
+    commandRoute(declineReplicaHoldCommandSchema, declineHold),
+  );
+  routes.post(
+    '/commands/revoke_replica_hold',
+    commandRoute(revokeReplicaHoldCommandSchema, revokeHold),
+  );
   return routes;
 }

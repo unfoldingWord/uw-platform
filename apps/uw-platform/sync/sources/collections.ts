@@ -1,5 +1,5 @@
 import { and, asc, gt, inArray, type SQL } from 'drizzle-orm';
-import { syncCollectionSchema } from '@uw/contracts';
+import { jdAreaSchema, syncCollectionSchema } from '@uw/contracts';
 import { collections } from '@uw/db/schema';
 import { holdableAreas } from '../areas.ts';
 import { pageOf, type Keyed, type SyncReader, type SyncSource } from '../source.ts';
@@ -8,13 +8,14 @@ import { uuidAfter, uuidKeys } from './keys.ts';
 type CollectionRow = typeof collections.$inferSelect;
 
 export function visibleCollections(reader: SyncReader): SQL | null {
-  const areas = holdableAreas(reader.actor, reader.at);
+  const areas = holdableAreas(reader.actor, reader.at, reader.holds);
   return areas.length === 0 ? null : inArray(collections.jdArea, areas);
 }
 
 function synced(row: CollectionRow): Keyed<'collections'> {
   return {
     key: row.id,
+    area: jdAreaSchema.parse(row.jdArea),
     row: syncCollectionSchema.parse({
       id: row.id,
       key: row.key,

@@ -1,13 +1,15 @@
-import type {
-  ErrorReason,
-  RegisterReplicaReply,
-  RegisterReplicaRequest,
-  ReplicaListReply,
-  RevokeReplicaCommand,
+import {
+  SYNC_PROTOCOL,
+  type ErrorReason,
+  type RegisterReplicaReply,
+  type RegisterReplicaRequest,
+  type ReplicaListReply,
+  type RevokeReplicaCommand,
 } from '@uw/contracts';
 import { can } from '@uw/core/acl';
 import type { Principal } from '@uw/core/principal';
-import type { Executor } from '@uw/db/client';
+import type { Database } from '@uw/db/client';
+import { revokeHoldsOf } from './holds.ts';
 import { CACHE_DAYS, freshCursor } from './pull.ts';
 import {
   insertReplica,
@@ -20,7 +22,7 @@ import {
 } from './replicas.ts';
 
 export type SyncCaller = {
-  readonly db: Executor;
+  readonly db: Database;
   readonly actor: Principal;
   readonly personId: string;
   readonly at: Date;
@@ -41,6 +43,7 @@ export async function registerReplica(
   const replica = await insertReplica(caller.db, caller.personId, request, caller.at);
   return {
     status: 'accepted',
+    protocol: SYNC_PROTOCOL,
     replicaId: replica.id,
     cursor: await freshCursor(caller.db),
     person: { id: caller.personId, name },
@@ -78,6 +81,10 @@ export async function revokeOne(
 ): Promise<ErrorReason | null> {
   const replica = await replicaById(caller.db, caller.actor, command.replicaId, caller.at);
   if (replica === null || !mayRevoke(caller, replica)) return 'not_permitted';
-  await revokeReplica(caller.db, replica.id, { by: caller.actor.identity, at: caller.at });
+  const revoked = { by: caller.actor.identity, at: caller.at };
+  await caller.db.transaction(async (tx) => {
+    await revokeReplica(tx, replica.id, revoked);
+    await revokeHoldsOf(tx, replica.id, revoked);
+  });
   return null;
 }

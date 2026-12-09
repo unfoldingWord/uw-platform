@@ -1,8 +1,9 @@
 import { errorFields, type Logger } from '@uw/core/log';
+import { systemPrincipal } from '@uw/core/principal';
 import { hyperdriveDatabase, type DatabaseHandle } from '../database.ts';
 import { pruneChanges } from '../sync/changes.ts';
 import { CHANGE_LOG_DAYS } from '../sync/pull.ts';
-import { pruneReplicas } from '../sync/replicas.ts';
+import { retireReplicas } from '../sync/retire.ts';
 import { cronLogger, type CronJob } from './job.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -26,8 +27,12 @@ export const pruneSyncJob: CronJob = async (env, deps) => {
   try {
     const now = deps.now().getTime();
     const changes = await pruneChanges(database.db, new Date(now - CHANGE_LOG_DAYS * DAY_MS));
-    const replicas = await pruneReplicas(database.db, new Date(now - REPLICA_IDLE_DAYS * DAY_MS));
-    logger.info('sync rows pruned', { outcome: 'pruned', changes, replicas });
+    const retired = await retireReplicas(database.db, {
+      actor: systemPrincipal().identity,
+      at: new Date(now),
+      idleBefore: new Date(now - REPLICA_IDLE_DAYS * DAY_MS),
+    });
+    logger.info('sync rows pruned', { outcome: 'pruned', changes, ...retired });
   } catch (error) {
     logger.error('sync retention failed', { outcome: 'internal_error', ...errorFields(error) });
   } finally {

@@ -1,5 +1,5 @@
 import { SIGN_OUT_PATH } from '@uw/ui/components/sync-status.tsx';
-import { queueTarget, type QueueTarget } from './command-core.ts';
+import { queueTarget, type QueueTarget } from '@uw/offline-ui/command-core';
 
 export const SIGN_IN_FLAG = 'uw-sign-in';
 

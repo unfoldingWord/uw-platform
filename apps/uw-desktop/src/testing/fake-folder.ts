@@ -1,0 +1,69 @@
+import type { FolderBridge, FolderChanges } from '../folder/port.ts';
+
+export type FakeFolder = FolderBridge & {
+  readonly files: Map<string, string>;
+  readonly writes: string[];
+  readonly settled: Set<string>;
+  readonly waiting: Set<string>;
+  readonly unreadable: Set<string>;
+  chosen: string | null;
+  broken: boolean;
+  readonly edit: (path: string, text: string | null) => void;
+};
+
+function guard(folder: FakeFolder): void {
+  if (folder.broken) throw 'write_failed';
+  if (folder.chosen === null) throw 'no_folder';
+}
+
+function drained(folder: FakeFolder): FolderChanges {
+  const changes = { settled: [...folder.settled].sort(), waiting: [...folder.waiting].sort() };
+  folder.settled.clear();
+  return changes;
+}
+
+export function fakeFolder(chosen: string | null = null): FakeFolder {
+  const folder: FakeFolder = {
+    files: new Map(),
+    writes: [],
+    settled: new Set(),
+    waiting: new Set(),
+    unreadable: new Set(),
+    chosen,
+    broken: false,
+    edit: (path, text) => {
+      if (text === null) folder.files.delete(path);
+      else folder.files.set(path, text);
+      folder.settled.add(path);
+    },
+    list: async () => {
+      guard(folder);
+      return [...folder.files.keys()].sort();
+    },
+    read: async (path) => {
+      guard(folder);
+      if (folder.unreadable.has(path)) throw 'unreadable';
+      return folder.files.get(path) ?? null;
+    },
+    write: async (path, text) => {
+      guard(folder);
+      folder.writes.push(path);
+      folder.files.set(path, text);
+    },
+    remove: async (path) => {
+      guard(folder);
+      folder.files.delete(path);
+    },
+    current: async () => folder.chosen,
+    choose: async (path) => {
+      if (!path.startsWith('/')) throw 'not_absolute';
+      folder.chosen = path;
+      return path;
+    },
+    forget: async () => {
+      folder.chosen = null;
+    },
+    changes: async () => (folder.chosen === null ? { settled: [], waiting: [] } : drained(folder)),
+  };
+  return folder;
+}

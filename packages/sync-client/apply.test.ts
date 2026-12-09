@@ -10,6 +10,7 @@ const meta = { ...emptyMeta, replicaId, cursor: 'old', held: ['10-19' as const, 
 function reply(change: Partial<PulledReply> = {}): PulledReply {
   return {
     status: 'ok',
+    protocol: 1,
     cursor,
     areas: ['10-19'],
     purge: [],
@@ -19,6 +20,7 @@ function reply(change: Partial<PulledReply> = {}): PulledReply {
     syncedAt: '2026-12-08T09:30:00.000Z',
     maxOfflineDays: 20,
     cacheDays: 5,
+    holds: [{ area: '70-79', until: '2026-12-20T00:00:00.000Z' }],
     ...change,
   };
 }
@@ -58,7 +60,7 @@ describe('applying a pull reply', () => {
     expect(await store.listRows('page_comments')).toEqual([]);
   });
 
-  it('records the cursor, the areas held, the sync time and the server limits', async () => {
+  it('records the cursor, the areas held, the sync time, the server limits and the holds', async () => {
     const store = memoryStore();
     const next = await applyPull(store, { ...meta, signedOut: true }, reply());
     const expected = {
@@ -68,6 +70,7 @@ describe('applying a pull reply', () => {
       lastSyncedAt: '2026-12-08T09:30:00.000Z',
       maxOfflineDays: 20,
       cacheDays: 5,
+      holds: [{ area: '70-79', until: '2026-12-20T00:00:00.000Z' }],
       signedOut: false,
     };
     expect(next).toEqual(expected);

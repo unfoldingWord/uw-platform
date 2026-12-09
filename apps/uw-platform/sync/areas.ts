@@ -13,10 +13,22 @@ export function isSensitiveArea(area: JdArea): boolean {
   return SENSITIVE_AREAS.has(area);
 }
 
-export function mayHoldArea(actor: Principal, area: JdArea, at: Date): boolean {
-  return !isSensitiveArea(area) && can(actor, 'read', { kind: 'area', area }, at);
+const NO_HOLDS: ReadonlySet<JdArea> = new Set();
+
+export function mayHoldArea(
+  actor: Principal,
+  area: JdArea,
+  at: Date,
+  holds: ReadonlySet<JdArea> = NO_HOLDS,
+): boolean {
+  if (isSensitiveArea(area) && !holds.has(area)) return false;
+  return can(actor, 'read', { kind: 'area', area }, at);
 }
 
-export function holdableAreas(actor: Principal, at: Date): JdArea[] {
-  return EVERY_AREA.filter((area) => mayHoldArea(actor, area, at));
+export function holdableAreas(
+  actor: Principal,
+  at: Date,
+  holds: ReadonlySet<JdArea> = NO_HOLDS,
+): JdArea[] {
+  return EVERY_AREA.filter((area) => mayHoldArea(actor, area, at, holds));
 }

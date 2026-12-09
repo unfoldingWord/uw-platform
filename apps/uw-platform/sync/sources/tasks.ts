@@ -9,7 +9,9 @@ import { shownTaskFields, type ShownTaskFields, type TaskField } from './task-fi
 type TaskRow = typeof tasks.$inferSelect;
 
 export function visibleTasks(reader: SyncReader): SQL | null {
-  const areas = reader.areas.filter((area) => mayHoldArea(reader.actor, area, reader.at));
+  const areas = reader.areas.filter((area) =>
+    mayHoldArea(reader.actor, area, reader.at, reader.holds),
+  );
   return areas.length === 0 ? null : inArray(tasks.jdArea, areas);
 }
 
@@ -26,10 +28,12 @@ function optionalValues(row: TaskRow): ReadonlyMap<TaskField, unknown> {
 }
 
 function synced(row: TaskRow, shownOn: ShownTaskFields): Keyed<'tasks'> {
-  const shown = shownOn(jdAreaSchema.parse(row.jdArea));
+  const area = jdAreaSchema.parse(row.jdArea);
+  const shown = shownOn(area);
   const optional = [...optionalValues(row)].filter(([field]) => shown.has(field));
   return {
     key: row.id,
+    area,
     row: syncTaskSchema.parse({
       id: row.id,
       jdArea: row.jdArea,

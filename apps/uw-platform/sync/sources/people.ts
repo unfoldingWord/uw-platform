@@ -17,7 +17,11 @@ async function peopleWhere(
     .where(and(ne(people.status, 'pending'), where))
     .orderBy(asc(people.id))
     .limit(limit);
-  return rows.map((row) => ({ key: row.id, row: syncPersonSchema.parse(row) }));
+  return rows.map((row) => ({
+    key: row.id,
+    row: syncPersonSchema.parse(row),
+    area: DIRECTORY_AREA,
+  }));
 }
 
 export const peopleSource: SyncSource<'people'> = {

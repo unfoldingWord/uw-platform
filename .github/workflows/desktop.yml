@@ -1,0 +1,115 @@
+name: Desktop
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - apps/uw-desktop/**
+      - packages/sync-client/**
+      - packages/contracts/**
+      - packages/offline-ui/**
+      - pnpm-lock.yaml
+      - .github/workflows/desktop.yml
+  push:
+    branches: [main, develop]
+    paths:
+      - apps/uw-desktop/**
+      - packages/sync-client/**
+      - packages/contracts/**
+      - packages/offline-ui/**
+      - pnpm-lock.yaml
+      - .github/workflows/desktop.yml
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: desktop (linux)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Linux libraries Tauri builds against, and the WebKit driver and X server the e2e uses
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb
+      - name: Install the Rust toolchain the app pins
+        working-directory: apps/uw-desktop/src-tauri
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/uw-desktop/src-tauri
+      - uses: ./.github/actions/setup
+      - run: pnpm desktop:check
+      - run: pnpm --filter @uw/uw-desktop run bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-linux
+          path: apps/uw-desktop/src-tauri/target/release/bundle/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install the WebDriver bridge that drives the app
+        run: cargo install tauri-driver --version 2.2.0 --locked
+      - name: Apply every migration for the local server the e2e starts
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres
+      - run: xvfb-run --auto-servernum pnpm --filter @uw/uw-desktop run e2e
+
+  macos:
+    name: desktop (macos)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Rust toolchain the app pins
+        working-directory: apps/uw-desktop/src-tauri
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/uw-desktop/src-tauri
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @uw/uw-desktop run bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos
+          path: apps/uw-desktop/src-tauri/target/release/bundle/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: desktop (windows)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Rust toolchain the app pins
+        working-directory: apps/uw-desktop/src-tauri
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/uw-desktop/src-tauri
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @uw/uw-desktop run bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows
+          path: apps/uw-desktop/src-tauri/target/release/bundle/
+          if-no-files-found: error
+          retention-days: 7

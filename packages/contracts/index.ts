@@ -63,6 +63,7 @@ export * from './story-expressions.ts';
 export * from './story-verb-io.ts';
 export * from './suggestions.ts';
 export * from './sync.ts';
+export * from './sync-holds.ts';
 export * from './sync-cursor.ts';
 export * from './sync-outbox.ts';
 export * from './team-commands.ts';

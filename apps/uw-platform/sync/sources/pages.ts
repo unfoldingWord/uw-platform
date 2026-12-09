@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, ne, type SQL } from 'drizzle-orm';
-import { pageTypeRegistry, syncPageSchema } from '@uw/contracts';
+import { jdAreaSchema, pageTypeRegistry, syncPageSchema } from '@uw/contracts';
 import * as schema from '@uw/db/schema';
 import { collectionProperties, pages } from '@uw/db/schema';
 import { syncManifest } from '@uw/db/sync-manifest';
@@ -14,7 +14,9 @@ type PageRow = typeof pages.$inferSelect;
 const eligibleTypes = syncManifest(schema, pageTypeRegistry).pageTypes.map((entry) => entry.type);
 
 export function visiblePages(reader: SyncReader): SQL | null {
-  const areas = reader.areas.filter((area) => mayHoldArea(reader.actor, area, reader.at));
+  const areas = reader.areas.filter((area) =>
+    mayHoldArea(reader.actor, area, reader.at, reader.holds),
+  );
   if (areas.length === 0) return null;
   return (
     and(
@@ -68,7 +70,7 @@ async function shownRow(
     collectionId: row.collectionId,
     updatedAt: isoOf(row.updatedAt),
   });
-  return { key: row.id, row: synced };
+  return { key: row.id, row: synced, area: jdAreaSchema.parse(row.jdArea) };
 }
 
 async function shown(reader: SyncReader, rows: readonly PageRow[]): Promise<Keyed<'pages'>[]> {

@@ -31,6 +31,8 @@ export const restrictedReads: ReadonlyMap<string, ReadGovernance> = new Map<stri
     ['apps/uw-platform/stories/reads.ts', rule('apps/uw-platform/stories/reads.ts')],
     ['apps/uw-platform/sync/replicas.ts', rule('apps/uw-platform/sync/replicas.ts')],
     ['apps/uw-platform/sync/access.ts', derived],
+    ['apps/uw-platform/sync/holds.ts', platform],
+    ['apps/uw-platform/sync/hold-reads.ts', rule('apps/uw-platform/sync/hold-reads.ts')],
     ['apps/uw-platform/comms/chat/drift.ts', rule('apps/uw-platform/comms/chat/drift.ts')],
     ['apps/uw-platform/comms/lists/channel-status.ts', platform],
     ['apps/uw-platform/stories/channel-filter.ts', platform],

@@ -32,6 +32,8 @@ import { moduleCodes, pageNames } from '../parts/names.ts';
 import { idParam } from '../parts/params.ts';
 import { Person, Who } from '../parts/person.tsx';
 import { accessPath } from '../parts/paths.ts';
+import { SensitiveHolds } from '../parts/hold-forms.tsx';
+import { holdsForReview } from '../../sync/hold-reads.ts';
 
 const waitingColumns = [
   { key: 'person', label: 'Person' },
@@ -180,6 +182,7 @@ export async function accessScreen(c: Context<AppEnv>): Promise<Response> {
   const history = historyQueryOf(viewer, filter, screen.at);
   const records = await readAccessRecords(database.db, screen.at, history);
   const view = accessViewOf(records, viewer, filter, screen.at);
+  const holds = await holdsForReview(database.db, viewer, screen.at);
   const admin = view.grantScopes.length > 0;
   const spec = {
     title: pageNames.access,
@@ -203,6 +206,7 @@ export async function accessScreen(c: Context<AppEnv>): Promise<Response> {
           <DeactivateForm view={view} />
         </Section>
       ) : null}
+      <SensitiveHolds names={view} review={holds} at={screen.at} />
       <Holders view={view} filter={filter} />
       <History view={view} />
     </ListShape>,

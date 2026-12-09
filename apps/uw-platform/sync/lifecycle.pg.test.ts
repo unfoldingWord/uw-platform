@@ -59,10 +59,12 @@ function syncAs(
 ): Promise<{ report: SyncReport; paths: Paths }> {
   const paths: Paths = [];
   const fetch = browserOf(db, actor, paths, { at, session });
-  return syncOnce({ fetch, store, now: () => at, label: 'Laptop' }).then((report) => ({
-    report,
-    paths,
-  }));
+  return syncOnce({ fetch, store, now: () => at, platform: 'browser', label: 'Laptop' }).then(
+    (report) => ({
+      report,
+      paths,
+    }),
+  );
 }
 
 const minute = (n: number) => new Date(syncAt.getTime() + n * 60_000);

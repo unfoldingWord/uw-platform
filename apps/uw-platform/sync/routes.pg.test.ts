@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   pageTypeRegistry,
+  SYNC_PROTOCOL,
   principalSchema,
   syncRowsSchema,
   syncTableSchema,
@@ -25,6 +26,7 @@ import { syncSources } from './sources/registry.ts';
 
 const replicaId = '5a000000-0000-4000-8000-000000000001';
 const requestId = '5a000000-0000-4000-8000-0000000000f1';
+const holdId = '5a000000-0000-4000-8000-0000000000f2';
 
 function deviceAgentOf(person: Principal): Principal {
   return principalSchema.parse({
@@ -39,9 +41,25 @@ function deviceAgentOf(person: Principal): Principal {
 
 const everyRoute = [
   ['GET', '/replicas', undefined],
-  ['POST', '/replicas', { platform: 'browser', label: 'Laptop' }],
-  ['POST', '/pull', { replicaId, cursor: 'x', held: [] }],
+  ['POST', '/replicas', { protocol: SYNC_PROTOCOL, platform: 'browser', label: 'Laptop' }],
+  ['POST', '/pull', { protocol: SYNC_PROTOCOL, replicaId, cursor: 'x', held: [] }],
   ['POST', '/commands/revoke_replica', { command: 'revoke_replica', requestId, replicaId }],
+  [
+    'POST',
+    '/commands/request_replica_hold',
+    { command: 'request_replica_hold', requestId, replicaId, area: '60-69', reason: 'Trip' },
+  ],
+  [
+    'POST',
+    '/commands/grant_replica_hold',
+    { command: 'grant_replica_hold', requestId, holdId, expiresAt: '2026-12-20T00:00:00.000Z' },
+  ],
+  [
+    'POST',
+    '/commands/decline_replica_hold',
+    { command: 'decline_replica_hold', requestId, holdId },
+  ],
+  ['POST', '/commands/revoke_replica_hold', { command: 'revoke_replica_hold', requestId, holdId }],
 ] as const;
 
 async function answersEveryRoute(
@@ -78,10 +96,15 @@ async function registersListsAndRevokes(db: Database): Promise<void> {
   const ana = await personWith(db, 'ana', []);
   const ben = await personWith(db, 'ben', []);
   const anaCall = caller(db, ana);
-  const made = await anaCall('POST', '/replicas', { platform: 'browser', label: 'Work laptop' });
+  const made = await anaCall('POST', '/replicas', {
+    protocol: SYNC_PROTOCOL,
+    platform: 'browser',
+    label: 'Work laptop',
+  });
   expect(made.status).toBe(200);
   expect(made.body).toMatchObject({
     status: 'accepted',
+    protocol: SYNC_PROTOCOL,
     person: { id: ana.personId },
     maxOfflineDays: 30,
     cacheDays: 7,
@@ -136,7 +159,7 @@ async function registersAfterRevocationOnlyFromAFreshSession(db: Database): Prom
   const { replicaId: id } = await registered(call);
   const revoke = { command: 'revoke_replica', requestId, replicaId: id };
   expect((await call('POST', '/commands/revoke_replica', revoke, minute(1))).status).toBe(200);
-  const laptop = { platform: 'browser', label: 'Laptop' };
+  const laptop = { protocol: SYNC_PROTOCOL, platform: 'browser', label: 'Laptop' };
   const stale = { status: 401, body: { status: 'error', reason: 'unauthenticated' } };
   expect(await call('POST', '/replicas', laptop, minute(2), syncAt)).toEqual(stale);
   expect(await call('POST', '/replicas', laptop, minute(2), null)).toEqual(stale);
@@ -156,19 +179,34 @@ async function refusesMalformedBodies(db: Database): Promise<void> {
   const ana = await personWith(db, 'ana', []);
   const call = caller(db, ana);
   const malformed = { status: 400, body: { status: 'error', reason: 'malformed_command' } };
-  expect(await call('POST', '/replicas', { platform: 'browser', label: ' ' })).toEqual(malformed);
-  expect(await call('POST', '/replicas', { platform: 'desktop', label: 'Mac' })).toEqual(malformed);
-  const { replicaId: id } = await registered(call);
-  expect(await call('POST', '/pull', { replicaId: id, cursor: 'junk', held: [] })).toEqual(
+  const bare = { protocol: SYNC_PROTOCOL, label: 'Mac' };
+  expect(await call('POST', '/replicas', { ...bare, platform: 'browser', label: ' ' })).toEqual(
     malformed,
   );
+  expect(await call('POST', '/replicas', { ...bare, platform: 'phone' })).toEqual(malformed);
+  expect(await call('POST', '/replicas', { platform: 'desktop', label: 'Mac' })).toEqual(malformed);
+  expect((await call('POST', '/replicas', { ...bare, platform: 'desktop' })).status).toBe(200);
+  const later = { ...bare, protocol: SYNC_PROTOCOL + 1, platform: 'desktop' };
+  expect(await call('POST', '/replicas', later)).toEqual(malformed);
+  const { replicaId: id, cursor } = await registered(call);
+  const pulling = { protocol: SYNC_PROTOCOL, replicaId: id, held: [] };
+  expect(await call('POST', '/pull', { ...pulling, protocol: SYNC_PROTOCOL + 1, cursor })).toEqual(
+    malformed,
+  );
+  expect(await call('POST', '/pull', { ...pulling, cursor: 'junk' })).toEqual(malformed);
 }
 
 async function neverTableIsRefused(db: Database): Promise<void> {
   const ana = await personWith(db, 'ana', [{ role: 'admin', area: null }]);
   const call = caller(db, ana);
   const { replicaId: id, cursor } = await registered(call);
-  const asking = { replicaId: id, cursor, held: [], tables: ['credentials'] };
+  const asking = {
+    protocol: SYNC_PROTOCOL,
+    replicaId: id,
+    cursor,
+    held: [],
+    tables: ['credentials'],
+  };
   expect((await call('POST', '/pull', asking)).body).toEqual({
     status: 'error',
     reason: 'malformed_command',
@@ -223,6 +261,6 @@ describe.skipIf(!testServer)('the sync routes', () => {
 
   it('lets an org admin revoke anyone’s replica', () => withAppDatabase(orgAdminRevokesAnyone));
 
-  it('refuses a blank label, an unknown platform and a junk cursor', () =>
+  it('registers a desktop, refuses a blank label, an unknown platform, a missing or other protocol and a junk cursor', () =>
     withAppDatabase(refusesMalformedBodies));
 });

@@ -37,6 +37,7 @@ export async function applyPull(
     lastSyncedAt: reply.syncedAt,
     maxOfflineDays: reply.maxOfflineDays,
     cacheDays: reply.cacheDays,
+    holds: reply.holds,
     signedOut: false,
   };
   await store.putMeta(next);

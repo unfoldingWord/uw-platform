@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "local",
+  "description": "The bundled local screens in the main window. No remote origin gets any capability.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": [
+    "allow-sql-run",
+    "allow-sql-all",
+    "allow-sql-batch",
+    "allow-platform-fetch",
+    "allow-sign-in",
+    "allow-sign-out",
+    "allow-sign-in-state",
+    "allow-open-in-browser",
+    "allow-device-name",
+    "allow-platform-origin",
+    "allow-folder-current",
+    "allow-folder-choose",
+    "allow-folder-forget",
+    "allow-folder-changes",
+    "allow-folder-list",
+    "allow-folder-read",
+    "allow-folder-write",
+    "allow-folder-remove"
+  ]
+}

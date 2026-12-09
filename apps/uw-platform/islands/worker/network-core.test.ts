@@ -4,7 +4,7 @@ import { memoryStore } from '@uw/sync-client/memory-store';
 import { emptyMeta } from '@uw/sync-client/store';
 import { SIGN_IN_PATH } from '@uw/ui/components/sync-status.tsx';
 import { idOf, page, replicaId, task } from '@uw/sync-client/testing/rows';
-import { queueCommand, queueTarget } from './command-core.ts';
+import { queueCommand, queueTarget } from '@uw/offline-ui/command-core';
 import { isOfflineOnly, routeOf, SIGN_IN_FLAG, throughNetwork } from './navigate-core.ts';
 
 const origin = 'https://uw.example';

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { encodeSyncCursor } from '@uw/contracts';
+import { SYNC_PROTOCOL, encodeSyncCursor } from '@uw/contracts';
 import { memoryStore } from '@uw/sync-client/memory-store';
 import { emptyMeta, type ReplicaStore } from '@uw/sync-client/store';
 import { entry, idOf, page, personId, replicaId } from '@uw/sync-client/testing/rows';
 import { routeOf } from './navigate-core.ts';
-import type { OfflineConfig } from './offline-config.ts';
+import type { OfflineConfig } from '@uw/offline-ui/offline-config';
 import { offlineWorker, SYNC_TAG } from './offline-worker.ts';
 
 const origin = 'https://uw.example';
@@ -44,12 +44,14 @@ function scopeOf(network: Network) {
   return { scope: scope as unknown as ServiceWorkerGlobalScope, fetched, posted, tags };
 }
 
+const cursor = encodeSyncCursor({ tx: '100', seq: '1', boot: null });
+
 async function heldStore(): Promise<ReplicaStore> {
   const store = memoryStore();
   await store.putMeta({
     ...emptyMeta,
     replicaId,
-    cursor: 'c',
+    cursor,
     person: { id: personId, name: 'Ana Ruiz' },
     held: ['10-19'],
     lastSyncedAt: new Date().toISOString(),
@@ -228,8 +230,6 @@ describe('OF a revoked copy never registers again on its own', () => {
   });
 });
 
-const cursor = encodeSyncCursor({ tx: '100', seq: '1', boot: null });
-
 function json(body: unknown): Promise<Response> {
   return Promise.resolve(new Response(JSON.stringify(body)));
 }
@@ -239,6 +239,7 @@ function syncServer(rest: Network): Network {
     if (url.endsWith('/api/sync/replicas'))
       return json({
         status: 'accepted',
+        protocol: SYNC_PROTOCOL,
         replicaId,
         cursor,
         person: { id: personId, name: 'Ana Ruiz' },
@@ -248,6 +249,7 @@ function syncServer(rest: Network): Network {
     if (url.endsWith('/api/sync/pull'))
       return json({
         status: 'ok',
+        protocol: SYNC_PROTOCOL,
         cursor,
         areas: ['10-19'],
         purge: [],
@@ -257,6 +259,7 @@ function syncServer(rest: Network): Network {
         syncedAt: new Date().toISOString(),
         maxOfflineDays: 30,
         cacheDays: 7,
+        holds: [],
       });
     return rest(url, init);
   };

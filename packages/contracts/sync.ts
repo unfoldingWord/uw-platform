@@ -10,12 +10,16 @@ import {
 import { identitySchema } from './identity.ts';
 import { frontmatterSchema, pageStatusSchema, pageTypeSchema, slugSchema } from './pages.ts';
 import { syncCursorTextSchema } from './sync-cursor.ts';
+import { replicaHoldSchema } from './sync-holds.ts';
 
 const instant = z.iso.datetime();
 const offlineDays = z.number().int().min(1).max(90);
 const areas = z.array(jdAreaSchema).max(50);
+const protocol = z.number().int().min(1);
 
-export const replicaPlatformSchema = z.enum(['browser']);
+export const SYNC_PROTOCOL = 1;
+
+export const replicaPlatformSchema = z.enum(['browser', 'desktop']);
 
 export const syncTableSchema = z.enum([
   'pages',
@@ -117,6 +121,7 @@ export const syncRowsSchema = z.strictObject({
 });
 
 export const registerReplicaRequestSchema = z.strictObject({
+  protocol,
   platform: replicaPlatformSchema,
   label: z
     .string()
@@ -126,6 +131,7 @@ export const registerReplicaRequestSchema = z.strictObject({
 
 export const registerReplicaReplySchema = z.strictObject({
   status: z.literal('accepted'),
+  protocol,
   replicaId: z.uuid(),
   cursor: syncCursorTextSchema,
   person: z.strictObject({ id: z.uuid(), name: z.string() }),
@@ -134,6 +140,7 @@ export const registerReplicaReplySchema = z.strictObject({
 });
 
 export const syncPullRequestSchema = z.strictObject({
+  protocol,
   replicaId: z.uuid(),
   cursor: syncCursorTextSchema,
   held: areas,
@@ -141,6 +148,7 @@ export const syncPullRequestSchema = z.strictObject({
 
 const pulledSchema = z.strictObject({
   status: z.literal('ok'),
+  protocol,
   cursor: syncCursorTextSchema,
   areas,
   purge: areas,
@@ -150,13 +158,14 @@ const pulledSchema = z.strictObject({
   syncedAt: instant,
   maxOfflineDays: offlineDays,
   cacheDays: offlineDays,
+  holds: z.array(replicaHoldSchema).max(2),
 });
 
 export const syncPullReplySchema = z.discriminatedUnion('status', [
   pulledSchema,
-  z.strictObject({ status: z.literal('sealed') }),
-  z.strictObject({ status: z.literal('revoked') }),
-  z.strictObject({ status: z.literal('resync'), cursor: syncCursorTextSchema }),
+  z.strictObject({ status: z.literal('sealed'), protocol }),
+  z.strictObject({ status: z.literal('revoked'), protocol }),
+  z.strictObject({ status: z.literal('resync'), protocol, cursor: syncCursorTextSchema }),
 ]);
 
 export const replicaListReplySchema = z.strictObject({

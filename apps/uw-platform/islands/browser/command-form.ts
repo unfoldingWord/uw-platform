@@ -1,4 +1,5 @@
 import { reasonText } from '@uw/ui/components/text.ts';
+import { NEEDS_CONNECTION_TEXT, QUEUED_TEXT } from '@uw/offline-ui/offline-submit';
 import { commandBody, type CommandFields } from './command-body.ts';
 
 type CommandDeps = {
@@ -85,9 +86,7 @@ export const OUTCOME_TEXT: Readonly<Record<string, string>> = {
   remove_staff_allocation: 'Removed. Reload to redraw the charts.',
 };
 
-export const QUEUED_TEXT = 'Saved on this device. It is sent when you are back online.';
-export const NEEDS_CONNECTION_TEXT =
-  'This needs a connection. Nothing was saved on this device, so try again when you are back online.';
+export { NEEDS_CONNECTION_TEXT, QUEUED_TEXT };
 
 const outcomes: ReadonlyMap<string, string> = new Map(Object.entries(OUTCOME_TEXT));
 type Control = Element & { readonly value: string; readonly checked?: boolean };

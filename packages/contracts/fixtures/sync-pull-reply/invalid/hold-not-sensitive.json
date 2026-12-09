@@ -1,0 +1,119 @@
+{
+  "status": "ok",
+  "protocol": 1,
+  "cursor": "eyJ0eCI6IjEwMjQiLCJzZXEiOiI3IiwiYm9vdCI6bnVsbH0",
+  "areas": ["10-19", "60-69"],
+  "purge": ["20-29"],
+  "upserts": {
+    "pages": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "type": "knowledge",
+        "jdArea": "10-19",
+        "slug": "glossary",
+        "title": "Glossary",
+        "parentId": null,
+        "collectionId": null,
+        "frontmatter": {
+          "tags": ["terms"]
+        },
+        "bodyMd": "# Glossary\n\nTerms we use.",
+        "version": 3,
+        "status": "active",
+        "updatedAt": "2026-12-08T09:00:00.000Z"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "jdArea": "10-19",
+        "title": "Check the glossary",
+        "pageId": "00000000-0000-4000-8000-000000000001",
+        "due": "2026-12-20",
+        "status": "open",
+        "assignees": ["00000000-0000-4000-8000-000000000009"],
+        "priority": "normal",
+        "tags": ["review"],
+        "description": "Read it once more.",
+        "createdAt": "2026-12-08T09:00:00.000Z",
+        "updatedAt": null,
+        "completedAt": null
+      }
+    ],
+    "task_comments": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "taskId": "00000000-0000-4000-8000-000000000002",
+        "author": "human:00000000-0000-4000-8000-000000000009",
+        "bodyMd": "Done the first half.",
+        "createdAt": "2026-12-08T09:00:00.000Z"
+      }
+    ],
+    "page_comments": [
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "pageId": "00000000-0000-4000-8000-000000000001",
+        "author": "human:00000000-0000-4000-8000-000000000009",
+        "bodyMd": "Is this term current?",
+        "quote": "Terms we use.",
+        "createdAt": "2026-12-08T09:00:00.000Z",
+        "resolvedAt": null
+      }
+    ],
+    "collections": [
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "key": "tasks",
+        "name": "Tasks",
+        "jdArea": "10-19",
+        "rowSource": "tasks",
+        "pageType": null,
+        "description": "Every task."
+      }
+    ],
+    "collection_properties": [
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "collectionId": "00000000-0000-4000-8000-000000000005",
+        "key": "due",
+        "name": "Due",
+        "type": "date",
+        "position": 2,
+        "definition": {
+          "key": "due",
+          "name": "Due",
+          "type": "date"
+        }
+      }
+    ],
+    "jd_categories": [
+      {
+        "code": "11",
+        "name": "Translation helps",
+        "updatedAt": "2026-12-08T09:00:00.000Z"
+      }
+    ],
+    "people": [
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "name": "Ana Silva"
+      }
+    ]
+  },
+  "deletes": [
+    {
+      "table": "tasks",
+      "key": "00000000-0000-4000-8000-00000000000c"
+    }
+  ],
+  "more": false,
+  "syncedAt": "2026-12-08T09:00:00.000Z",
+  "maxOfflineDays": 30,
+  "cacheDays": 7,
+  "holds": [
+    {
+      "area": "10-19",
+      "until": "2026-12-20T23:59:59.000Z"
+    }
+  ]
+}

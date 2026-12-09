@@ -4,22 +4,61 @@ import { describe, expect, it } from 'vitest';
 
 const workflows = '.github/workflows';
 const pinned = 'ubuntu-24.04';
+const allowedElsewhere: Record<string, string[]> = {
+  'desktop.yml': ['ubuntu-24.04', 'macos-15', 'windows-2025'],
+};
 
-function runnerImages(): string[] {
-  return readdirSync(workflows)
-    .filter((file) => file.endsWith('.yml'))
-    .sort()
-    .flatMap((file) =>
-      [...readFileSync(join(workflows, file), 'utf8').matchAll(/runs-on:\s*(\S+)/g)].map(
-        (match) => `${file} ${match[1] ?? ''}`,
-      ),
-    );
+type Images = Record<string, string[]>;
+
+function imagesIn(text: string): string[] {
+  return [...text.matchAll(/runs-on:\s*(\S+)/g)].map((match) => match[1] ?? '');
 }
 
-describe('every job runs on one pinned runner image', () => {
+function runnerImages(): Images {
+  return Object.fromEntries(
+    readdirSync(workflows)
+      .filter((file) => file.endsWith('.yml'))
+      .sort()
+      .map((file) => [file, imagesIn(readFileSync(join(workflows, file), 'utf8'))]),
+  );
+}
+
+function strays(images: Images): string[] {
+  return Object.entries(images).flatMap(([file, found]) => {
+    const exact = allowedElsewhere[file];
+    if (exact === undefined) {
+      return found.filter((image) => image !== pinned).map((image) => `${file} ${image}`);
+    }
+    return found.join(' ') === exact.join(' ') ? [] : [`${file} ${found.join(' ')}`];
+  });
+}
+
+describe('every job runs on a pinned runner image', () => {
   it(`pins ${pinned}, never ubuntu-latest, so a GitHub image change cannot move a run`, () => {
     const images = runnerImages();
-    expect(images.length).toBeGreaterThan(0);
-    expect(images.filter((entry) => !entry.endsWith(` ${pinned}`))).toEqual([]);
+    expect(Object.values(images).flat().length).toBeGreaterThan(0);
+    expect(strays(images)).toEqual([]);
+  });
+
+  it('lets only the desktop workflow leave Linux, on exactly the images it names, in order', () => {
+    expect(runnerImages()['desktop.yml']).toEqual(allowedElsewhere['desktop.yml']);
+  });
+
+  it('refuses a moving label, an expression, another file on macOS, and an extra desktop job', () => {
+    expect(
+      strays({
+        'ci.yml': ['ubuntu-24.04', 'ubuntu-latest', 'macos-15', '${{'],
+        'desktop.yml': ['ubuntu-24.04', 'macos-latest', 'windows-2025'],
+        'other.yml': ['ubuntu-24.04'],
+      }),
+    ).toEqual([
+      'ci.yml ubuntu-latest',
+      'ci.yml macos-15',
+      'ci.yml ${{',
+      'desktop.yml ubuntu-24.04 macos-latest windows-2025',
+    ]);
+    expect(
+      strays({ 'desktop.yml': ['ubuntu-24.04', 'macos-15', 'windows-2025', 'macos-15'] }),
+    ).toEqual(['desktop.yml ubuntu-24.04 macos-15 windows-2025 macos-15']);
   });
 });

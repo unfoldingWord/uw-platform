@@ -34,11 +34,12 @@ export function planPull(
   request: { readonly held: readonly JdArea[]; readonly cursor: SyncCursor },
   target: readonly JdArea[],
   at: Date,
+  holds: ReadonlySet<JdArea>,
 ): PullPlan {
   const held = sorted(request.held);
   const kept = held.filter((area) => target.includes(area));
   const boot = bootOf(request.cursor, minus(target, held), target);
-  const unreadable = minus(EVERY_AREA, holdableAreas(actor, at));
+  const unreadable = minus(EVERY_AREA, holdableAreas(actor, at, holds));
   return {
     areas: sorted([...kept, ...(boot?.areas ?? [])]),
     kept,

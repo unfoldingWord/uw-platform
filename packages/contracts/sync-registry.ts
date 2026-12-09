@@ -7,6 +7,14 @@ import {
   outboxStateSchema,
 } from './sync-outbox.ts';
 import {
+  declineReplicaHoldCommandSchema,
+  grantReplicaHoldCommandSchema,
+  holdAreaSchema,
+  replicaHoldSchema,
+  requestReplicaHoldCommandSchema,
+  revokeReplicaHoldCommandSchema,
+} from './sync-holds.ts';
+import {
   queuedOutcomeSchema,
   registerReplicaReplySchema,
   registerReplicaRequestSchema,
@@ -48,6 +56,12 @@ export const syncSchemaRegistry: Record<string, ZodType> = {
   'replica-list-reply': replicaListReplySchema,
   'revoke-replica-command': revokeReplicaCommandSchema,
   'queued-outcome': queuedOutcomeSchema,
+  'hold-area': holdAreaSchema,
+  'replica-hold': replicaHoldSchema,
+  'request-replica-hold-command': requestReplicaHoldCommandSchema,
+  'grant-replica-hold-command': grantReplicaHoldCommandSchema,
+  'decline-replica-hold-command': declineReplicaHoldCommandSchema,
+  'revoke-replica-hold-command': revokeReplicaHoldCommandSchema,
   'outbox-endpoint': outboxEndpointSchema,
   'outbox-state': outboxStateSchema,
   'outbox-base': outboxBaseSchema,

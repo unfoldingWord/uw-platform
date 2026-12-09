@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, type SQL } from 'drizzle-orm';
-import { syncTaskCommentSchema } from '@uw/contracts';
+import { jdAreaSchema, syncTaskCommentSchema, type JdArea } from '@uw/contracts';
 import { taskComments, tasks } from '@uw/db/schema';
 import { pageOf, type Keyed, type SyncReader, type SyncSource } from '../source.ts';
 import { isoOf, uuidAfter, uuidKeys } from './keys.ts';
@@ -8,9 +8,10 @@ import { visibleTasks } from './tasks.ts';
 
 type CommentRow = typeof taskComments.$inferSelect;
 
-function synced(row: CommentRow): Keyed<'task_comments'> {
+function synced(row: CommentRow, area: JdArea): Keyed<'task_comments'> {
   return {
     key: row.id,
+    area,
     row: syncTaskCommentSchema.parse({
       id: row.id,
       taskId: row.taskId,
@@ -30,13 +31,13 @@ async function commentsWhere(
   if (visible === null) return [];
   if ((await shownTaskFields(reader.db, reader.actor, reader.at)) === null) return [];
   const rows = await reader.db
-    .select({ comment: taskComments })
+    .select({ comment: taskComments, area: tasks.jdArea })
     .from(taskComments)
     .innerJoin(tasks, eq(tasks.id, taskComments.taskId))
     .where(and(visible, where))
     .orderBy(asc(taskComments.id))
     .limit(limit);
-  return rows.map((row) => synced(row.comment));
+  return rows.map((row) => synced(row.comment, jdAreaSchema.parse(row.area)));
 }
 
 export const taskCommentsSource: SyncSource<'task_comments'> = {

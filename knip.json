@@ -19,6 +19,10 @@
       ],
       "project": ["**/*.ts", "**/*.tsx"]
     },
+    "apps/uw-desktop": {
+      "entry": ["**/*.test.ts"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     "apps/uw-ingest": {
       "entry": ["index.ts", "**/*.test.ts"],
       "project": ["**/*.ts"]
@@ -30,6 +34,10 @@
     "packages/db": {
       "entry": ["**/*.test.ts", "bin/*.ts", "fixtures/*/schema.ts"],
       "project": ["**/*.ts"]
+    },
+    "packages/offline-ui": {
+      "entry": ["**/*.test.ts"],
+      "project": ["**/*.ts", "**/*.tsx"]
     },
     "packages/ui": {
       "entry": ["**/*.test.ts"],

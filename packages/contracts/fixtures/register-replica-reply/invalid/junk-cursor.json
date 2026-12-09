@@ -1,5 +1,6 @@
 {
   "status": "accepted",
+  "protocol": 1,
   "replicaId": "00000000-0000-4000-8000-00000000000b",
   "cursor": "junk",
   "person": {

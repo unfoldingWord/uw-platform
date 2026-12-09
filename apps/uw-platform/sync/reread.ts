@@ -15,6 +15,7 @@ type Rereading = {
   readonly actor: Principal;
   readonly at: Date;
   readonly areas: readonly JdArea[];
+  readonly holds: ReadonlySet<JdArea>;
 };
 
 function keysByTable(changes: readonly Change[]): Map<SyncTable, string[]> {

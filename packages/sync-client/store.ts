@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   jdAreaSchema,
   outboxEntrySchema,
+  replicaHoldSchema,
   syncCategorySchema,
   syncCollectionPropertySchema,
   syncCollectionSchema,
@@ -94,6 +95,7 @@ export const replicaMetaSchema = z.strictObject({
   signedOut: z.boolean(),
   revoked: z.boolean().default(false),
   checkOwner: z.boolean().default(false),
+  holds: z.array(replicaHoldSchema).max(2).default([]),
 });
 
 export type ReplicaMeta = z.infer<typeof replicaMetaSchema>;
@@ -109,6 +111,7 @@ export const emptyMeta: ReplicaMeta = {
   signedOut: false,
   revoked: false,
   checkOwner: false,
+  holds: [],
 };
 
 export function parseOutboxEntry(value: unknown): OutboxEntry {
@@ -135,4 +138,5 @@ export interface ReplicaStore {
   listOutbox(): Promise<OutboxEntry[]>;
   deleteOutbox(id: string): Promise<void>;
   erase(): Promise<void>;
+  eraseRowsKeepOutbox(): Promise<void>;
 }

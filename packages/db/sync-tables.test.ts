@@ -282,10 +282,19 @@ function replicaRules(db: () => AnyDatabase): void {
     expect(kept).toEqual([{ days: 30, pulled: null, sealed: null, areas: ['10-19', '80-89'] }]);
   });
 
+  it('keeps a desktop replica', async () => {
+    await db().execute(replicaInsert({ id: id(27), platform: 'desktop' }));
+    const kept = await db()
+      .select({ platform: replicas.platform })
+      .from(replicas)
+      .where(eq(replicas.id, id(27)));
+    expect(kept).toEqual([{ platform: 'desktop' }]);
+  });
+
   it.each([
     ['a malformed area', { id: id(21), areas: '{10-29}' }, 'replicas_areas_known'],
     ['a blank label', { id: id(22), label: '  ' }, 'replicas_label_bounded'],
-    ['an unknown platform', { id: id(23), platform: 'desktop' }, 'replicas_platform_known'],
+    ['an unknown platform', { id: id(23), platform: 'phone' }, 'replicas_platform_known'],
     ['an offline age of 0 days', { id: id(24), days: 0 }, 'replicas_offline_days_bounded'],
     ['a half-set revoke', { id: id(25), revokedBy: author }, 'replicas_revoked_together'],
     ['a revoke with no revoker', { id: id(26), revokedAt: atText }, 'replicas_revoked_together'],

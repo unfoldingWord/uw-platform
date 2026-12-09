@@ -30,9 +30,10 @@ export async function accessCheck(
   replicaId: string,
   actor: Principal,
   at: Date,
+  holds: ReadonlySet<JdArea>,
 ): Promise<AccessCheck> {
   const { fixed, gated } = grantParts(actor, at);
-  const holdable = textArray(holdableAreas(actor, at));
+  const holdable = textArray(holdableAreas(actor, at, holds));
   const rows = await db.execute<AccessCheck>(sql`
     WITH relevant AS (
       SELECT c.id, c.jd_area FROM collections c

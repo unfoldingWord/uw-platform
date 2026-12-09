@@ -25,6 +25,27 @@ export const syncClientMayImport = [
   npm('diff'),
   npm('idb'),
 ];
+export const offlineUiMayImport = [
+  '^packages/(offline-ui|sync-client|contracts|ui)/',
+  '^packages/core/dates\\.ts$',
+  npm('zod'),
+  npm('diff'),
+  npm('hono'),
+  npm('unified'),
+  npm('remark-(gfm|parse|rehype)'),
+  npm('rehype-(sanitize|stringify)'),
+];
+export const offlineUiTesting = '^packages/offline-ui/testing/';
+export const desktopMayImport = [
+  '^apps/uw-desktop/',
+  '^packages/(sync-client|contracts|offline-ui|ui)/',
+  '^packages/core/dates\\.ts$',
+  npm('@tauri-apps'),
+  npm('zod'),
+  npm('hono'),
+];
+export const desktopFrontEnd = '^apps/uw-desktop/src/';
+export const syncClientTesting = '^packages/sync-client/testing/';
 export const testFile = '\\.test\\.ts$';
 export const portContracts = '^packages/harness/port-contracts/';
 export const simMayImport = [

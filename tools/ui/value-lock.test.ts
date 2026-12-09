@@ -7,7 +7,7 @@ const tokenHome = /^packages\/ui\/tokens\/[^/]+\.css$/;
 
 function shipped(path: string): boolean {
   return (
-    /^(apps|packages\/ui)\//.test(path) &&
+    /^(apps|packages\/(ui|offline-ui))\//.test(path) &&
     !/\.test\.tsx?$/.test(path) &&
     !/\/(generated|dist|testing)\//.test(path) &&
     !tokenHome.test(path)
@@ -103,6 +103,14 @@ describe('UI-2 the lock catches planted raw sizes and shadows', () => {
     ['packages/ui/components/card.tsx', "const s = 'box-shadow: 0 0 4px';"],
   ])('UI-2 flags a planted raw style value in %s: %s', (path, text) => {
     expect(rawStyleValues(path, text)).toHaveLength(1);
+  });
+
+  it('UI-2 scans the offline screens in packages/offline-ui', () => {
+    expect(shipped('packages/offline-ui/screens/home.tsx')).toBe(true);
+    expect(shipped('packages/offline-ui/screens/frame.ts')).toBe(true);
+    expect(shipped('packages/offline-ui/screens/screens.test.ts')).toBe(false);
+    expect(shipped('packages/offline-ui/testing/checks.ts')).toBe(false);
+    expect(sources()).toContain('packages/offline-ui/screens/home.tsx');
   });
 
   it('UI-2 passes a style string that uses a token', () => {

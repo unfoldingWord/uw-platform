@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { encodeSyncCursor, syncPullRequestSchema, type SyncPullReply } from '@uw/contracts';
+import {
+  SYNC_PROTOCOL,
+  encodeSyncCursor,
+  syncPullRequestSchema,
+  type SyncPullReply,
+} from '@uw/contracts';
 import { syncOnce, MAX_ROUNDS } from './engine.ts';
 import { memoryStore } from './memory-store.ts';
 import { emptyMeta, type ReplicaStore } from './store.ts';
@@ -12,6 +17,7 @@ const registered = {
   status: 200,
   json: {
     status: 'accepted',
+    protocol: SYNC_PROTOCOL,
     replicaId,
     cursor: cursorAt(0),
     person: { id: personId, name: 'Ana Silva' },
@@ -28,6 +34,7 @@ function pulled(
     status: 200,
     json: {
       status: 'ok',
+      protocol: SYNC_PROTOCOL,
       cursor: cursorAt(seq),
       areas: ['10-19'],
       purge: [],
@@ -37,6 +44,7 @@ function pulled(
       syncedAt: '2026-12-08T09:59:00.000Z',
       maxOfflineDays: 30,
       cacheDays: 7,
+      holds: [],
       ...change,
     },
   };
@@ -55,7 +63,13 @@ function server(pulls: Answer[], register: Answer = registered, commands?: Route
 }
 
 function run(store: ReplicaStore, send: typeof fetch, at = now) {
-  return syncOnce({ fetch: send, store, now: () => at, label: 'Firefox on Linux' });
+  return syncOnce({
+    fetch: send,
+    store,
+    now: () => at,
+    platform: 'browser',
+    label: 'Firefox on Linux',
+  });
 }
 
 const ready = { ...emptyMeta, replicaId, cursor: cursorAt(5), held: ['10-19' as const] };
@@ -73,10 +87,24 @@ describe('one sync', () => {
       '/api/sync/pull',
       '/api/sync/pull',
     ]);
-    expect(calls[0]?.body).toEqual({ platform: 'browser', label: 'Firefox on Linux' });
+    expect(calls[0]?.body).toEqual({
+      protocol: SYNC_PROTOCOL,
+      platform: 'browser',
+      label: 'Firefox on Linux',
+    });
     expect(calls.every((call) => call.redirect === 'manual')).toBe(true);
-    expect(calls[1]?.body).toEqual({ replicaId, cursor: cursorAt(0), held: [] });
-    expect(calls[2]?.body).toEqual({ replicaId, cursor: cursorAt(1), held: ['10-19'] });
+    expect(calls[1]?.body).toEqual({
+      protocol: SYNC_PROTOCOL,
+      replicaId,
+      cursor: cursorAt(0),
+      held: [],
+    });
+    expect(calls[2]?.body).toEqual({
+      protocol: SYNC_PROTOCOL,
+      replicaId,
+      cursor: cursorAt(1),
+      held: ['10-19'],
+    });
     expect((await store.listRows('pages')).map((row) => row.id).sort()).toEqual([idOf(1), idOf(2)]);
     expect(await store.getMeta()).toMatchObject({
       replicaId,
@@ -104,7 +132,10 @@ describe('one sync starting again', () => {
     await store.putMeta({ ...ready, replicaId: idOf(77) });
     await store.putRows('pages', [page(1)]);
     await store.putOutbox(entry(1));
-    const { fetch, calls } = server([{ status: 200, json: { status: 'sealed' } }, pulled(1)]);
+    const { fetch, calls } = server([
+      { status: 200, json: { status: 'sealed', protocol: SYNC_PROTOCOL } },
+      pulled(1),
+    ]);
     const report = await run(store, fetch);
     expect(calls.map((call) => call.path)).toEqual([
       '/api/sync/pull',
@@ -123,14 +154,48 @@ describe('one sync starting again', () => {
     await store.putRows('pages', [page(1)]);
     await store.putOutbox(entry(1));
     const { fetch, calls } = server(
-      [{ status: 200, json: { status: 'resync', cursor: cursorAt(40) } }, pulled(41)],
+      [
+        { status: 200, json: { status: 'resync', protocol: SYNC_PROTOCOL, cursor: cursorAt(40) } },
+        pulled(41),
+      ],
       registered,
       (_path, body) => accepted(String(new Map(Object.entries(body as object)).get('requestId'))),
     );
     await run(store, fetch);
-    expect(calls[1]?.body).toEqual({ replicaId, cursor: cursorAt(40), held: [] });
+    expect(calls[1]?.body).toEqual({
+      protocol: SYNC_PROTOCOL,
+      replicaId,
+      cursor: cursorAt(40),
+      held: [],
+    });
     expect(await store.listRows('pages')).toEqual([]);
     expect((await store.getOutbox(entry(1).id))?.state).toBe('sent');
+  });
+});
+
+describe('a resync', () => {
+  it('erases the rows for a resync in one step that never lets go of the outbox', async () => {
+    const store = memoryStore();
+    await store.putMeta(ready);
+    await store.putOutbox(entry(1));
+    const used: string[] = [];
+    const watched = new Proxy(store, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key);
+        if (typeof value !== 'function') return value;
+        return (...args: unknown[]) => {
+          used.push(String(key));
+          return Reflect.apply(value, target, args);
+        };
+      },
+    });
+    const { fetch } = server([
+      { status: 200, json: { status: 'resync', protocol: SYNC_PROTOCOL, cursor: cursorAt(40) } },
+    ]);
+    await run(watched, fetch);
+    expect(used).toContain('eraseRowsKeepOutbox');
+    expect(used).not.toContain('erase');
+    expect(await store.getOutbox(entry(1).id)).not.toBeNull();
   });
 });
 
@@ -180,19 +245,17 @@ describe('one sync that cannot finish', () => {
 });
 
 describe('one sync with changes waiting or a stale copy', () => {
-  it('replays the outbox after pulling', async () => {
+  it('replays the outbox after pulling, and pulls nothing more when nothing was sent', async () => {
     const store = memoryStore();
     await store.putMeta(ready);
     await store.putOutbox(entry(1));
-    const { fetch, calls } = server([pulled(6)], registered, (_path, body) =>
-      accepted(String(new Map(Object.entries(body as object)).get('requestId'))),
-    );
+    const { fetch, calls } = server([pulled(6)], registered, () => refused('not_permitted'));
     const report = await run(store, fetch);
     expect(calls.map((call) => call.path)).toEqual([
       '/api/sync/pull',
       '/api/pages/commands/create_page',
     ]);
-    expect(report).toMatchObject({ outcome: 'synced', sent: 1, held: 0, waiting: 0 });
+    expect(report).toMatchObject({ outcome: 'synced', sent: 0 });
   });
 
   it('marks the replica signed out when the replay meets a redirect', async () => {
@@ -225,13 +288,35 @@ describe('one sync with changes waiting or a stale copy', () => {
   });
 });
 
+describe('one sync that sends changes', () => {
+  it('pulls again after sending, so the copy holds what was just saved', async () => {
+    const store = memoryStore();
+    await store.putMeta(ready);
+    await store.putOutbox(entry(1));
+    const { fetch, calls } = server([pulled(6), pulled(7)], registered, (_path, body) =>
+      accepted(String(new Map(Object.entries(body as object)).get('requestId'))),
+    );
+    const report = await run(store, fetch);
+    expect(calls.map((call) => call.path)).toEqual([
+      '/api/sync/pull',
+      '/api/pages/commands/create_page',
+      '/api/sync/pull',
+    ]);
+    expect((await store.getMeta())?.cursor).toBe(cursorAt(7));
+    expect(report).toMatchObject({ outcome: 'synced', sent: 1, rounds: 2 });
+  });
+});
+
 describe('one sync of a revoked replica', () => {
   it('erases the copy, records the revocation and does not register again', async () => {
     const store = memoryStore();
     await store.putMeta({ ...ready, replicaId: idOf(77) });
     await store.putRows('pages', [page(1)]);
     await store.putOutbox(entry(1));
-    const { fetch, calls } = server([{ status: 200, json: { status: 'revoked' } }, pulled(1)]);
+    const { fetch, calls } = server([
+      { status: 200, json: { status: 'revoked', protocol: SYNC_PROTOCOL } },
+      pulled(1),
+    ]);
     const report = await run(store, fetch);
     expect(calls.map((call) => call.path)).toEqual(['/api/sync/pull']);
     expect(await store.listRows('pages')).toEqual([]);
@@ -257,11 +342,17 @@ describe('one sync of a revoked replica', () => {
     await store.erase();
     const report = await run(store, fetch);
     expect(calls.map((call) => call.path)).toEqual(['/api/sync/replicas', '/api/sync/pull']);
-    expect(calls[0]?.body).toEqual({ platform: 'browser', label: 'Firefox on Linux' });
+    expect(calls[0]?.body).toEqual({
+      protocol: SYNC_PROTOCOL,
+      platform: 'browser',
+      label: 'Firefox on Linux',
+    });
     expect(await store.getMeta()).toMatchObject({ replicaId, revoked: false });
     expect(report.outcome).toBe('synced');
   });
+});
 
+describe('one sync whose first registration is refused', () => {
   it('treats a refused first registration as a refusal, not a revocation, and registers once the server agrees', async () => {
     const store = memoryStore();
     const first = await run(store, server([], refused('not_permitted', 403)).fetch);

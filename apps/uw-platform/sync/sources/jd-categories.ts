@@ -1,5 +1,5 @@
 import { and, asc, gt, inArray, sql, type SQL } from 'drizzle-orm';
-import { syncCategorySchema } from '@uw/contracts';
+import { jdAreaSchema, syncCategorySchema } from '@uw/contracts';
 import { jdCategories } from '@uw/db/schema';
 import { holdableAreas } from '../areas.ts';
 import { pageOf, type Keyed, type SyncReader, type SyncSource } from '../source.ts';
@@ -10,13 +10,17 @@ type CategoryRow = typeof jdCategories.$inferSelect;
 const CODE = /^[0-9]{2}$/;
 
 function visibleCategories(reader: SyncReader): SQL | null {
-  const decades = holdableAreas(reader.actor, reader.at).map((area) => area.charAt(0));
+  const decades = holdableAreas(reader.actor, reader.at, reader.holds).map((area) =>
+    area.charAt(0),
+  );
   return decades.length === 0 ? null : inArray(sql`substr(${jdCategories.code}, 1, 1)`, decades);
 }
 
 function synced(row: CategoryRow): Keyed<'jd_categories'> {
+  const decade = row.code.charAt(0);
   return {
     key: row.code,
+    area: jdAreaSchema.parse(`${decade}0-${decade}9`),
     row: syncCategorySchema.parse({
       code: row.code,
       name: row.name,

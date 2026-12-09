@@ -1,13 +1,17 @@
 import {
+  SYNC_PROTOCOL,
+  decodeSyncCursor,
   refusalSchema,
   registerReplicaReplySchema,
   syncPullReplySchema,
+  type ReplicaPlatform,
   type SyncPullReply,
 } from '@uw/contracts';
 import { applyPull } from './apply.ts';
 import { postJson, type Answer } from './http.ts';
-import { replay } from './outbox.ts';
+import { replay, type ReplayReport } from './outbox.ts';
 import { purgeUnreadable } from './purge.ts';
+import { purgeLapsedHolds } from './holds.ts';
 import { eraseIfExpired } from './seal.ts';
 import { emptyMeta, type ReplicaMeta, type ReplicaStore } from './store.ts';
 
@@ -19,10 +23,12 @@ export type SyncDeps = {
   readonly fetch: typeof fetch;
   readonly store: ReplicaStore;
   readonly now: () => Date;
+  readonly platform: ReplicaPlatform;
   readonly label: string;
 };
 
-export type SyncOutcome = 'synced' | 'offline' | 'signed_out' | 'refused' | 'revoked';
+export type SyncOutcome =
+  'synced' | 'offline' | 'signed_out' | 'refused' | 'revoked' | 'update_needed';
 
 export type SyncReport = {
   readonly outcome: SyncOutcome;
@@ -44,10 +50,30 @@ function reasonOf(answer: Answer): string {
   return refusal.success ? refusal.data.reason : 'internal_error';
 }
 
+function protocolOf(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null) return undefined;
+  return new Map(Object.entries(body)).get('protocol');
+}
+
+function otherProtocol(answer: Answer): boolean {
+  if (answer.kind !== 'answered') return false;
+  const spoken = protocolOf(answer.body);
+  if (spoken !== undefined && spoken !== SYNC_PROTOCOL) return true;
+  if (answer.status >= 200 && answer.status < 300) return true;
+  return reasonOf(answer) === 'malformed_command';
+}
+
 function stopOf(deps: SyncDeps, run: Run, answer: Answer): Promise<Stop> | Stop {
   if (answer.kind === 'network') return { outcome: 'offline', reason: null };
   if (answer.kind === 'signed_out') return markSignedOut(deps, run);
+  if (otherProtocol(answer)) return { outcome: 'update_needed', reason: null };
   return { outcome: 'refused', reason: reasonOf(answer) };
+}
+
+function parsedIn<T extends { readonly protocol: number }>(
+  parsed: { success: true; data: T } | { success: false },
+): T | null {
+  return parsed.success && parsed.data.protocol === SYNC_PROTOCOL ? parsed.data : null;
 }
 
 async function markRevoked(deps: SyncDeps, run: Run): Promise<Stop> {
@@ -64,25 +90,32 @@ async function markSignedOut(deps: SyncDeps, run: Run): Promise<Stop> {
   return { outcome: 'signed_out', reason: null };
 }
 
+function readable(cursor: string | null): boolean {
+  return cursor !== null && decodeSyncCursor(cursor) !== null;
+}
+
 async function register(deps: SyncDeps, run: Run): Promise<Stop | null> {
-  if (run.meta.replicaId !== null && run.meta.cursor !== null) return null;
+  if (run.meta.replicaId !== null && readable(run.meta.cursor)) return null;
   if (run.meta.revoked) return { outcome: 'revoked', reason: null };
+  if (run.meta.cursor !== null) await deps.store.eraseRowsKeepOutbox();
   const answer = await postJson(deps.fetch, REGISTER_PATH, {
-    platform: 'browser',
+    protocol: SYNC_PROTOCOL,
+    platform: deps.platform,
     label: deps.label,
   });
-  const reply = registerReplicaReplySchema.safeParse(
-    answer.kind === 'answered' ? answer.body : null,
+  const reply = parsedIn(
+    registerReplicaReplySchema.safeParse(answer.kind === 'answered' ? answer.body : null),
   );
-  if (!reply.success) return stopOf(deps, run, answer);
+  if (reply === null) return stopOf(deps, run, answer);
   run.meta = {
     ...run.meta,
-    replicaId: reply.data.replicaId,
-    cursor: reply.data.cursor,
-    person: reply.data.person,
+    replicaId: reply.replicaId,
+    cursor: reply.cursor,
+    person: reply.person,
     held: [],
-    maxOfflineDays: reply.data.maxOfflineDays,
-    cacheDays: reply.data.cacheDays,
+    holds: [],
+    maxOfflineDays: reply.maxOfflineDays,
+    cacheDays: reply.cacheDays,
     signedOut: false,
     revoked: false,
     checkOwner: false,
@@ -92,11 +125,9 @@ async function register(deps: SyncDeps, run: Run): Promise<Stop | null> {
 }
 
 async function resync(deps: SyncDeps, run: Run, cursor: string): Promise<void> {
-  const outbox = await deps.store.listOutbox();
-  await deps.store.erase();
-  run.meta = { ...run.meta, cursor, held: [] };
+  await deps.store.eraseRowsKeepOutbox();
+  run.meta = { ...run.meta, cursor, held: [], holds: [] };
   await deps.store.putMeta(run.meta);
-  for (const entry of outbox) await deps.store.putOutbox(entry);
 }
 
 async function settleReply(deps: SyncDeps, run: Run, reply: SyncPullReply): Promise<Round> {
@@ -117,11 +148,14 @@ async function settleReply(deps: SyncDeps, run: Run, reply: SyncPullReply): Prom
 }
 
 async function pullRound(deps: SyncDeps, run: Run): Promise<Round> {
-  const request = { replicaId: run.meta.replicaId, cursor: run.meta.cursor, held: run.meta.held };
+  const { replicaId, cursor, held } = run.meta;
+  const request = { protocol: SYNC_PROTOCOL, replicaId, cursor, held };
   const answer = await postJson(deps.fetch, PULL_PATH, request);
   run.rounds += 1;
-  const reply = syncPullReplySchema.safeParse(answer.kind === 'answered' ? answer.body : null);
-  if (reply.success) return settleReply(deps, run, reply.data);
+  const reply = parsedIn(
+    syncPullReplySchema.safeParse(answer.kind === 'answered' ? answer.body : null),
+  );
+  if (reply !== null) return settleReply(deps, run, reply);
   if (answer.kind === 'answered' && reasonOf(answer) === 'not_permitted')
     return { kind: 'restart' };
   return stopOf(deps, run, answer);
@@ -152,6 +186,7 @@ async function pullAll(deps: SyncDeps, run: Run, until: number): Promise<Stop | 
 
 async function startRun(deps: SyncDeps): Promise<Run> {
   const erased = await eraseIfExpired(deps.store, deps.now());
+  await purgeLapsedHolds(deps.store, deps.now());
   const meta = (await deps.store.getMeta()) ?? { ...emptyMeta };
   return { meta, rounds: 0, erased, restarted: false };
 }
@@ -173,6 +208,11 @@ async function stoppedReport(deps: SyncDeps, run: Run, stop: Stop): Promise<Sync
   };
 }
 
+async function pullSent(deps: SyncDeps, run: Run, replayed: ReplayReport): Promise<Stop | null> {
+  if (replayed.stopped !== null || replayed.sent === 0) return null;
+  return pullAll(deps, run, run.rounds + MAX_ROUNDS);
+}
+
 export async function syncOnce(deps: SyncDeps): Promise<SyncReport> {
   const run = await startRun(deps);
   const stop = (await register(deps, run)) ?? (await pullAll(deps, run, MAX_ROUNDS));
@@ -185,14 +225,15 @@ export async function syncOnce(deps: SyncDeps): Promise<SyncReport> {
     },
   });
   if (replayed.stopped === 'signed_out') await markSignedOut(deps, run);
-  const outcome = replayed.stopped ?? 'synced';
+  const after = await pullSent(deps, run, replayed);
+  const counts = { sent: replayed.sent, held: replayed.held };
+  if (after !== null) return { ...(await stoppedReport(deps, run, after)), ...counts };
   return {
-    outcome,
+    outcome: replayed.stopped ?? 'synced',
     reason: null,
     rounds: run.rounds,
     erased: run.erased,
-    sent: replayed.sent,
-    held: replayed.held,
+    ...counts,
     waiting: replayed.waiting,
     syncedAt: run.meta.lastSyncedAt,
   };

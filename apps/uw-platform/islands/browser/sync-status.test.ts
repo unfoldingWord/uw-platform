@@ -104,6 +104,19 @@ describe('OF a copy whose owner is unknown waits for a connection', () => {
       'Someone signed in again. This copy is hidden until it syncs.',
     );
   });
+
+  it('says sync is not available when it is refused, and asks for an update on another protocol', () => {
+    const world = rig();
+    const [bar] = regions(world.document);
+    world.send({ type: 'sync-status', status: { kind: 'refused', reason: 'not_wired' } });
+    expect(bar?.querySelector('[data-sync-line]')?.textContent).toBe(
+      'Sync is not available: offline copies are not turned on for this platform.',
+    );
+    world.send({ type: 'sync-status', status: { kind: 'update_needed' } });
+    expect(bar?.querySelector('[data-sync-line]')?.textContent).toBe(
+      'This app needs an update to keep syncing.',
+    );
+  });
 });
 
 describe('OF the page asks the worker to sync', () => {

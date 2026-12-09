@@ -1,0 +1,47 @@
+{
+  "name": "@uw/offline-ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./command-core": "./command-core.ts",
+    "./label": "./label.ts",
+    "./offline-bodies": "./offline-bodies.ts",
+    "./offline-config": "./offline-config.ts",
+    "./offline-eligible": "./offline-eligible.ts",
+    "./offline-submit": "./offline-submit.ts",
+    "./status-core": "./status-core.ts",
+    "./status-words": "./status-words.ts",
+    "./sync-loop": "./sync-loop.ts",
+    "./screens/context": "./screens/context.ts",
+    "./screens/frame": "./screens/frame.ts",
+    "./screens/home": "./screens/home.tsx",
+    "./screens/paths": "./screens/paths.ts",
+    "./screens/registry": "./screens/registry.ts",
+    "./screens/render": "./screens/render.tsx",
+    "./testing/checks": "./testing/checks.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@uw/contracts": "workspace:*",
+    "@uw/core": "workspace:*",
+    "@uw/sync-client": "workspace:*",
+    "@uw/ui": "workspace:*",
+    "diff": "^9.0.0",
+    "hono": "^4.13.16",
+    "rehype-sanitize": "^6.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "axe-core": "^4.13.0",
+    "jsdom": "^30.1.1"
+  }
+}

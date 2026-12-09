@@ -91,6 +91,11 @@ class MemoryStore implements ReplicaStore {
     this.tables.clear();
     this.outbox.clear();
   }
+
+  async eraseRowsKeepOutbox(): Promise<void> {
+    this.meta = null;
+    this.tables.clear();
+  }
 }
 
 export function memoryStore(): ReplicaStore {
