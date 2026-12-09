@@ -1,4 +1,5 @@
 import { changeableHere } from '@uw/offline-ui/offline-eligible';
+import { mayHaveReachedServer } from '@uw/sync-client/outbox';
 import type { ReplicaStore } from '@uw/sync-client/store';
 import {
   categoryIn,
@@ -10,6 +11,7 @@ import {
   type EditDeps,
   type Saved,
 } from './edits.ts';
+import { queueAfter } from './follow-up.ts';
 import { baseOf, type Base, type LedgerPort } from './ledger.ts';
 import { renderFile, sameTop, type FileView, type ParsedFile } from './markdown.ts';
 import { areaOfPath, type PageFile } from './view.ts';
@@ -102,6 +104,9 @@ export async function saveChange(
   base: Base | null,
 ): Promise<Saved> {
   if (file.entry?.state === 'sending') return 'retry';
+  if (file.entry !== null && mayHaveReachedServer(file.entry)) {
+    return queueAfter(step.store, file.entry, change, step.deps);
+  }
   if (file.entry !== null) return replaceEntry(step.store, file.entry, change);
   if (base === null) return 'invalid';
   return queueEdit(step.store, file.id, { change, base }, step.deps);

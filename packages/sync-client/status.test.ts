@@ -16,6 +16,13 @@ const base = {
   updateNeeded: false,
 };
 
+function keptCountdown(): void {
+  const retention = { lastSyncedAt: '2026-11-10T09:00:00.000Z', maxOfflineDays: 30 };
+  const soon = { kind: 'erase_soon', daysLeft: 2 };
+  expect(syncStatus({ ...base, meta: null, retention })).toEqual(soon);
+  expect(syncStatus({ ...base, meta: { ...meta, lastSyncedAt: null }, retention })).toEqual(soon);
+}
+
 describe('the sync status line', () => {
   it('is up to date with the time of the last sync', () => {
     expect(syncStatus(base)).toEqual({ kind: 'up_to_date', at: '2026-12-08T09:00:00.000Z' });
@@ -47,6 +54,8 @@ describe('the sync status line', () => {
     const outbox = [entry(1, { state: 'held', held: { reason: 'conflict' } })];
     expect(syncStatus({ ...base, meta: old, outbox })).toEqual({ kind: 'erase_soon', daysLeft: 2 });
   });
+
+  it('counts down from the kept deadline when an update or a resync reset the meta', keptCountdown);
 
   it('says the copy is erased once it is past its offline age, even before a sync erases it', () => {
     const old = { ...meta, lastSyncedAt: '2026-11-01T09:00:00.000Z' };

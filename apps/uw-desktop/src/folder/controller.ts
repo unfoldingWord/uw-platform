@@ -2,8 +2,9 @@ import type { Outcome } from '../hold-request.ts';
 import type { FolderFacts } from '../screens/folder-section.tsx';
 import { DESKTOP_ENDPOINT } from '../screens/paths.ts';
 import type { EditDeps } from './edits.ts';
-import { removeFiles } from './fanout.ts';
+import { removeFiles, UNDELETED } from './fanout.ts';
 import { importFolder } from './import.ts';
+import { isTombstone } from './ledger.ts';
 import type { DesktopStore } from '../store/owned-files.ts';
 import { mirrorFolder } from './mirror.ts';
 import type { FolderBridge } from './port.ts';
@@ -49,7 +50,7 @@ export function remember(notes: string[], note: string): void {
 type State = { retry: string[]; readonly kept: Set<string>; readonly unpulled: Set<string> };
 
 function skipped(state: State, waiting: readonly string[]): Set<string> {
-  return new Set([...waiting, ...state.retry, ...state.kept]);
+  return new Set([...waiting, ...state.retry]);
 }
 
 function guarded(deps: FolderDeps, work: () => Promise<void>): Promise<void> {
@@ -83,15 +84,22 @@ async function chosen(deps: FolderDeps): Promise<boolean> {
   return (await deps.folder.current().catch(() => null)) !== null;
 }
 
+async function leaveBehind(deps: FolderDeps): Promise<void> {
+  const owned = await deps.store.listOwned();
+  await deps.store.dropOwned(owned.map((file) => file.path));
+  if (owned.some(isTombstone)) remember(deps.notes, UNDELETED);
+}
+
 async function choose(deps: FolderDeps, start: () => Promise<void>, path: string) {
   if (await chosen(deps)) return { text: 'Stop using the current folder first.' };
+  const before = await deps.folder.saved().catch(() => null);
   let folder: string;
   try {
     folder = await deps.folder.choose(path.trim());
   } catch (reason) {
     return { text: refusals.get(String(reason)) ?? 'That folder could not be used.' };
   }
-  await deps.store.dropOwned((await deps.store.listOwned()).map((file) => file.path));
+  if (folder !== before) await leaveBehind(deps);
   await start();
   return { text: `Your pages are kept as markdown files in ${folder}.`, redraw: true };
 }
@@ -118,7 +126,8 @@ async function mirrored(
   waiting: readonly string[],
   complete: boolean,
 ) {
-  const notes = await mirrorFolder(deps.store, deps.folder, skipped(state, waiting), complete);
+  const busy = skipped(state, waiting);
+  const notes = await mirrorFolder(deps.store, deps.folder, busy, complete, state.kept);
   for (const note of notes) remember(deps.notes, note);
 }
 

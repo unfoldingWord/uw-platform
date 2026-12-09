@@ -2,7 +2,7 @@ import type { DesktopStore } from '../store/owned-files.ts';
 import { isTombstone, ledgerPort, ownedFiles, ownsText, type LedgerPort } from './ledger.ts';
 import { renderFile } from './markdown.ts';
 import type { FolderPort } from './port.ts';
-import { folderPages, type PageFile } from './view.ts';
+import { folderPages, type FolderPages, type PageFile } from './view.ts';
 
 const droppedEdit = (path: string) =>
   `${path} had a change that was not sent, but its page is no longer kept on this computer, so the file was removed.`;
@@ -45,22 +45,42 @@ async function forgetAbsent(store: DesktopStore, port: LedgerPort, kept: Set<str
   for (const path of gone) port.owned.delete(path);
 }
 
+type Held = { readonly skipped: ReadonlySet<string>; readonly kept: ReadonlySet<string> };
+
+function pageGone(port: LedgerPort, pages: FolderPages, path: string): boolean {
+  const pageId = port.owned.get(path)?.pageId ?? null;
+  return pageId !== null && !pages.byId.has(pageId);
+}
+
+function droppable(
+  port: LedgerPort,
+  pages: FolderPages,
+  path: string,
+  held: Held,
+  complete: boolean,
+) {
+  if (pages.byPath.has(path) || held.skipped.has(path)) return false;
+  return !held.kept.has(path) || (complete && pageGone(port, pages, path));
+}
+
 export async function mirrorFolder(
   store: DesktopStore,
   folder: FolderPort,
   skipped: ReadonlySet<string>,
   complete = true,
+  kept: ReadonlySet<string> = new Set(),
 ): Promise<string[]> {
-  const { byPath } = await folderPages(store);
+  const pages = await folderPages(store);
   const port = ledgerPort(store, folder, await ownedFiles(store));
   const present = new Set(await port.list());
+  const held = { skipped, kept };
   const notes: string[] = [];
-  for (const [path, file] of byPath) {
-    if (!skipped.has(path)) await place(port, path, file, present.has(path));
+  for (const [path, file] of pages.byPath) {
+    if (!skipped.has(path) && !kept.has(path)) await place(port, path, file, present.has(path));
   }
   for (const path of present) {
-    if (!byPath.has(path) && !skipped.has(path)) await drop(port, path, complete, notes);
+    if (droppable(port, pages, path, held, complete)) await drop(port, path, complete, notes);
   }
-  await forgetAbsent(store, port, new Set([...present, ...byPath.keys()]));
+  await forgetAbsent(store, port, new Set([...present, ...pages.byPath.keys()]));
   return notes;
 }

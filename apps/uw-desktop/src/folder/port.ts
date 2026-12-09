@@ -11,6 +11,7 @@ export type FolderChanges = { readonly settled: string[]; readonly waiting: stri
 
 export type FolderBridge = FolderPort & {
   readonly current: () => Promise<string | null>;
+  readonly saved: () => Promise<string | null>;
   readonly choose: (path: string) => Promise<string>;
   readonly forget: () => Promise<void>;
   readonly changes: () => Promise<FolderChanges>;
@@ -20,11 +21,13 @@ type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unkno
 
 const paths = z.array(z.string());
 const changesSchema = z.strictObject({ settled: paths, waiting: paths });
+const currentSchema = z.strictObject({ path: z.string(), available: z.boolean() }).nullable();
 
 export function tauriFolder(invoke: Invoke): FolderBridge {
   const done = async (command: string, args: Record<string, unknown> = {}): Promise<void> => {
     await invoke(command, args);
   };
+  const folderState = async () => currentSchema.parse(await invoke('folder_current', {}));
   return {
     list: async () => paths.parse(await invoke('folder_list', {})),
     read: async (path) =>
@@ -34,11 +37,11 @@ export function tauriFolder(invoke: Invoke): FolderBridge {
         .parse(await invoke('folder_read', { path })),
     write: (path, text) => done('folder_write', { path, text }),
     remove: (path) => done('folder_remove', { path }),
-    current: async () =>
-      z
-        .string()
-        .nullable()
-        .parse(await invoke('folder_current', {})),
+    current: async () => {
+      const found = await folderState();
+      return found?.available === true ? found.path : null;
+    },
+    saved: async () => (await folderState())?.path ?? null,
     choose: async (path) => z.string().parse(await invoke('folder_choose', { path })),
     forget: () => done('folder_forget'),
     changes: async () => changesSchema.parse(await invoke('folder_changes', {})),

@@ -7,10 +7,13 @@ import {
   parseOutboxEntry,
   parseRow,
   replicaMetaSchema,
+  retentionOf,
+  retentionSchema,
   rowIndexes,
   type IndexedRow,
   type ReplicaMeta,
   type ReplicaStore,
+  type Retention,
   type RowIndex,
   type RowOf,
 } from './store.ts';
@@ -19,6 +22,7 @@ const VERSION = 1;
 const META = 'meta';
 const META_KEY = 'replica';
 const OWNER_KEY = 'owner';
+const RETENTION_KEY = 'retention';
 const OUTBOX = 'outbox';
 const rowStores: readonly string[] = syncTableSchema.options;
 
@@ -53,7 +57,14 @@ class IdbStore implements ReplicaStore {
   }
 
   async putMeta(meta: ReplicaMeta): Promise<void> {
-    await this.database.put(META, replicaMetaSchema.parse(meta), META_KEY);
+    const parsed = replicaMetaSchema.parse(meta);
+    const retention = retentionOf(parsed);
+    const transaction = this.database.transaction(META, 'readwrite');
+    await Promise.all([
+      transaction.store.put(parsed, META_KEY),
+      ...(retention === null ? [] : [transaction.store.put(retention, RETENTION_KEY)]),
+      transaction.done,
+    ]);
   }
 
   async putRows<T extends SyncTable>(table: T, rows: readonly RowOf<T>[]): Promise<void> {
@@ -113,6 +124,11 @@ class IdbStore implements ReplicaStore {
 
   async putOwner(personId: string): Promise<void> {
     await this.database.put(META, ownerSchema.parse(personId), OWNER_KEY);
+  }
+
+  async getRetention(): Promise<Retention | null> {
+    const found: unknown = await this.database.get(META, RETENTION_KEY);
+    return found === undefined ? null : retentionSchema.parse(found);
   }
 
   private async clear(names: readonly string[], keepOwner: boolean): Promise<void> {

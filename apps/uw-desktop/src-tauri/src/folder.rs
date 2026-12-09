@@ -80,8 +80,12 @@ pub fn choose(path: &str) -> Result<PathBuf, String> {
     Ok(root)
 }
 
+pub fn setting_root(setting: &Path) -> Option<PathBuf> {
+    Some(PathBuf::from(fs::read_to_string(setting).ok()?.trim()))
+}
+
 pub fn saved_setting(setting: &Path) -> Option<PathBuf> {
-    let root = PathBuf::from(fs::read_to_string(setting).ok()?.trim());
+    let root = setting_root(setting)?;
     root.join(MARKER).is_file().then_some(root)
 }
 

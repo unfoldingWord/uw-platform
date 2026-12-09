@@ -45,13 +45,20 @@ function pageIdOf(entry: OutboxEntry): string | null {
   return PAGE_COMMANDS.has(entry.command) && typeof value === 'string' ? value : null;
 }
 
-function latestEntries(entries: readonly OutboxEntry[]): Map<string, OutboxEntry> {
+function latestEntries(
+  entries: readonly OutboxEntry[],
+  only: (entry: OutboxEntry) => boolean = () => true,
+): Map<string, OutboxEntry> {
   const latest = new Map<string, OutboxEntry>();
   for (const entry of [...entries].sort(byRecordedAt)) {
     const pageId = pageIdOf(entry);
-    if (pageId !== null) latest.set(pageId, entry);
+    if (pageId !== null && only(entry)) latest.set(pageId, entry);
   }
   return latest;
+}
+
+function isUnsentCreate(entry: OutboxEntry): boolean {
+  return entry.command === 'create_page' && isUnsent(entry);
 }
 
 function rowFile(row: SyncPage, entry: OutboxEntry | null): PageFile {
@@ -74,11 +81,22 @@ function pageFile(row: SyncPage, entry: OutboxEntry | undefined): PageFile {
   return { ...rowFile(row, entry), version, title, bodyMd };
 }
 
-function draftFile(entry: OutboxEntry, held: ReadonlySet<string>): PageFile | null {
-  const body = createPageCommandSchema.safeParse(entry.body);
-  if (!body.success || !isUnsent(entry) || !held.has(body.data.jdArea)) return null;
+function laterText(entry: OutboxEntry): Pick<PageFile, 'title' | 'bodyMd' | 'entry'> | null {
+  const body = updatePageCommandSchema.safeParse(entry.body);
+  if (!body.success || !isUnsent(entry)) return null;
+  return { title: body.data.title, bodyMd: body.data.bodyMd, entry };
+}
+
+function draftFile(
+  create: OutboxEntry | undefined,
+  latest: OutboxEntry,
+  held: ReadonlySet<string>,
+): PageFile | null {
+  const body = createPageCommandSchema.safeParse(create?.body);
+  if (create === undefined || !body.success || !held.has(body.data.jdArea)) return null;
   const { pageId, jdArea, slug, title, frontmatter, bodyMd } = body.data;
-  return { id: pageId, area: jdArea, slug, version: null, title, frontmatter, bodyMd, entry };
+  const draft = { id: pageId, area: jdArea, slug, version: null, title, frontmatter, bodyMd };
+  return { ...draft, entry: create, ...(latest === create ? null : laterText(latest)) };
 }
 
 function kept(file: PageFile | null): file is PageFile {
@@ -86,13 +104,15 @@ function kept(file: PageFile | null): file is PageFile {
 }
 
 export async function folderPages(store: ReplicaStore): Promise<FolderPages> {
-  const latest = latestEntries(await store.listOutbox());
+  const outbox = await store.listOutbox();
+  const latest = latestEntries(outbox);
+  const creates = latestEntries(outbox, isUnsentCreate);
   const rows = (await store.listRows('pages')).filter((row) => row.collectionId === null);
   const files: (PageFile | null)[] = rows.map((row) => pageFile(row, latest.get(row.id)));
   const known = new Set(rows.map((row) => row.id));
   const held = heldAreas((await store.getMeta())?.held ?? []);
   for (const [pageId, entry] of latest) {
-    if (!known.has(pageId)) files.push(draftFile(entry, held));
+    if (!known.has(pageId)) files.push(draftFile(creates.get(pageId), entry, held));
   }
   const shown = files.filter(kept);
   return {

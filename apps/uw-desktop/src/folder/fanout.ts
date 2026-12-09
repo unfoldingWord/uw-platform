@@ -14,7 +14,7 @@ export type Fanout = {
   readonly purged: (ledger: FolderLedger, areas: readonly JdArea[]) => Promise<void>;
 };
 
-const UNDELETED =
+export const UNDELETED =
   'The files in your markdown folder could not all be deleted. Delete them by hand.';
 
 type Which = (file: OwnedFile) => boolean;
@@ -35,13 +35,19 @@ async function removeEach(folder: FolderBridge, ledger: FolderLedger, files: Own
   return failed.length === 0;
 }
 
-async function removeWhich(folder: FolderBridge, ledger: FolderLedger, which: Which) {
-  const files = (await ledger.listOwned()).filter(which);
-  if (files.length === 0) return true;
-  if ((await folder.current()) === null) {
+async function keepForLater(folder: FolderBridge, ledger: FolderLedger, files: OwnedFile[]) {
+  if ((await folder.saved()) === null) {
     await ledger.dropOwned(files.map((file) => file.path));
     return true;
   }
+  for (const file of files) await ledger.putOwned(tombstoneOf(file));
+  return false;
+}
+
+async function removeWhich(folder: FolderBridge, ledger: FolderLedger, which: Which) {
+  const files = (await ledger.listOwned()).filter(which);
+  if (files.length === 0) return true;
+  if ((await folder.current()) === null) return keepForLater(folder, ledger, files);
   return removeEach(folder, ledger, files);
 }
 
@@ -104,6 +110,7 @@ export function fannedOut(store: DesktopStore, fanout: Fanout): DesktopStore {
     deleteOutbox: (id) => store.deleteOutbox(id),
     getOwner: () => store.getOwner(),
     putOwner: (personId) => store.putOwner(personId),
+    getRetention: () => store.getRetention(),
     erase: async () => {
       try {
         await store.erase();

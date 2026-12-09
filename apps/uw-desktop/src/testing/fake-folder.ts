@@ -7,13 +7,14 @@ export type FakeFolder = FolderBridge & {
   readonly waiting: Set<string>;
   readonly unreadable: Set<string>;
   chosen: string | null;
+  away: boolean;
   broken: boolean;
   readonly edit: (path: string, text: string | null) => void;
 };
 
 function guard(folder: FakeFolder): void {
   if (folder.broken) throw 'write_failed';
-  if (folder.chosen === null) throw 'no_folder';
+  if (folder.chosen === null || folder.away) throw 'no_folder';
 }
 
 function drained(folder: FakeFolder): FolderChanges {
@@ -30,6 +31,7 @@ export function fakeFolder(chosen: string | null = null): FakeFolder {
     waiting: new Set(),
     unreadable: new Set(),
     chosen,
+    away: false,
     broken: false,
     edit: (path, text) => {
       if (text === null) folder.files.delete(path);
@@ -54,16 +56,19 @@ export function fakeFolder(chosen: string | null = null): FakeFolder {
       guard(folder);
       folder.files.delete(path);
     },
-    current: async () => folder.chosen,
+    current: async () => (folder.away ? null : folder.chosen),
+    saved: async () => folder.chosen,
     choose: async (path) => {
       if (!path.startsWith('/')) throw 'not_absolute';
       folder.chosen = path;
+      folder.away = false;
       return path;
     },
     forget: async () => {
       folder.chosen = null;
     },
-    changes: async () => (folder.chosen === null ? { settled: [], waiting: [] } : drained(folder)),
+    changes: async () =>
+      folder.chosen === null || folder.away ? { settled: [], waiting: [] } : drained(folder),
   };
   return folder;
 }

@@ -117,6 +117,7 @@ describe('OF the reconnect review acts on the outbox itself', () => {
       base: { kind: 'page_edit', pageId: idOf(1), version: 1, title: 'A', bodyMd: 'a' },
       state: 'held',
       held: { reason: 'conflict', theirs: { version: 2, title: 'B', bodyMd: 'b' } },
+      attempted: false,
     });
     await store.putRows('pages', [page(1, { version: 2, title: 'B', bodyMd: 'b' })]);
     await store.putOutbox(held);

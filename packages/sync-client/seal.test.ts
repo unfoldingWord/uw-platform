@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryStore } from './memory-store.ts';
+import { forgetReplica } from './owner.ts';
 import { eraseIfExpired, sealState } from './seal.ts';
 import { emptyMeta } from './store.ts';
 import { entry, page } from './testing/rows.ts';
@@ -48,5 +49,27 @@ describe('erasing a copy past its offline age', () => {
     await store.putRows('pages', [page(1)]);
     expect(await eraseIfExpired(store, day(29))).toBe(false);
     expect(await store.listRows('pages')).toHaveLength(1);
+  });
+});
+
+describe('erasing a copy whose replica was forgotten while its outbox was kept', () => {
+  async function forgotten() {
+    const store = memoryStore();
+    await store.putMeta(synced);
+    await store.putOutbox(entry(1));
+    await forgetReplica(store, synced);
+    return store;
+  }
+
+  it('still erases the kept outbox once the deadline of its last sync passes', async () => {
+    const store = await forgotten();
+    expect(await eraseIfExpired(store, day(31))).toBe(true);
+    expect(await store.listOutbox()).toEqual([]);
+  });
+
+  it('keeps the outbox while the deadline of its last sync has not passed', async () => {
+    const store = await forgotten();
+    expect(await eraseIfExpired(store, day(29))).toBe(false);
+    expect(await store.listOutbox()).toEqual([entry(1)]);
   });
 });

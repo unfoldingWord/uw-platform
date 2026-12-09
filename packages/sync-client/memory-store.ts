@@ -7,12 +7,14 @@ import {
   parseOutboxEntry,
   parseRow,
   replicaMetaSchema,
+  retentionOf,
   rowIndexes,
   rowKeyOf,
   type AnyRow,
   type IndexedRow,
   type ReplicaMeta,
   type ReplicaStore,
+  type Retention,
   type RowIndex,
   type RowOf,
 } from './store.ts';
@@ -20,6 +22,7 @@ import {
 class MemoryStore implements ReplicaStore {
   private meta: ReplicaMeta | null = null;
   private owner: string | null = null;
+  private retention: Retention | null = null;
   private readonly tables = new Map<SyncTable, Map<string, AnyRow>>();
   private readonly outbox = new Map<string, OutboxEntry>();
 
@@ -37,6 +40,7 @@ class MemoryStore implements ReplicaStore {
 
   async putMeta(meta: ReplicaMeta): Promise<void> {
     this.meta = replicaMetaSchema.parse(structuredClone(meta));
+    this.retention = retentionOf(this.meta) ?? this.retention;
   }
 
   async putRows<T extends SyncTable>(table: T, rows: readonly RowOf<T>[]): Promise<void> {
@@ -96,9 +100,14 @@ class MemoryStore implements ReplicaStore {
     this.owner = ownerSchema.parse(personId);
   }
 
+  async getRetention(): Promise<Retention | null> {
+    return this.retention === null ? null : { ...this.retention };
+  }
+
   async erase(): Promise<void> {
     this.meta = null;
     this.owner = null;
+    this.retention = null;
     this.tables.clear();
     this.outbox.clear();
   }

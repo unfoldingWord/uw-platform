@@ -413,6 +413,7 @@ describe('saving a chosen version of a page conflict', () => {
       ...edit('Plan', 'Mine'),
       state: 'held' as const,
       held: { reason: 'conflict', theirs: { version: 4, title: 'Plan', bodyMd: 'Theirs' } },
+      attempted: false,
     };
     await store.putOutbox(held);
     await resolvePageConflict(store, editId, { title: 'Plan', bodyMd: 'Both' });
@@ -435,6 +436,7 @@ describe('saving a chosen version of a page conflict', () => {
       ...edit('Plan', 'Mine'),
       state: 'held',
       held: { reason: 'conflict', theirs: { version: 4, title: 'Plan', bodyMd: 'Theirs' } },
+      attempted: false,
     });
     await resolvePageConflict(store, editId, { title: 'Plan', bodyMd: 'Both' });
     const { calls, report } = await replayed(store, acceptAll);

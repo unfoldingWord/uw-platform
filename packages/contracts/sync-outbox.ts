@@ -48,6 +48,8 @@ export const outboxEntrySchema = z
     recordedAt: instant,
     state: outboxStateSchema,
     held: heldSchema.nullable(),
+    attempted: z.boolean().optional(),
+    after: z.uuid().optional(),
   })
   .refine(namesItsRequestId, 'the body names the entry id as its requestId');
 

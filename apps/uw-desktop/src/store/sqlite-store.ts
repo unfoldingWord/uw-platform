@@ -8,11 +8,14 @@ import {
   parseOutboxEntry,
   parseRow,
   replicaMetaSchema,
+  retentionOf,
+  retentionSchema,
   rowIndexes,
   rowKeyOf,
   type IndexedRow,
   type ReplicaMeta,
   type ReplicaStore,
+  type Retention,
   type RowIndex,
   type RowOf,
 } from '@uw/sync-client/store';
@@ -23,6 +26,7 @@ import type { SqlPort, SqlStatement, SqlValue } from './sql-port.ts';
 const REPLICA = 'replica';
 const SCHEMA = 'schema';
 const OWNER = 'owner';
+const RETENTION = 'retention';
 
 const statement = (sql: string, params: readonly SqlValue[] = []): SqlStatement => ({
   sql,
@@ -44,6 +48,7 @@ const clearMeta = statement('DELETE FROM meta WHERE key = ?', [REPLICA]);
 const clearRows = statement('DELETE FROM replica_rows');
 const clearOutbox = statement('DELETE FROM outbox');
 const clearOwner = statement('DELETE FROM meta WHERE key = ?', [OWNER]);
+const clearRetention = statement('DELETE FROM meta WHERE key = ?', [RETENTION]);
 const TOMBSTONE =
   "UPDATE folder_files SET body = json_set(body, '$.version', NULL, '$.text', NULL, '$.next', NULL)";
 const tombstoneAll = statement(TOMBSTONE);
@@ -66,6 +71,17 @@ const values = z
   .transform((rows) => rows.map((row) => row.value));
 
 const personSchema = z.object({ person: z.object({ id: ownerSchema }) });
+
+function retentionKept(meta: Retention | null): SqlStatement[] {
+  return meta === null ? [] : [setMeta(RETENTION, JSON.stringify(retentionSchema.parse(meta)))];
+}
+
+const metaRetention = z.object(retentionSchema.shape);
+
+function retentionIn(text: string | undefined): Retention | null {
+  const found = metaRetention.safeParse(text === undefined ? null : parsedJson(text));
+  return found.success ? found.data : null;
+}
 
 const flagsSchema = z
   .object({ revoked: z.boolean().catch(false), signedOut: z.boolean().catch(false) })
@@ -126,7 +142,10 @@ class SqliteStore implements DesktopStore {
 
   async putMeta(meta: ReplicaMeta): Promise<void> {
     const parsed = replicaMetaSchema.parse(meta);
-    await this.port.batch([setMeta(REPLICA, JSON.stringify(parsed))]);
+    await this.port.batch([
+      setMeta(REPLICA, JSON.stringify(parsed)),
+      ...retentionKept(retentionOf(parsed)),
+    ]);
   }
 
   async putRows<T extends SyncTable>(table: T, rows: readonly RowOf<T>[]): Promise<void> {
@@ -214,8 +233,20 @@ class SqliteStore implements DesktopStore {
     await this.port.batch([setMeta(OWNER, ownerSchema.parse(personId))]);
   }
 
+  async getRetention(): Promise<Retention | null> {
+    const found = await metaValue(this.port, RETENTION);
+    return found === undefined ? null : retentionSchema.parse(parsedJson(found));
+  }
+
   async erase(): Promise<void> {
-    await this.port.batch([clearMeta, clearOwner, clearRows, clearOutbox, tombstoneAll]);
+    await this.port.batch([
+      clearMeta,
+      clearOwner,
+      clearRetention,
+      clearRows,
+      clearOutbox,
+      tombstoneAll,
+    ]);
     await scrub(this.port);
   }
 
@@ -263,7 +294,15 @@ async function upgrade(port: SqlPort, version: string): Promise<void> {
   const kept = keptMeta(meta, waiting);
   const restored = kept === null ? [] : [setMeta(REPLICA, JSON.stringify(kept))];
   const owner = await ownerKept(port, meta);
-  await port.batch([clearMeta, clearRows, setMeta(SCHEMA, version), ...owner, ...restored]);
+  const retention = retentionKept(retentionIn(meta));
+  await port.batch([
+    clearMeta,
+    clearRows,
+    setMeta(SCHEMA, version),
+    ...owner,
+    ...retention,
+    ...restored,
+  ]);
   await scrub(port);
 }
 

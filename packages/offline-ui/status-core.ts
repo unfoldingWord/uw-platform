@@ -14,6 +14,7 @@ export async function statusNow(
   const report = loop.report;
   return syncStatus({
     meta,
+    retention: await store.getRetention(),
     outbox,
     now,
     syncing: loop.syncing,

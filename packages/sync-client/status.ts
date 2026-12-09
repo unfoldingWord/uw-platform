@@ -1,7 +1,7 @@
 import type { OutboxEntry } from '@uw/contracts';
 import type { SyncReport } from './engine.ts';
-import { sealState } from './seal.ts';
-import type { ReplicaMeta } from './store.ts';
+import { clockFrom, sealState } from './seal.ts';
+import type { ReplicaMeta, Retention } from './store.ts';
 
 export const refusedReasons = ['not_wired', 'pending_approval', 'not_permitted'] as const;
 
@@ -23,6 +23,7 @@ export type SyncStatus =
 
 export type StatusInput = {
   readonly meta: ReplicaMeta | null;
+  readonly retention?: Retention | null;
   readonly outbox: readonly OutboxEntry[];
   readonly now: Date;
   readonly syncing: boolean;
@@ -68,10 +69,12 @@ function stopped(input: StatusInput): SyncStatus | null {
 
 function alarm(input: StatusInput): SyncStatus | null {
   const stop = stopped(input);
-  if (stop !== null || input.meta === null) return stop;
-  if (input.meta.checkOwner) return { kind: 'check_owner' };
-  if (input.meta.signedOut) return { kind: 'sign_in' };
-  const seal = sealState(input.meta, input.now);
+  if (stop !== null) return stop;
+  if (input.meta?.checkOwner === true) return { kind: 'check_owner' };
+  if (input.meta?.signedOut === true) return { kind: 'sign_in' };
+  const clock = clockFrom(input.meta, input.retention ?? null);
+  if (clock === null) return null;
+  const seal = sealState(clock, input.now);
   if (seal.kind === 'erase') return { kind: 'erased' };
   return seal.kind === 'warn' ? { kind: 'erase_soon', daysLeft: seal.daysLeft } : null;
 }

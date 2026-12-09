@@ -2,15 +2,31 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use serde::Serialize;
 use tauri::{State, Webview};
 
-use crate::folder::{Folder, choose, save_setting, saved_setting};
+use crate::folder::{Folder, MARKER, choose, save_setting, saved_setting, setting_root};
 use crate::shell::{Shell, ensure_local};
 use crate::watch::{Changes, FolderWatch, QUIET, watch};
 
 struct Open {
     folder: Folder,
     watch: FolderWatch,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Current {
+    pub path: String,
+    pub available: bool,
+}
+
+impl Current {
+    pub fn at(path: &str, available: bool) -> Self {
+        Self {
+            path: path.to_owned(),
+            available,
+        }
+    }
 }
 
 pub struct FolderSlot {
@@ -44,6 +60,12 @@ impl FolderSlot {
         work: impl FnOnce(&mut Option<Open>) -> Result<T, String>,
     ) -> Result<T, String> {
         let mut open = self.open.lock().map_err(|_| "busy".to_owned())?;
+        if open
+            .as_ref()
+            .is_some_and(|open| !open.folder.root().join(MARKER).is_file())
+        {
+            *open = None;
+        }
         work(&mut open)
     }
 
@@ -54,11 +76,13 @@ impl FolderSlot {
         })
     }
 
-    pub fn current(&self) -> Result<Option<String>, String> {
+    pub fn current(&self) -> Result<Option<Current>, String> {
         self.with(|open| {
-            Ok(open
-                .as_ref()
-                .map(|open| open.folder.root().to_string_lossy().into_owned()))
+            Ok(match open {
+                Some(open) => Some(Current::at(&open.folder.root().to_string_lossy(), true)),
+                None => setting_root(&self.setting)
+                    .map(|root| Current::at(&root.to_string_lossy(), false)),
+            })
         })
     }
 
@@ -97,7 +121,7 @@ impl FolderSlot {
 pub async fn folder_current(
     webview: Webview,
     shell: State<'_, Shell>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<Current>, String> {
     ensure_local(&webview)?;
     shell.folder.current()
 }

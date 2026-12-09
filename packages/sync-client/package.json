@@ -18,6 +18,7 @@
     "./status": "./status.ts",
     "./store": "./store.ts",
     "./testing/rows": "./testing/rows.ts",
+    "./testing/server": "./testing/server.ts",
     "./testing/owner": "./testing/owner.ts",
     "./testing/store-contract": "./testing/store-contract.ts"
   },

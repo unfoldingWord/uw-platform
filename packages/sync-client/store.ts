@@ -116,6 +116,18 @@ export const emptyMeta: ReplicaMeta = {
 
 export const ownerSchema = z.uuid();
 
+export const retentionSchema = z.strictObject({
+  lastSyncedAt: z.iso.datetime(),
+  maxOfflineDays: replicaMetaSchema.shape.maxOfflineDays,
+});
+
+export type Retention = z.infer<typeof retentionSchema>;
+
+export function retentionOf(meta: ReplicaMeta): Retention | null {
+  const { lastSyncedAt, maxOfflineDays } = meta;
+  return lastSyncedAt === null ? null : { lastSyncedAt, maxOfflineDays };
+}
+
 export function parseOutboxEntry(value: unknown): OutboxEntry {
   return outboxEntrySchema.parse(value);
 }
@@ -141,6 +153,7 @@ export interface ReplicaStore {
   deleteOutbox(id: string): Promise<void>;
   getOwner(): Promise<string | null>;
   putOwner(personId: string): Promise<void>;
+  getRetention(): Promise<Retention | null>;
   erase(): Promise<void>;
   eraseRowsKeepOutbox(): Promise<void>;
 }

@@ -21,6 +21,7 @@ export type Recording = {
   readonly body: Body;
   readonly base: OutboxBase;
   readonly recordedAt: string;
+  readonly after?: string;
 };
 
 export type ReplayDeps = {
@@ -55,9 +56,14 @@ export async function recordCommand(
     ...recording,
     state: 'waiting',
     held: null,
+    attempted: false,
   };
   await store.putOutbox(entry);
   return entry;
+}
+
+export function mayHaveReachedServer(entry: OutboxEntry): boolean {
+  return entry.attempted !== false || entry.state === 'sending';
 }
 
 async function pageBase(
@@ -123,6 +129,7 @@ async function sendOnce(deps: ReplayDeps, entry: OutboxEntry, body: unknown): Pr
 async function attempt(deps: ReplayDeps, entry: OutboxEntry, refreshed: boolean): Promise<Sent> {
   const plan = await planOf(deps.store, entry);
   if (plan.kind === 'hold') return { held: plan.held };
+  await deps.store.putOutbox({ ...entry, state: 'sending', attempted: true });
   const sent = await sendOnce(deps, entry, plan.body);
   if (sent !== 'stale') return sent;
   if (refreshed) return { held: { reason: 'stale_version' } };
@@ -155,7 +162,7 @@ export async function replay(deps: ReplayDeps): Promise<ReplayReport> {
   for (const entry of due) {
     await deps.store.putOutbox({ ...entry, state: 'sending' });
     const outcome = await attempt(deps, entry, false);
-    await settle(deps.store, entry, outcome);
+    await settle(deps.store, (await deps.store.getOutbox(entry.id)) ?? entry, outcome);
     if (outcome === 'offline' || outcome === 'signed_out' || outcome === 'stale') {
       stopped = outcome === 'signed_out' ? 'signed_out' : 'offline';
       break;
@@ -198,6 +205,12 @@ export function retryEntry(store: ReplicaStore, id: string): Promise<OutboxEntry
 
 type Chosen = { readonly title: string; readonly bodyMd: string };
 
+function unlinked(entry: OutboxEntry): OutboxEntry {
+  const copy = { ...entry };
+  delete copy.after;
+  return copy;
+}
+
 function resolved(entry: OutboxEntry, row: SyncPage | null, chosen: Chosen): OutboxEntry {
   const theirs = entry.held?.theirs;
   if (entry.base.kind !== 'page_edit' || theirs === undefined || !('version' in theirs)) {
@@ -205,7 +218,7 @@ function resolved(entry: OutboxEntry, row: SyncPage | null, chosen: Chosen): Out
   }
   if (row === null) return entry;
   return {
-    ...entry,
+    ...unlinked(entry),
     body: {
       ...entry.body,
       expectedVersion: theirs.version,
@@ -221,6 +234,23 @@ function resolved(entry: OutboxEntry, row: SyncPage | null, chosen: Chosen): Out
   };
 }
 
+async function requeued(
+  store: ReplicaStore,
+  entry: OutboxEntry,
+  changed: OutboxEntry,
+): Promise<OutboxEntry> {
+  const requestId = crypto.randomUUID();
+  const next: OutboxEntry = {
+    ...changed,
+    id: requestId,
+    body: { ...changed.body, requestId },
+    attempted: false,
+  };
+  await store.putOutbox({ ...entry, state: 'discarded', held: null });
+  await store.putOutbox(next);
+  return next;
+}
+
 export async function resolvePageConflict(
   store: ReplicaStore,
   id: string,
@@ -231,6 +261,9 @@ export async function resolvePageConflict(
   const row =
     entry.base.kind === 'page_edit' ? await store.getRow('pages', entry.base.pageId) : null;
   const changed = resolved(entry, row, chosen);
-  await store.putOutbox(changed);
-  return changed;
+  if (changed === entry || !mayHaveReachedServer(entry)) {
+    await store.putOutbox(changed);
+    return changed;
+  }
+  return requeued(store, entry, changed);
 }

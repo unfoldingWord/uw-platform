@@ -179,6 +179,17 @@ function eraseContract(open: OpenStore): void {
     expect(await store.getOwner()).toBeNull();
   });
 
+  it('keeps the deadline of the last sync with the outbox, and forgets it only on erase', async () => {
+    const store = await filled(open);
+    const deadline = { lastSyncedAt: contractMeta.lastSyncedAt, maxOfflineDays: 30 };
+    expect(await store.getRetention()).toEqual(deadline);
+    await store.eraseRowsKeepOutbox();
+    await store.putMeta(emptyMeta);
+    expect(await store.getRetention()).toEqual(deadline);
+    await store.erase();
+    expect(await store.getRetention()).toBeNull();
+  });
+
   it('refuses an owner that is not a person id', async () => {
     const store = await open();
     await expect(store.putOwner('someone')).rejects.toThrow();

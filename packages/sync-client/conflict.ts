@@ -48,7 +48,7 @@ function pageConflict(base: PageBase, row: SyncPage, mineBody: string): OutboxHe
 }
 
 function planPage(entry: OutboxEntry, base: PageBase, row: SyncPage | null): Plan {
-  if (row === null || row.version === base.version) return { kind: 'send', body: entry.body };
+  if (row === null || row.version <= base.version) return { kind: 'send', body: entry.body };
   const title = textIn(entry.body, 'title', base.title);
   const bodyMd = textIn(entry.body, 'bodyMd', base.bodyMd);
   if (clashes(base.title, title, row.title) || clashes(base.bodyMd, bodyMd, row.bodyMd)) {
@@ -81,7 +81,19 @@ function planTask(entry: OutboxEntry, base: TaskBase, row: SyncTask | null): Pla
   };
 }
 
-export async function planOf(store: ReplicaStore, entry: OutboxEntry): Promise<Plan> {
+async function assumed(store: ReplicaStore, entry: OutboxEntry): Promise<OutboxEntry> {
+  if (entry.after === undefined) return entry;
+  const earlier = await store.getOutbox(entry.after);
+  if (earlier === null || earlier.state === 'sent' || earlier.command !== 'update_page') {
+    return entry;
+  }
+  const before = (await assumed(store, earlier)).base;
+  if (before.kind !== 'page_edit') return entry;
+  return { ...entry, base: before, body: { ...entry.body, expectedVersion: before.version } };
+}
+
+export async function planOf(store: ReplicaStore, recorded: OutboxEntry): Promise<Plan> {
+  const entry = await assumed(store, recorded);
   const base = entry.base;
   if (base.kind === 'page_edit') {
     return planPage(entry, base, await store.getRow('pages', base.pageId));

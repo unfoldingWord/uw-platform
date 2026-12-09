@@ -8,6 +8,7 @@ import {
 } from '@uw/contracts';
 import { queueCommand, type PageSeen, type QueueTarget } from '@uw/offline-ui/command-core';
 import { mayKeepOffline } from '@uw/offline-ui/offline-eligible';
+import { mayHaveReachedServer } from '@uw/sync-client/outbox';
 import type { ReplicaStore } from '@uw/sync-client/store';
 import type { Base } from './ledger.ts';
 
@@ -73,7 +74,7 @@ export async function replaceEntry(
   if (!schema.safeParse(body).success) return 'invalid';
   if (!(await mayKeepOffline(store, entry.command, body))) return 'needs_connection';
   const current = await store.getOutbox(entry.id);
-  if (current?.state !== 'waiting') return 'retry';
+  if (current?.state !== 'waiting' || mayHaveReachedServer(current)) return 'retry';
   await store.putOutbox({ ...current, body });
   return 'queued';
 }
