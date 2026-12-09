@@ -1,0 +1,11 @@
+{
+  "command": "set_timer",
+  "requestId": "00000000-0000-4000-8000-0000000000aa",
+  "persona": "agent:country-brief",
+  "cadence": {
+    "every": "day",
+    "at": "03:00"
+  },
+  "title": "Country brief {date}",
+  "inputPageId": null
+}

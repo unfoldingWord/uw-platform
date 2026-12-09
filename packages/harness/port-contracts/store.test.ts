@@ -30,6 +30,7 @@ const refusingTransaction: StoreTransaction = {
   assistantBudgets: untouched(),
   assistantAccounts: untouched(),
   assistantProposals: untouched(),
+  harnessTimers: untouched(),
 };
 
 const lockRefused: Store = {

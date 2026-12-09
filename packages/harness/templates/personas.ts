@@ -211,6 +211,46 @@ const iterate: PersonaFixture = {
   bodyMd: skill('iterate', 'Iterate tunes a product from its measurements.', iterateSections),
 };
 
+const TIMED_TOOLSET = [
+  'search_pages',
+  'read_page',
+  'write_page',
+  'resolve_context',
+  'read_collection',
+  'read_view',
+  'create_row',
+  'set_property',
+  'poll_queue',
+  'claim_item',
+  'submit_to_gate',
+  'record_run_step',
+] as const satisfies readonly VerbName[];
+
+const timedSections = [
+  '## Read',
+  'Read the item with `resolve_context`, and the page linked to it when there is one. That page holds the inputs for this firing.',
+  '',
+  '## Do the task',
+  'Replace this section with the one task this persona does each time its timer fires: what it reads, what it decides and where it writes the result.',
+  '',
+  '## Submit',
+  'Write your result with the tools you hold, then call `submit_to_gate`. The item closes and the next firing adds a new one.',
+];
+
+const timedTask: PersonaFixture = {
+  slug: 'timed-task',
+  title: 'Timed Task',
+  toolset: TIMED_TOOLSET,
+  run_shape: 'workflow-run',
+  engine: 'openrouter-messages',
+  model: 'z-ai/glm-5.3-flash',
+  provider: 'fireworks',
+  capability: 'iterate',
+  approveAt: null,
+  budget,
+  bodyMd: skill('timed-task', 'Timed Task does one task each time its timer fires.', timedSections),
+};
+
 const intakeSections = [
   '## Read',
   'Read the item with `resolve_context`: the decisions and policies that bind it, the learnings, the stage instructions, the ledger the item already has and the form a ledger takes.',
@@ -281,6 +321,7 @@ export const templatePersonas: Readonly<Record<TemplateKey, readonly PersonaFixt
   software: [builder, builderHosted, reviewer, reviewerCodex],
   bml: [iterate],
   'check-only': [reviewer, reviewerCodex],
+  timed: [timedTask],
 };
 
 const byTemplate: ReadonlyMap<TemplateKey, readonly PersonaFixture[]> = new Map(

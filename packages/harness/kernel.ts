@@ -15,6 +15,7 @@ import { createKernelReads, type KernelReads } from './reads/index.ts';
 import { createBreakerCommands, type BreakerCommands } from './runs/breaker.ts';
 import { createRunCommands, type RunCommands } from './runs/commands.ts';
 import { createStageCommands, type StageCommands } from './stages/commands.ts';
+import { createTimerCommands, type TimerCommands } from './timers/commands.ts';
 import { templateProperty } from './template-property.ts';
 import { createViewReads, type ViewReads } from './views/index.ts';
 import { walk, type WalkPath, type WalkStage } from './walk.ts';
@@ -37,6 +38,7 @@ export type Kernel = {
   readonly gates: GateCommands;
   readonly measurements: MeasurementCommands;
   readonly runs: RunCommands;
+  readonly timers: TimerCommands;
   readonly breaker: BreakerCommands;
   readonly alarms: AlarmCommands;
   readonly assistants: AssistantCommands;
@@ -71,6 +73,7 @@ export function createKernel(ports: Ports, settings: KernelSettings = unsetKerne
     gates: createGateCommands(live),
     measurements: createMeasurementCommands(live),
     runs: createRunCommands(live),
+    timers: createTimerCommands(live),
     breaker: createBreakerCommands(live),
     alarms: createAlarmCommands(live),
     assistants: createAssistantCommands(live, settings),

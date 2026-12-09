@@ -4,6 +4,7 @@ import type { PageFacts, Store, StoreTransaction } from '../ports.ts';
 import { awaitBlocked, type LockWaiters } from './lock-wait.ts';
 import { describeDelegatedDecisions } from './store-delegated-decisions.ts';
 import { describeDelegations } from './store-delegations.ts';
+import { describeTimers } from './store-timers.ts';
 import { describeEvents } from './store-events.ts';
 import { describeHarnessRepositories } from './store-harnesses.ts';
 import { describeItemIssues } from './store-items-issue.ts';
@@ -451,6 +452,7 @@ export function describeStoreGateways(
     describePages(subject);
     describeEvents(subject);
     describeDelegations(subject);
+    describeTimers(subject);
     describeGateDecisions(subject);
     describeDelegatedDecisions(subject);
     if (concurrentConnections) describeItemLock(subject);

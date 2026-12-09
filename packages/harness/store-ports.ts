@@ -41,10 +41,12 @@ import type {
 
 import type { AssistantAccountsGateway } from './store-ports-accounts.ts';
 import type { AssistantProposalsGateway } from './store-ports-proposals.ts';
+import type { TimersGateway } from './store-ports-timers.ts';
 
 export type * from './store-ports-assistants.ts';
 export type * from './store-ports-accounts.ts';
 export type * from './store-ports-proposals.ts';
+export type * from './store-ports-timers.ts';
 
 type DataSourceKind = EventEvidence['measurement_recorded']['source'];
 
@@ -462,4 +464,5 @@ export type StoreTransaction = {
   readonly assistantBudgets: AssistantBudgetsGateway;
   readonly assistantAccounts: AssistantAccountsGateway;
   readonly assistantProposals: AssistantProposalsGateway;
+  readonly harnessTimers: TimersGateway;
 };

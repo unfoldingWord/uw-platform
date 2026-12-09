@@ -149,6 +149,21 @@ const revealGrant: Shape = (given) => ({
   minutes: Number(given.get('minutes')),
 });
 
+function cadenceOf(given: ReadonlyMap<string, string>): Record<string, unknown> {
+  const every = given.get('every');
+  const at = given.get('at');
+  if (every === 'week') return { every, weekday: Number(given.get('weekday')), at };
+  if (every === 'month') return { every, day: Number(given.get('day')), at };
+  return { every, at };
+}
+
+const timer: Shape = (given) => ({
+  persona: given.get('persona'),
+  cadence: cadenceOf(given),
+  title: given.get('title'),
+  inputPageId: optional(given.get('inputPageId')),
+});
+
 const grantOnly: Shape = (given) => ({ grantId: given.get('grantId') });
 
 const switched =
@@ -210,6 +225,8 @@ const shapes: ReadonlyMap<string, Shape> = new Map<string, Shape>([
     (given) => ({ itemId: given.get('itemId'), beforeItemId: optional(given.get('beforeItemId')) }),
   ],
   ['schedule_regular_tweak', grant],
+  ['set_timer', timer],
+  ['clear_timer', (given) => ({ persona: given.get('persona') })],
   ['revoke_delegation', (given) => ({ delegationId: given.get('delegationId') })],
   ['grant_role', roleGrant],
   ['revoke_role', (given) => ({ grantId: given.get('grantId') })],

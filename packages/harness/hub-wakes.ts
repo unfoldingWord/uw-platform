@@ -49,6 +49,7 @@ function tracking(tx: StoreTransaction, appended: HarnessEvent[]): StoreTransact
     assistantBudgets: tx.assistantBudgets,
     assistantAccounts: tx.assistantAccounts,
     assistantProposals: tx.assistantProposals,
+    harnessTimers: tx.harnessTimers,
   };
   originals.set(tracked, tx);
   return tracked;
