@@ -210,4 +210,25 @@ describe('the lane passes axe-core', () => {
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
     window.close();
   });
+
+  it('a lane holding cards but no work in progress does not say it is empty', async () => {
+    const document = await dom(
+      jsx(Lane, {
+        stageKey: 'backlog',
+        title: 'Backlog',
+        count: 0,
+        wipLimit: 3,
+        empty: false,
+        children: card('one'),
+      }),
+    );
+    expect(found(document.querySelector('section')).textContent).not.toContain('No items');
+  });
+
+  it('a lane keeps its hidden count inside itself, so a phone screen does not scroll sideways', async () => {
+    const document = await dom(
+      jsx(Lane, { stageKey: 'build', title: 'Build', count: 1, wipLimit: 3 }),
+    );
+    expect(found(document.querySelector('section')).getAttribute('class')).toContain('relative');
+  });
 });

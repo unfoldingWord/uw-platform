@@ -93,12 +93,14 @@ function NewRow(props: {
 }) {
   if (props.areas.length === 0) return null;
   const id = domId('new-row', props.scene.stored.definition.key);
+  const label = props.scene.stored.definition.rowSource === 'tasks' ? 'New task' : 'New row';
+  const variant = listsTasks(props.scene) ? 'secondary' : 'primary';
   return (
     <>
-      <Button variant="primary" icon="plus" attrs={{ popovertarget: id }}>
-        New row
+      <Button variant={variant} icon="plus" attrs={{ popovertarget: id }}>
+        {label}
       </Button>
-      <Popover id={id} label="New row" role="dialog" wide>
+      <Popover id={id} label={label} role="dialog" wide>
         <div class="flex flex-col gap-3 p-3">
           <p class="m-0 text-sm text-text-3">Created in the area you choose</p>
           <NewRowForm {...props} />
@@ -113,7 +115,7 @@ function Body(props: { readonly scene: CollectionScene }) {
   if (scene.view === null) {
     return (
       <EmptyState
-        title="This collection has no saved view yet."
+        title="This collection has no saved view yet"
         text="Save a view under Properties to see its rows here."
       />
     );
@@ -121,7 +123,7 @@ function Body(props: { readonly scene: CollectionScene }) {
   if (scene.refusal !== null || scene.layout === null) {
     return (
       <EmptyState
-        title={`This view cannot be shown to you: ${reasonText(scene.refusal ?? 'not_permitted').toLowerCase()}.`}
+        title={`This view cannot be shown to you: ${reasonText(scene.refusal ?? 'not_permitted').toLowerCase()}`}
       />
     );
   }

@@ -153,7 +153,7 @@ function Rows(props: {
 }
 
 function Owned(props: { readonly pages: readonly PageSummary[] }) {
-  if (props.pages.length === 0) return <EmptyState title="None that you can read." />;
+  if (props.pages.length === 0) return <EmptyState title="None that you can read" />;
   return (
     <RowList label="Pages they own">
       {props.pages.map((page) => (

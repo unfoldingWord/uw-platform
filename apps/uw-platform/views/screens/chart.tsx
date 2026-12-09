@@ -45,7 +45,7 @@ async function pickWorkflow(c: Context<AppEnv>, screen: ScreenKernel, chart: Sta
     <OverviewShape head={{ eyebrow: pageNames.charts, title: chart.name, lede: chart.lede }}>
       <Section title="Choose a workflow" flush>
         {rows.length === 0 ? (
-          <EmptyState title="No workflow to chart." text="A workflow you may read appears here." />
+          <EmptyState title="No workflow to chart" text="A workflow you may read appears here." />
         ) : (
           <Table
             caption="Workflows you may read"

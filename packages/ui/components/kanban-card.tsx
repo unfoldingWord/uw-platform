@@ -65,14 +65,35 @@ function Foot(props: { readonly foot: readonly CardFoot[] }) {
 
 export type ShownFact = { readonly label: string; readonly value: Child };
 
+const roomyFact = 'grid min-w-0 grid-cols-fact gap-x-4';
+const stacked = 'lg:flex lg:flex-col lg:gap-1';
+const roomyValue = 'm-0 flex min-w-0 flex-col items-start gap-1 break-words text-sm text-text';
+
 export function FactList(props: {
   readonly facts: readonly ShownFact[];
   readonly roomy?: boolean;
+  readonly wide?: boolean;
 }) {
   if (props.facts.length === 0) return null;
-  const size = props.roomy === true ? 'gap-x-4 gap-y-3 text-sm' : 'gap-x-3 gap-y-1 text-xs';
+  if (props.roomy === true) {
+    const row = props.wide === true ? roomyFact : `${roomyFact} ${stacked}`;
+    const label =
+      props.wide === true
+        ? 'text-sm text-text-3'
+        : 'text-sm text-text-3 lg:text-xs lg:font-semibold';
+    return (
+      <dl class="m-0 flex flex-col gap-3">
+        {props.facts.map((fact) => (
+          <div class={row}>
+            <dt class={label}>{fact.label}</dt>
+            <dd class={roomyValue}>{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
   return (
-    <dl class={`m-0 grid grid-cols-label ${size}`}>
+    <dl class="m-0 grid grid-cols-label gap-x-3 gap-y-1 text-xs">
       {props.facts.map((fact) => (
         <>
           <dt class="text-text-3">{fact.label}</dt>

@@ -2,7 +2,7 @@ import { jsx } from 'hono/jsx';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import { buttonClass } from './button.tsx';
-import { CommandForm } from './command-form.tsx';
+import { CommandForm, PlatformCommandForm } from './command-form.tsx';
 import { domId } from './text.ts';
 
 async function documentOf(element: ReturnType<typeof jsx>): Promise<Document> {
@@ -37,5 +37,18 @@ describe('the command form', () => {
       jsx(CommandForm, { harnessId: 'h1', command: 'enqueue', children: '' }),
     );
     expect(document.querySelector('form')?.id).toBe(domId('form', 'enqueue', 'h1'));
+  });
+
+  it('a stacked platform form puts one field per row and its outcome under the actions', async () => {
+    const markup = await jsx(PlatformCommandForm, {
+      endpoint: '/x',
+      command: 'create',
+      scope: 's',
+      stacked: true,
+      children: jsx('input', { name: 'title' }),
+    }).toString();
+    const form = new JSDOM(markup).window.document.querySelector('form');
+    expect(form?.getAttribute('class')).toContain('flex-col');
+    expect(form?.querySelector('[data-outcome]')?.getAttribute('class')).toContain('self-end');
   });
 });

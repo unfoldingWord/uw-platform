@@ -4,7 +4,7 @@ import { FactList, type ShownFact } from '@uw/ui/components/kanban-card.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { valueOf } from '../../collections/display.ts';
 import { currentChoices, merged } from './cell-picker.tsx';
-import { CellValue } from './collection-cells.tsx';
+import { CellValue, isEmptyValue } from './collection-cells.tsx';
 import { EditInPlace, PropertyEditor } from './collection-edit.tsx';
 import { collectionRowPath } from './paths.ts';
 import { RelationFinder, SearchAll } from './relation-picker.tsx';
@@ -89,13 +89,7 @@ function present(scene: TaskScene, keys: readonly string[]): readonly PropertyDe
 }
 
 function filled(scene: TaskScene, property: PropertyDefinition): boolean {
-  const value = valueOf(scene.row, property.key);
-  return !(
-    value === null ||
-    value === undefined ||
-    value === '' ||
-    (Array.isArray(value) && value.length === 0)
-  );
+  return !isEmptyValue(valueOf(scene.row, property.key));
 }
 
 export function TaskProperties(props: {
@@ -117,6 +111,8 @@ export function TaskHistory(props: { readonly scene: TaskScene }) {
   return (
     <Section title="History" tight>
       <FactList
+        roomy
+        wide
         facts={shown.map((property) => ({
           label: property.name,
           value: (

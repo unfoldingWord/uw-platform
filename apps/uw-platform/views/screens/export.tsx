@@ -80,7 +80,13 @@ export async function exportScreen(c: Context<AppEnv>): Promise<Response> {
   return renderScreen(
     c,
     spec,
-    <FormShape head={{ eyebrow: EYEBROW, title: found.title, lede: found.reference }}>
+    <FormShape
+      head={{
+        eyebrow: EYEBROW,
+        title: found.title,
+        lede: found.reference === found.title ? undefined : found.reference,
+      }}
+    >
       <Section title="Status">
         <Status found={found} />
       </Section>

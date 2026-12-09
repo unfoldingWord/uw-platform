@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { jsx } from 'hono/jsx';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { KanbanCard } from './kanban-card.tsx';
+import { FactList, KanbanCard } from './kanban-card.tsx';
 
 async function dom(element: ReturnType<typeof jsx>): Promise<Document> {
   const markup = await element.toString();
@@ -100,5 +100,30 @@ describe('the kanban card passes axe-core', () => {
     );
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
     window.close();
+  });
+});
+
+describe('the roomy fact list', () => {
+  it('sets every label in one fixed column, so the values line up across groups', async () => {
+    const document = await dom(
+      jsx(FactList, { roomy: true, facts: [{ label: 'Owner', value: 'Ana' }] }),
+    );
+    expect(document.querySelector('dl > div')?.getAttribute('class')).toContain('grid-cols-fact');
+  });
+
+  it('puts each label above its value in a narrow desktop rail, so values keep the full width', async () => {
+    const document = await dom(
+      jsx(FactList, { roomy: true, facts: [{ label: 'Owner', value: 'Ana' }] }),
+    );
+    const group = document.querySelector('dl > div');
+    expect(group?.getAttribute('class')).toContain('lg:flex-col');
+    expect(group?.querySelector('dt')?.nextElementSibling?.tagName).toBe('DD');
+  });
+
+  it('keeps label and value side by side where the list sits in a wide column', async () => {
+    const document = await dom(
+      jsx(FactList, { roomy: true, wide: true, facts: [{ label: 'Owner', value: 'Ana' }] }),
+    );
+    expect(document.querySelector('dl > div')?.getAttribute('class')).not.toContain('lg:flex-col');
   });
 });

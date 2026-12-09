@@ -46,7 +46,7 @@ async function confirmShowsOnlyToAPermittedConfirmer(db: Database): Promise<void
   expect(mainOf(admin)?.textContent).toContain('only when its owner, or the meeting');
   const viewer = await seen(db, emailOf(world.vic), '/meetings/suggested');
   expect(confirmFor(viewer, world.assignedTaskId)).toBeNull();
-  expect(mainOf(viewer)?.textContent).toContain('No suggested tasks wait for you.');
+  expect(mainOf(viewer)?.textContent).toContain('No suggested tasks wait for you');
 }
 
 async function intakeListsSuggestedPages(db: Database): Promise<void> {

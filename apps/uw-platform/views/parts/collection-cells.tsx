@@ -133,15 +133,22 @@ function special(property: PropertyDefinition, value: unknown): Child | undefine
   );
 }
 
+export function isEmptyValue(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
 export function CellValue(props: {
   readonly property: PropertyDefinition;
   readonly value: unknown;
   readonly people: PersonChips;
 }) {
   const { property, value } = props;
-  if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) {
-    return <span class={quiet}>—</span>;
-  }
+  if (isEmptyValue(value)) return <span class={quiet}>—</span>;
   if (personTypes.has(property.config.type)) {
     return <People value={value} people={props.people} />;
   }

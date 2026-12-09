@@ -74,7 +74,7 @@ export function PersonaKpis(props: { readonly dashboard: PersonaDashboard }) {
 }
 
 const runColumns = [
-  { key: 'started', label: 'Started' },
+  { key: 'started', label: 'Started', date: true },
   { key: 'item', label: 'Item' },
   { key: 'host', label: 'Host' },
   { key: 'engine', label: 'Engine' },
@@ -112,7 +112,7 @@ export function LastRuns(props: { readonly dashboard: PersonaDashboard }) {
 const delegationColumns = [
   { key: 'person', label: 'Delegated by' },
   { key: 'capability', label: 'Capability' },
-  { key: 'expires', label: 'Expires' },
+  { key: 'expires', label: 'Expires', date: true },
 ] as const;
 
 export function Delegations(props: {

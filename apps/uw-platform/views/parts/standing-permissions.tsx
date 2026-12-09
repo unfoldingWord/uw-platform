@@ -15,7 +15,7 @@ const columns = [
   { key: 'agent', label: 'Agent' },
   { key: 'may', label: 'May' },
   { key: 'granted', label: 'Granted by' },
-  { key: 'ends', label: 'Ends' },
+  { key: 'ends', label: 'Ends', date: true },
   { key: 'revoke', label: 'Revoke' },
 ];
 
@@ -132,7 +132,7 @@ export function StandingPermissions(props: {
     <Section title="Standing permissions" sub="Let an agent work without someone starting each run">
       {view.permissions.length === 0 ? (
         <EmptyState
-          title="No standing permissions on this workflow."
+          title="No standing permissions on this workflow"
           text="An admin grants one to a live agent for one kind of work."
         />
       ) : (

@@ -228,7 +228,7 @@ async function render(c: Context<AppEnv>, found: Found, state: State): Promise<R
       <Section title="Comments">
         {comments.length === 0 ? (
           <EmptyState
-            title="No one has commented yet."
+            title="No one has commented yet"
             text="Select words on the page and use Comment, or write below."
           />
         ) : (

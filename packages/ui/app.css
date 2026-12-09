@@ -132,6 +132,10 @@
   grid-template-columns: auto 1fr;
 }
 
+@utility grid-cols-fact {
+  grid-template-columns: var(--uw-layout-prop) minmax(0, 1fr);
+}
+
 @utility text-vertical {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
@@ -244,6 +248,35 @@
 
   :root {
     scrollbar-color: var(--uw-text-3) transparent;
+    accent-color: var(--uw-accent-text);
+  }
+
+  ::selection {
+    background: var(--uw-accent-soft);
+    color: var(--uw-text);
+  }
+
+  meter {
+    appearance: none;
+    border: 0;
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-line);
+  }
+
+  meter::-webkit-meter-bar {
+    border: 0;
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-line);
+  }
+
+  meter::-webkit-meter-optimum-value {
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-ok);
+  }
+
+  meter::-moz-meter-bar {
+    border-radius: var(--uw-radius-full);
+    background: var(--uw-ok);
   }
 
   * {
