@@ -1,4 +1,5 @@
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'esbuild';
 import { appCss, appCssPath } from '../../packages/ui/generated/app-css.ts';
 import { fontFiles } from '../../packages/ui/generated/fonts.ts';
@@ -9,7 +10,7 @@ import {
   wordmarkPath,
 } from '../../packages/ui/generated/mark.ts';
 
-const entry = new URL('../../apps/uw-desktop/src/main.ts', import.meta.url);
+const entry = fileURLToPath(new URL('../../apps/uw-desktop/src/main.ts', import.meta.url));
 
 export const MAIN_PATH = '/main.js';
 
@@ -26,7 +27,7 @@ const englishMessagesOnly: Plugin = {
 
 async function mainJs(): Promise<string> {
   const result = await build({
-    entryPoints: [entry.pathname],
+    entryPoints: [entry],
     bundle: true,
     minify: true,
     write: false,
