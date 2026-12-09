@@ -33,8 +33,10 @@ import {
   insertTaskRow,
   isTaskColumn,
   lockedTask,
+  taskColumnValue,
   writeTaskColumn,
   type TaskColumn,
+  type TaskRecord,
 } from '../tasks/columns.ts';
 import { taskChangeRefusal } from '../tasks/confirm.ts';
 import type { Request } from './definition-commands.ts';
@@ -363,6 +365,26 @@ function movesTo(request: Request, area: unknown): boolean {
   return can(request.actor, 'write', { kind: 'area', area }, request.at);
 }
 
+function sameJson(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+}
+
+async function changeRefusal(
+  tx: Transaction,
+  command: SetPropertyCommand,
+  request: Request,
+  task: TaskRecord,
+  change: { readonly column: TaskColumn; readonly value: unknown },
+): Promise<Done | null> {
+  if (command.expectedValue !== undefined) {
+    const current = await taskColumnValue(tx, task.id, change.column);
+    const holds = sameJson(current, command.expectedValue) || sameJson(current, change.value);
+    if (!holds) return refusal('stale_version');
+  }
+  const unconfirmed = await taskChangeRefusal(tx, request.actor, task, change, request.at);
+  return unconfirmed === null ? null : refusal(unconfirmed);
+}
+
 async function setOnTask(
   tx: Transaction,
   scope: Scope,
@@ -382,8 +404,8 @@ async function setOnTask(
   const refused = await targetsRefusal(tx, scope, checked);
   if (refused !== null) return refused;
   const change = { column, value: taskValue(checked, column) ?? null };
-  const unconfirmed = await taskChangeRefusal(tx, request.actor, task, change, request.at);
-  if (unconfirmed !== null) return refusal(unconfirmed);
+  const unchanged = await changeRefusal(tx, command, request, task, change);
+  if (unchanged !== null) return unchanged;
   await writeTaskColumn(tx, task, change, request);
   return { ok: true, collection: scope.definition.key, version: 1, rowId: task.id };
 }
@@ -421,6 +443,9 @@ export async function setPropertyIn(
   request: Request,
 ): Promise<Done> {
   if (!mayReadCollection(stored, request.actor, request.at)) return refusal('collection_not_found');
+  if (command.expectedValue !== undefined && stored.definition.rowSource !== 'tasks') {
+    return refusal('malformed_command');
+  }
   const scope = await scopeOf(tx, stored, request.actor, request.at);
   return setters[stored.definition.rowSource](tx, scope, command, request);
 }

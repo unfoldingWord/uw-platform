@@ -16,6 +16,8 @@ export type StatusDeps = {
 const count = z.number().int().min(0);
 
 const statusSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('revoked') }),
+  z.strictObject({ kind: z.literal('check_owner') }),
   z.strictObject({ kind: z.literal('erased') }),
   z.strictObject({ kind: z.literal('sign_in') }),
   z.strictObject({ kind: z.literal('erase_soon'), daysLeft: count }),
@@ -31,6 +33,7 @@ const messageSchema = z.object({ type: z.literal('sync-status'), status: statusS
 const actions: ReadonlyMap<SyncStatus['kind'], string> = new Map([
   ['needs_you', '[data-sync-needs]'],
   ['sign_in', '[data-sync-sign-in]'],
+  ['revoked', '[data-sync-sign-out]'],
 ]);
 
 function actionOf(region: Element, status: SyncStatus): Node | null {

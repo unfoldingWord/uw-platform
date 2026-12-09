@@ -7,7 +7,8 @@ import {
 import { applyPull } from './apply.ts';
 import { postJson, type Answer } from './http.ts';
 import { replay } from './outbox.ts';
-import { sealState } from './seal.ts';
+import { purgeUnreadable } from './purge.ts';
+import { eraseIfExpired } from './seal.ts';
 import { emptyMeta, type ReplicaMeta, type ReplicaStore } from './store.ts';
 
 export const MAX_ROUNDS = 50;
@@ -21,7 +22,7 @@ export type SyncDeps = {
   readonly label: string;
 };
 
-export type SyncOutcome = 'synced' | 'offline' | 'signed_out' | 'refused';
+export type SyncOutcome = 'synced' | 'offline' | 'signed_out' | 'refused' | 'revoked';
 
 export type SyncReport = {
   readonly outcome: SyncOutcome;
@@ -36,13 +37,25 @@ export type SyncReport = {
 
 type Run = { meta: ReplicaMeta; rounds: number; erased: boolean; restarted: boolean };
 type Stop = { readonly outcome: Exclude<SyncOutcome, 'synced'>; readonly reason: string | null };
-type Round = { readonly kind: 'more' | 'done' | 'restart' } | Stop;
+type Round = { readonly kind: 'more' | 'done' | 'restart' | 'revoked' } | Stop;
+
+function reasonOf(answer: Answer): string {
+  const refusal = refusalSchema.safeParse(answer.kind === 'answered' ? answer.body : null);
+  return refusal.success ? refusal.data.reason : 'internal_error';
+}
 
 function stopOf(deps: SyncDeps, run: Run, answer: Answer): Promise<Stop> | Stop {
   if (answer.kind === 'network') return { outcome: 'offline', reason: null };
   if (answer.kind === 'signed_out') return markSignedOut(deps, run);
-  const refusal = refusalSchema.safeParse(answer.body);
-  return { outcome: 'refused', reason: refusal.success ? refusal.data.reason : 'internal_error' };
+  return { outcome: 'refused', reason: reasonOf(answer) };
+}
+
+async function markRevoked(deps: SyncDeps, run: Run): Promise<Stop> {
+  run.erased = run.erased || run.meta.replicaId !== null;
+  await deps.store.erase();
+  run.meta = { ...emptyMeta, revoked: true };
+  await deps.store.putMeta(run.meta);
+  return { outcome: 'revoked', reason: null };
 }
 
 async function markSignedOut(deps: SyncDeps, run: Run): Promise<Stop> {
@@ -53,6 +66,7 @@ async function markSignedOut(deps: SyncDeps, run: Run): Promise<Stop> {
 
 async function register(deps: SyncDeps, run: Run): Promise<Stop | null> {
   if (run.meta.replicaId !== null && run.meta.cursor !== null) return null;
+  if (run.meta.revoked) return { outcome: 'revoked', reason: null };
   const answer = await postJson(deps.fetch, REGISTER_PATH, {
     platform: 'browser',
     label: deps.label,
@@ -70,6 +84,8 @@ async function register(deps: SyncDeps, run: Run): Promise<Stop | null> {
     maxOfflineDays: reply.data.maxOfflineDays,
     cacheDays: reply.data.cacheDays,
     signedOut: false,
+    revoked: false,
+    checkOwner: false,
   };
   await deps.store.putMeta(run.meta);
   return null;
@@ -84,13 +100,20 @@ async function resync(deps: SyncDeps, run: Run, cursor: string): Promise<void> {
 }
 
 async function settleReply(deps: SyncDeps, run: Run, reply: SyncPullReply): Promise<Round> {
-  if (reply.status === 'sealed' || reply.status === 'revoked') return { kind: 'restart' };
+  if (reply.status === 'sealed') return { kind: 'restart' };
+  if (reply.status === 'revoked') return { kind: 'revoked' };
   if (reply.status === 'resync') {
     await resync(deps, run, reply.cursor);
     return { kind: 'more' };
   }
-  run.meta = await applyPull(deps.store, run.meta, reply);
-  return { kind: reply.more ? 'more' : 'done' };
+  const held = new Set<string>(run.meta.held);
+  run.meta = await applyPull(deps.store, { ...run.meta, checkOwner: false }, reply);
+  await purgeUnreadable(
+    deps.store,
+    reply.purge.filter((area) => !held.has(area)),
+  );
+  const lapsed = reply.purge.some((area) => held.has(area));
+  return { kind: reply.more || lapsed ? 'more' : 'done' };
 }
 
 async function pullRound(deps: SyncDeps, run: Run): Promise<Round> {
@@ -98,15 +121,17 @@ async function pullRound(deps: SyncDeps, run: Run): Promise<Round> {
   const answer = await postJson(deps.fetch, PULL_PATH, request);
   run.rounds += 1;
   const reply = syncPullReplySchema.safeParse(answer.kind === 'answered' ? answer.body : null);
-  if (!reply.success) return stopOf(deps, run, answer);
-  return settleReply(deps, run, reply.data);
+  if (reply.success) return settleReply(deps, run, reply.data);
+  if (answer.kind === 'answered' && reasonOf(answer) === 'not_permitted')
+    return { kind: 'restart' };
+  return stopOf(deps, run, answer);
 }
 
 async function restart(deps: SyncDeps, run: Run): Promise<Stop | null> {
-  if (run.restarted) return { outcome: 'refused', reason: 'not_permitted' };
   await deps.store.erase();
-  run.meta = { ...emptyMeta };
   run.erased = true;
+  if (run.restarted) return { outcome: 'refused', reason: 'not_permitted' };
+  run.meta = { ...emptyMeta };
   run.restarted = true;
   return register(deps, run);
 }
@@ -116,6 +141,7 @@ async function pullAll(deps: SyncDeps, run: Run, until: number): Promise<Stop | 
     const round = await pullRound(deps, run);
     if ('outcome' in round) return round;
     if (round.kind === 'done') return null;
+    if (round.kind === 'revoked') return markRevoked(deps, run);
     if (round.kind === 'restart') {
       const stopped = await restart(deps, run);
       if (stopped !== null) return stopped;
@@ -125,12 +151,9 @@ async function pullAll(deps: SyncDeps, run: Run, until: number): Promise<Stop | 
 }
 
 async function startRun(deps: SyncDeps): Promise<Run> {
+  const erased = await eraseIfExpired(deps.store, deps.now());
   const meta = (await deps.store.getMeta()) ?? { ...emptyMeta };
-  if (sealState(meta, deps.now()).kind !== 'erase') {
-    return { meta, rounds: 0, erased: false, restarted: false };
-  }
-  await deps.store.erase();
-  return { meta: { ...emptyMeta }, rounds: 0, erased: true, restarted: false };
+  return { meta, rounds: 0, erased, restarted: false };
 }
 
 async function waitingCount(store: ReplicaStore): Promise<number> {

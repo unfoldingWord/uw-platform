@@ -36,9 +36,12 @@ describe('the plan for an outbox entry', () => {
     expect(await planOf(memoryStore(), entry(1))).toEqual({ kind: 'send', body: entry(1).body });
   });
 
-  it('sends a task property the replica does not hold and lets the server decide', async () => {
+  it('sends a task property the replica does not hold with its base, and lets the server decide', async () => {
     const recorded = setProperty('status', 'done', 'open');
-    expect(await planOf(memoryStore(), recorded)).toEqual({ kind: 'send', body: recorded.body });
+    expect(await planOf(memoryStore(), recorded)).toEqual({
+      kind: 'send',
+      body: { ...recorded.body, expectedValue: 'open' },
+    });
   });
 
   it('holds a task property changed on both sides to different values', async () => {

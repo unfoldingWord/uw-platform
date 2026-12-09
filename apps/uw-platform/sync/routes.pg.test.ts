@@ -13,9 +13,11 @@ import { syncManifest } from '@uw/db/sync-manifest';
 import { testServer, withAppDatabase } from '../testing/postgres.ts';
 import {
   caller,
+  flagOn,
   pageIn,
   personWith,
   registered,
+  syncAt,
   syncUntilDone,
   viewed,
 } from '../testing/sync-world.ts';
@@ -126,6 +128,30 @@ async function orgAdminRevokesAnyone(db: Database): Promise<void> {
   expect((await caller(db, boss)('GET', '/replicas')).body).toEqual({ replicas: [] });
 }
 
+async function registersAfterRevocationOnlyFromAFreshSession(db: Database): Promise<void> {
+  const ana = await personWith(db, 'ana', []);
+  const ben = await personWith(db, 'ben', []);
+  const call = caller(db, ana);
+  const minute = (n: number) => new Date(syncAt.getTime() + n * 60_000);
+  const { replicaId: id } = await registered(call);
+  const revoke = { command: 'revoke_replica', requestId, replicaId: id };
+  expect((await call('POST', '/commands/revoke_replica', revoke, minute(1))).status).toBe(200);
+  const laptop = { platform: 'browser', label: 'Laptop' };
+  const stale = { status: 401, body: { status: 'error', reason: 'unauthenticated' } };
+  expect(await call('POST', '/replicas', laptop, minute(2), syncAt)).toEqual(stale);
+  expect(await call('POST', '/replicas', laptop, minute(2), null)).toEqual(stale);
+  const claims = btoa(JSON.stringify({ iat: Math.floor(minute(5).getTime() / 1000) }));
+  const forged = { 'cf-access-jwt-assertion': `e30.${claims}.` };
+  const forger = caller(db, ana, flagOn, true, forged);
+  expect(await forger('POST', '/replicas', laptop, minute(2), null)).toEqual(stale);
+  expect(await call('POST', '/replicas', { ...laptop, restart: true }, minute(2))).toEqual({
+    status: 400,
+    body: { status: 'error', reason: 'malformed_command' },
+  });
+  expect((await caller(db, ben)('POST', '/replicas', laptop, minute(2), syncAt)).status).toBe(200);
+  expect((await call('POST', '/replicas', laptop, minute(3), minute(2))).status).toBe(200);
+}
+
 async function refusesMalformedBodies(db: Database): Promise<void> {
   const ana = await personWith(db, 'ana', []);
   const call = caller(db, ana);
@@ -191,6 +217,9 @@ describe.skipIf(!testServer)('the sync routes', () => {
 
   it('registers a replica, lists only the caller’s own, and revokes only the caller’s own', () =>
     withAppDatabase(registersListsAndRevokes));
+
+  it('OF-4 refuses to register a copy from a session that began before one of the person’s copies was revoked', () =>
+    withAppDatabase(registersAfterRevocationOnlyFromAFreshSession));
 
   it('lets an org admin revoke anyone’s replica', () => withAppDatabase(orgAdminRevokesAnyone));
 

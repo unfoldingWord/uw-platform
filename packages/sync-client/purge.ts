@@ -1,4 +1,4 @@
-import type { JdArea } from '@uw/contracts';
+import { areaOfCategory, type JdArea } from '@uw/contracts';
 import type { ReplicaStore } from './store.ts';
 
 async function keysInAreas(
@@ -33,6 +33,27 @@ async function purgeCollections(store: ReplicaStore, areas: readonly JdArea[]): 
     properties.map((row) => row.id),
   );
   await store.deleteRows('collections', [...gone]);
+}
+
+const DIRECTORY_AREA: JdArea = '00-09';
+
+export async function purgeUnreadable(
+  store: ReplicaStore,
+  areas: readonly JdArea[],
+): Promise<void> {
+  const gone = new Set<string>(areas);
+  const categories = await store.listRows('jd_categories');
+  const codes = categories.filter((row) => gone.has(areaOfCategory(row.code)));
+  await store.deleteRows(
+    'jd_categories',
+    codes.map((row) => row.code),
+  );
+  if (!gone.has(DIRECTORY_AREA)) return;
+  const people = await store.listRows('people');
+  await store.deleteRows(
+    'people',
+    people.map((row) => row.id),
+  );
 }
 
 export async function purgeRows(store: ReplicaStore, areas: readonly JdArea[]): Promise<void> {

@@ -3,6 +3,8 @@ import { sealState } from './seal.ts';
 import type { ReplicaMeta } from './store.ts';
 
 export type SyncStatus =
+  | { readonly kind: 'revoked' }
+  | { readonly kind: 'check_owner' }
   | { readonly kind: 'erased' }
   | { readonly kind: 'sign_in' }
   | { readonly kind: 'erase_soon'; readonly daysLeft: number }
@@ -35,8 +37,10 @@ function activity(input: StatusInput): SyncStatus | null {
 }
 
 function alarm(input: StatusInput): SyncStatus | null {
+  if (input.meta?.revoked === true) return { kind: 'revoked' };
   if (input.erased) return { kind: 'erased' };
   if (input.meta === null) return null;
+  if (input.meta.checkOwner) return { kind: 'check_owner' };
   if (input.meta.signedOut) return { kind: 'sign_in' };
   const seal = sealState(input.meta, input.now);
   if (seal.kind === 'erase') return { kind: 'erased' };

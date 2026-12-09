@@ -86,6 +86,8 @@ export const OUTCOME_TEXT: Readonly<Record<string, string>> = {
 };
 
 export const QUEUED_TEXT = 'Saved on this device. It is sent when you are back online.';
+export const NEEDS_CONNECTION_TEXT =
+  'This needs a connection. Nothing was saved on this device, so try again when you are back online.';
 
 const outcomes: ReadonlyMap<string, string> = new Map(Object.entries(OUTCOME_TEXT));
 type Control = Element & { readonly value: string; readonly checked?: boolean };
@@ -164,6 +166,7 @@ export async function answerOf(response: Response): Promise<{ status: string; re
   const status = read.get('status');
   const reason = read.get('reason');
   if (status === 'accepted' || status === 'queued') return { status, reason: '' };
+  if (status === 'needs_connection') return { status: 'error', reason: NEEDS_CONNECTION_TEXT };
   return { status: 'error', reason: typeof reason === 'string' ? reason : 'internal_error' };
 }
 

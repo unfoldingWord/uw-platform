@@ -6,7 +6,7 @@ export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
 
 export type AccessConfig = { readonly teamDomain: string; readonly audience: string };
 export type AccessIdentity =
-  | { readonly kind: 'person'; readonly email: string }
+  | { readonly kind: 'person'; readonly email: string; readonly issuedAt: Date | null }
   | { readonly kind: 'service'; readonly clientId: string };
 
 const teamDomainPattern = /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/;
@@ -16,6 +16,7 @@ const nameableClientId = /^[^A-Za-z0-9_]*[A-Za-z0-9]/;
 const claimsSchema = z.object({
   email: z.preprocess((value) => (value === '' ? undefined : value), z.email().optional()),
   common_name: z.string().min(1).max(200).regex(nameableClientId).optional(),
+  iat: z.number().int().nonnegative().optional(),
 });
 
 const badTokenErrors = [
@@ -81,7 +82,11 @@ export async function verifyAccessJwt(
     });
     const claims = claimsSchema.safeParse(payload);
     if (!claims.success) return null;
-    if (claims.data.email) return { kind: 'person', email: claims.data.email.toLowerCase() };
+    const { email, iat } = claims.data;
+    if (email) {
+      const issuedAt = iat === undefined ? null : new Date(iat * 1000);
+      return { kind: 'person', email: email.toLowerCase(), issuedAt };
+    }
     if (claims.data.common_name) return { kind: 'service', clientId: claims.data.common_name };
     return null;
   } catch (error) {

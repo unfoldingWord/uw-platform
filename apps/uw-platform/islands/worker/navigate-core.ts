@@ -1,3 +1,4 @@
+import { SIGN_OUT_PATH } from '@uw/ui/components/sync-status.tsx';
 import { queueTarget, type QueueTarget } from './command-core.ts';
 
 export const SIGN_IN_FLAG = 'uw-sign-in';
@@ -10,13 +11,15 @@ export type Fetched =
 export type Route =
   | { readonly kind: 'command'; readonly target: QueueTarget }
   | { readonly kind: 'navigate' }
-  | { readonly kind: 'screen' };
+  | { readonly kind: 'screen' }
+  | { readonly kind: 'sign_out' };
 
 export function isOfflineOnly(pathname: string): boolean {
   return pathname === '/offline' || pathname.startsWith('/offline/');
 }
 
 function navigation(url: URL): Route | null {
+  if (url.pathname === SIGN_OUT_PATH) return { kind: 'sign_out' };
   if (url.searchParams.has(SIGN_IN_FLAG)) return null;
   return isOfflineOnly(url.pathname) ? { kind: 'screen' } : { kind: 'navigate' };
 }

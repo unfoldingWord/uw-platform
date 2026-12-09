@@ -220,12 +220,13 @@ describe('replaying page edits changed on both sides', () => {
 });
 
 describe('replaying task properties and refusals', () => {
-  it('sends a task property whose replica value still equals its base', async () => {
+  it('sends a task property whose replica value still equals its base, with that base as the expected value', async () => {
     const store = memoryStore();
     await store.putRows('tasks', [task(2, { status: 'open' })]);
     await store.putOutbox(setStatus('done', 'open'));
-    const { report } = await replayed(store, acceptAll);
+    const { report, calls } = await replayed(store, acceptAll);
     expect(report.sent).toBe(1);
+    expect(calls[0]?.body).toEqual({ ...setStatus('done', 'open').body, expectedValue: 'open' });
   });
 
   it('holds a task property someone else set to another value', async () => {
@@ -253,6 +254,28 @@ describe('replaying task properties and refusals', () => {
     const { report } = await replayed(store, () => refused('not_permitted', 403));
     expect(report.held).toBe(1);
     expect((await store.getOutbox(entry(1).id))?.held).toEqual({ reason: 'not_permitted' });
+  });
+});
+
+describe('replaying a task property the server refuses as changed', () => {
+  it('pulls once when the server refuses a task property as changed, then holds it for review', async () => {
+    const store = memoryStore();
+    await store.putRows('tasks', [task(2, { priority: 'normal' })]);
+    await store.putOutbox({
+      ...setStatus('low', 'normal'),
+      body: { ...setStatus('low', 'normal').body, property: 'priority' },
+      base: { kind: 'task_property', taskId, property: 'priority', value: 'normal' },
+    });
+    const refresh = async () => {
+      await store.putRows('tasks', [task(2, { priority: 'high' })]);
+    };
+    const { calls, report } = await replayed(store, () => refused('stale_version'), refresh);
+    expect(calls).toHaveLength(1);
+    expect(report).toEqual({ sent: 0, held: 1, waiting: 0, stopped: null });
+    expect((await store.getOutbox(propertyId))?.held).toEqual({
+      reason: 'conflict',
+      theirs: { value: 'high' },
+    });
   });
 });
 
@@ -374,11 +397,18 @@ describe('what the person does with a held entry', () => {
     });
     const { report, calls } = await replayed(store, acceptAll);
     expect(report.sent).toBe(1);
-    expect(calls[0]?.body).toMatchObject({ property: 'status', value: 'done' });
+    expect(calls[0]?.body).toMatchObject({
+      property: 'status',
+      value: 'done',
+      expectedValue: 'review',
+    });
   });
+});
 
+describe('saving a chosen version of a page conflict', () => {
   it('saves a chosen version of a page conflict against their version', async () => {
     const store = memoryStore();
+    await store.putRows('pages', [{ ...base, version: 4, bodyMd: 'Theirs' }]);
     const held = {
       ...edit('Plan', 'Mine'),
       state: 'held' as const,
@@ -391,6 +421,58 @@ describe('what the person does with a held entry', () => {
       held: null,
       body: { expectedVersion: 4, title: 'Plan', bodyMd: 'Both', requestId: editId },
       base: { kind: 'page_edit', pageId, version: 4, title: 'Plan', bodyMd: 'Theirs' },
+    });
+  });
+
+  it('keeps the slug, parent, frontmatter and status the page has now, and changes only title and body', async () => {
+    const store = memoryStore();
+    const parentId = idOf(0x50);
+    const metadata = { slug: 'renamed', parentId, frontmatter: { owner: 'them' } };
+    await store.putRows('pages', [
+      { ...base, ...metadata, version: 4, status: 'draft', bodyMd: 'Theirs' },
+    ]);
+    await store.putOutbox({
+      ...edit('Plan', 'Mine'),
+      state: 'held',
+      held: { reason: 'conflict', theirs: { version: 4, title: 'Plan', bodyMd: 'Theirs' } },
+    });
+    await resolvePageConflict(store, editId, { title: 'Plan', bodyMd: 'Both' });
+    const { calls, report } = await replayed(store, acceptAll);
+    expect(report.sent).toBe(1);
+    expect(calls[0]?.body).toEqual({
+      ...edit('Plan', 'Mine').body,
+      ...metadata,
+      expectedVersion: 4,
+      status: 'draft',
+      title: 'Plan',
+      bodyMd: 'Both',
+    });
+  });
+});
+
+describe('saving a chosen version of a page that left this device', () => {
+  it('keeps the conflict held when the page is no longer on this device', async () => {
+    const store = memoryStore();
+    await store.putOutbox({
+      ...edit('Plan', 'Mine'),
+      state: 'held',
+      held: { reason: 'conflict', theirs: { version: 4, title: 'Plan', bodyMd: 'Theirs' } },
+    });
+    await resolvePageConflict(store, editId, { title: 'Plan', bodyMd: 'Both' });
+    expect((await store.getOutbox(editId))?.state).toBe('held');
+  });
+});
+
+describe('the base of a command from the form the person saw', () => {
+  it('takes a set_property base from its expected value, not the replica', async () => {
+    const store = memoryStore();
+    await store.putRows('tasks', [task(2, { status: 'review' })]);
+    const body = { collection: 'tasks', rowId: taskId, property: 'status', expectedValue: 'open' };
+    expect(await baseFor(store, 'set_property', body)).toEqual({
+      kind: 'task_property',
+      taskId,
+      property: 'status',
+      value: 'open',
     });
   });
 });

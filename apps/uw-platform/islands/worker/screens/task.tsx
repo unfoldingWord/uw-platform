@@ -7,6 +7,8 @@ import { SelectField, TextAreaField, TextField } from '@uw/ui/components/field.t
 import { FactList } from '@uw/ui/components/kanban-card.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
 import { DocumentShape } from '@uw/ui/shapes/document.tsx';
+import { taskValue } from '@uw/sync-client/conflict';
+import { OFFLINE_TASK_FIELDS } from '../offline-eligible.ts';
 import { CommentForm, Comments } from './comments.tsx';
 import { nameOf, type ScreenContext } from './context.ts';
 import { markdownHtml } from './markdown.ts';
@@ -35,6 +37,51 @@ function Facts(props: { readonly context: ScreenContext; readonly task: SyncTask
   return <FactList facts={facts} roomy />;
 }
 
+function seenValues(task: SyncTask): string {
+  const shown = OFFLINE_TASK_FIELDS.map((property) => [property, taskValue(task, property)]);
+  return JSON.stringify(Object.fromEntries(shown.filter(([, value]) => value !== undefined)));
+}
+
+function TaskFields(props: {
+  readonly task: SyncTask;
+  readonly properties: readonly SyncCollectionProperty[];
+}) {
+  const { task } = props;
+  return (
+    <>
+      <TextField name="title" label="Title" scope={task.id} value={task.title} maxLength={200} />
+      {task.status === undefined ? null : (
+        <SelectField
+          name="status"
+          label="Status"
+          scope={task.id}
+          choices={statusChoices(props.properties)}
+          selected={task.status}
+        />
+      )}
+      {task.due === undefined ? null : (
+        <TextField
+          name="due"
+          label="Due"
+          scope={task.id}
+          value={task.due ?? ''}
+          maxLength={10}
+          hint="A day, written as year, month and day, such as 2027-01-31."
+        />
+      )}
+      {task.description === undefined ? null : (
+        <TextAreaField
+          name="description"
+          label="Description"
+          scope={task.id}
+          value={task.description}
+          maxLength={100_000}
+        />
+      )}
+    </>
+  );
+}
+
 function EditTask(props: {
   readonly task: SyncTask;
   readonly properties: readonly SyncCollectionProperty[];
@@ -44,29 +91,8 @@ function EditTask(props: {
     <Disclosure summary="Edit this task" open={false}>
       <OfflineCommandForm command="set_property" endpoint={COLLECTIONS_ENDPOINT} scope={task.id}>
         <input type="hidden" name="rowId" value={task.id} />
-        <TextField name="title" label="Title" scope={task.id} value={task.title} maxLength={200} />
-        <SelectField
-          name="status"
-          label="Status"
-          scope={task.id}
-          choices={statusChoices(props.properties)}
-          selected={task.status ?? 'open'}
-        />
-        <TextField
-          name="due"
-          label="Due"
-          scope={task.id}
-          value={task.due ?? ''}
-          maxLength={10}
-          hint="A day, written as year, month and day, such as 2027-01-31."
-        />
-        <TextAreaField
-          name="description"
-          label="Description"
-          scope={task.id}
-          value={task.description ?? ''}
-          maxLength={100_000}
-        />
+        <input type="hidden" name="base" value={seenValues(task)} />
+        <TaskFields task={task} properties={props.properties} />
         <div>
           <Button type="submit" variant="primary">
             Save on this device

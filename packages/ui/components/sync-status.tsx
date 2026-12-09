@@ -2,6 +2,7 @@ import { HumanActionLink } from './human-action.tsx';
 
 export const RECONNECT_REVIEW_PATH = '/offline/reconnect';
 export const SIGN_IN_PATH = '/?uw-sign-in=1';
+export const SIGN_OUT_PATH = '/cdn-cgi/access/logout';
 
 const tones = {
   bar: {
@@ -39,6 +40,11 @@ export function SyncStatus(props: { readonly phone?: boolean | undefined }) {
       <template data-sync-sign-in="">
         <a href={SIGN_IN_PATH} class={`${linkBase} ${tone.link}`}>
           Sign in again
+        </a>
+      </template>
+      <template data-sync-sign-out="">
+        <a href={SIGN_OUT_PATH} class={`${linkBase} ${tone.link}`}>
+          Sign out and sign in again
         </a>
       </template>
     </p>

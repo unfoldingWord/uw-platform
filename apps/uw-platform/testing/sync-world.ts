@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import type { PageType, Principal } from '@uw/contracts';
 import type { Database } from '@uw/db/client';
 import { seedPage } from '@uw/db/test-seed';
+import type { AccessIdentity } from '../auth/access.ts';
 import type { AppEnv } from '../deps.ts';
 import { recordView } from '../pages/recent.ts';
 import { syncRoutes } from '../sync/routes.ts';
@@ -21,13 +22,19 @@ export type SyncCall = (
   path: string,
   body?: unknown,
   at?: Date,
+  session?: Date | null,
 ) => Promise<Answer>;
 
-function appFor(db: Database, actor: Principal, at: Date): Hono<AppEnv> {
+export function verifiedSession(actor: Principal, issuedAt: Date | null): AccessIdentity {
+  return { kind: 'person', email: actor.email ?? 'nobody@example.org', issuedAt };
+}
+
+function appFor(db: Database, actor: Principal, at: Date, session: Date | null): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use(async (c, next) => {
     c.set('database', { db, ping: async () => undefined, release: async () => undefined });
     c.set('principal', actor);
+    c.set('access', verifiedSession(actor, session));
     c.set('now', at);
     c.set('traceId', randomUUID());
     c.set('outcome', null);
@@ -56,17 +63,20 @@ export function caller(
   actor: Principal,
   env: Readonly<Record<string, string>> = flagOn,
   settle = true,
+  extra: Readonly<Record<string, string>> = {},
 ): SyncCall {
-  return async (method, path, body, at = syncAt) => {
+  return async (method, path, body, at = syncAt, session = syncAt) => {
     if (settle && path === '/pull') await settled(db);
-    const headers: Record<string, string> =
-      body === undefined ? {} : { 'content-type': 'application/json' };
+    const headers: Record<string, string> = {
+      ...extra,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    };
     const init = {
       method,
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     };
-    const raw = await appFor(db, actor, at).request(`/api/sync${path}`, init, env);
+    const raw = await appFor(db, actor, at, session).request(`/api/sync${path}`, init, env);
     return { status: raw.status, body: (await raw.json()) as Record<string, unknown> };
   };
 }

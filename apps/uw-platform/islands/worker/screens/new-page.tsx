@@ -1,37 +1,19 @@
-import {
-  areaOfCategory,
-  isCollectionPageType,
-  pageTypeRegistry,
-  type PageTypeDefinition,
-  type SyncCategory,
-} from '@uw/contracts';
+import { areaOfCategory, type SyncCategory } from '@uw/contracts';
 import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
 import { OfflineCommandForm } from '@uw/ui/components/command-form.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
 import { SelectField, TextAreaField, TextField } from '@uw/ui/components/field.tsx';
 import { reasonText } from '@uw/ui/components/text.ts';
 import { FormActions, FormShape } from '@uw/ui/shapes/form.tsx';
+import { heldAreas, offlinePageTypes } from '../offline-eligible.ts';
 import type { ScreenContext, Shown } from './context.ts';
 import { offlinePaths, PAGES_ENDPOINT } from './paths.ts';
 
 const WIKI_TYPE = 'knowledge';
-const WRITTEN_BY_ITS_PERSON = 'profile';
 const SCOPE = 'offline-new-page';
 
-function offlineCreatable([type, definition]: readonly [string, PageTypeDefinition]): boolean {
-  if (definition.offlineEligibility !== 'sync' || isCollectionPageType(type)) return false;
-  if (type === WRITTEN_BY_ITS_PERSON || definition.bodyProblems !== undefined) return false;
-  return type === WIKI_TYPE || definition.frontmatter.safeParse({}).success;
-}
-
-function offlinePageTypes(): readonly string[] {
-  return Object.entries(pageTypeRegistry)
-    .filter(offlineCreatable)
-    .map(([type]) => type);
-}
-
 async function heldCategories(context: ScreenContext): Promise<readonly SyncCategory[]> {
-  const held = new Set<string>(context.held);
+  const held = heldAreas(context.held);
   const categories = await context.store.listRows('jd_categories');
   return categories
     .filter((category) => held.has(areaOfCategory(category.code)))

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { encodeSyncCursor } from '@uw/contracts';
 import { memoryStore } from '@uw/sync-client/memory-store';
 import { emptyMeta, type ReplicaStore } from '@uw/sync-client/store';
-import { idOf, page, personId, replicaId } from '@uw/sync-client/testing/rows';
+import { entry, idOf, page, personId, replicaId } from '@uw/sync-client/testing/rows';
+import { routeOf } from './navigate-core.ts';
 import type { OfflineConfig } from './offline-config.ts';
 import { offlineWorker, SYNC_TAG } from './offline-worker.ts';
 
@@ -163,5 +165,166 @@ describe('OF a command the network cannot take is kept on this device', () => {
     const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
     expect(await worker.respond(posted(idOf(1)), { kind: 'command', target })).toBe(accepted);
     expect(await store.listOutbox()).toEqual([]);
+  });
+});
+
+describe('OF a copy past its offline age is erased before a screen shows it', () => {
+  it('erases the rows and outbox on a fresh worker answering an offline navigation with no sync message', async () => {
+    const world = scopeOf(offline);
+    const store = await heldStore();
+    const meta = await store.getMeta();
+    if (meta === null) throw new Error('no meta');
+    await store.putMeta({ ...meta, lastSyncedAt: '2026-01-01T00:00:00.000Z' });
+    await store.putOutbox(entry(1));
+    const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
+    const response = await worker.respond(new Request(`${origin}/pages/${idOf(1)}`), navigate);
+    expect(await response.text()).not.toContain('Field guide');
+    expect(await store.listRows('pages')).toEqual([]);
+    expect(await store.listOutbox()).toEqual([]);
+    expect(syncCalls(world.fetched)).toBe(0);
+  });
+});
+
+describe('OF signing out erases the copy on this device', () => {
+  const logout = `${origin}/cdn-cgi/access/logout`;
+
+  it('routes the Access logout navigation as a sign out', () => {
+    expect(routeOf('GET', 'navigate', new URL(logout), origin)).toEqual({ kind: 'sign_out' });
+    expect(routeOf('GET', 'no-cors', new URL(logout), origin)).toBeNull();
+  });
+
+  it('erases meta, rows and outbox, then lets the logout through', async () => {
+    const signedOff = new Response('<p>signed out</p>');
+    const world = scopeOf(() => Promise.resolve(signedOff));
+    const store = await heldStore();
+    await store.putOutbox(entry(1));
+    const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
+    const response = await worker.respond(new Request(logout), { kind: 'sign_out' });
+    expect(response).toBe(signedOff);
+    expect(await store.getMeta()).toBeNull();
+    expect(await store.listRows('pages')).toEqual([]);
+    expect(await store.listOutbox()).toEqual([]);
+  });
+
+  it('erases the copy even when the network cannot take the logout', async () => {
+    const world = scopeOf(offline);
+    const store = await heldStore();
+    const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
+    const response = await worker.respond(new Request(logout), { kind: 'sign_out' });
+    expect(await response.text()).not.toContain('Field guide');
+    expect(await store.listRows('pages')).toEqual([]);
+  });
+});
+
+describe('OF a revoked copy never registers again on its own', () => {
+  it('makes no registration for a revoked copy, however often it syncs', async () => {
+    const world = scopeOf(offline);
+    const store = memoryStore();
+    await store.putMeta({ ...emptyMeta, revoked: true });
+    const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
+    await worker.sync();
+    await worker.sync();
+    expect(syncCalls(world.fetched)).toBe(0);
+  });
+});
+
+const cursor = encodeSyncCursor({ tx: '100', seq: '1', boot: null });
+
+function json(body: unknown): Promise<Response> {
+  return Promise.resolve(new Response(JSON.stringify(body)));
+}
+
+function syncServer(rest: Network): Network {
+  return (url, init) => {
+    if (url.endsWith('/api/sync/replicas'))
+      return json({
+        status: 'accepted',
+        replicaId,
+        cursor,
+        person: { id: personId, name: 'Ana Ruiz' },
+        maxOfflineDays: 30,
+        cacheDays: 7,
+      });
+    if (url.endsWith('/api/sync/pull'))
+      return json({
+        status: 'ok',
+        cursor,
+        areas: ['10-19'],
+        purge: [],
+        upserts: { pages: [page(1, { title: 'Field guide', version: 2 })] },
+        deletes: [],
+        more: false,
+        syncedAt: new Date().toISOString(),
+        maxOfflineDays: 30,
+        cacheDays: 7,
+      });
+    return rest(url, init);
+  };
+}
+
+describe('OF signing out keeps the copy gone', () => {
+  const logout = `${origin}/cdn-cgi/access/logout`;
+
+  it('starts no sync while the logout is on its way, so the copy cannot come back', async () => {
+    let release: (response: Response) => void = () => undefined;
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const world = scopeOf(
+      syncServer((url) => (url === logout ? pending : offline(url, undefined))),
+    );
+    const store = await heldStore();
+    const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
+    const signingOut = worker.respond(new Request(logout), { kind: 'sign_out' });
+    await settled();
+    const syncing = worker.sync();
+    release(new Response('<p>signed out</p>'));
+    await Promise.all([signingOut, syncing]);
+    expect(await store.listRows('pages')).toEqual([]);
+    expect(await store.getMeta()).toBeNull();
+  });
+
+  it('sends changes still waiting before it erases the copy', async () => {
+    const world = scopeOf(
+      syncServer((url, init) =>
+        url === logout
+          ? Promise.resolve(new Response('<p>signed out</p>'))
+          : json({ status: 'accepted', requestId: JSON.parse(String(init?.body)).requestId }),
+      ),
+    );
+    const store = await heldStore();
+    await store.putOutbox(entry(1));
+    const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
+    await worker.respond(new Request(logout), { kind: 'sign_out' });
+    const sent = world.fetched.indexOf('/api/pages/commands/create_page');
+    expect(sent).toBeGreaterThan(-1);
+    expect(sent).toBeLessThan(world.fetched.indexOf('/cdn-cgi/access/logout'));
+    expect(await store.listOutbox()).toEqual([]);
+    expect(await store.getMeta()).toBeNull();
+  });
+});
+
+describe('OF a copy whose owner is unknown is not shown', () => {
+  it('hides the rows offline after someone signs in again, until a pull shows the copy is theirs', async () => {
+    let online = true;
+    const world = scopeOf((url, init) =>
+      online && !url.includes('/api/sync/')
+        ? Promise.resolve(new Response('<p>online</p>'))
+        : offline(url, init),
+    );
+    const store = await heldStore();
+    const meta = await store.getMeta();
+    if (meta === null) throw new Error('no meta');
+    await store.putMeta({ ...meta, signedOut: true });
+    const worker = offlineWorker(world.scope, config, () => Promise.resolve(store));
+    expect(await (await worker.respond(new Request(`${origin}/wiki`), navigate)).text()).toBe(
+      '<p>online</p>',
+    );
+    await settled();
+    online = false;
+    const shown = await worker.respond(new Request(`${origin}/pages/${idOf(1)}`), navigate);
+    expect(await shown.text()).not.toContain('Field guide');
+    expect((await store.getMeta())?.checkOwner).toBe(true);
+    expect(await store.listRows('pages')).toHaveLength(1);
   });
 });

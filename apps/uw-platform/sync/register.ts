@@ -14,6 +14,7 @@ import {
   personNameOf,
   replicaById,
   replicasOf,
+  revokedSince,
   revokeReplica,
   type StoredReplica,
 } from './replicas.ts';
@@ -32,9 +33,11 @@ function isoOf(at: Date | null): string | null {
 export async function registerReplica(
   caller: SyncCaller,
   request: RegisterReplicaRequest,
-): Promise<RegisterReplicaReply | null> {
+  sessionFrom: Date | null,
+): Promise<RegisterReplicaReply | ErrorReason> {
   const name = await personNameOf(caller.db, caller.personId);
-  if (name === null) return null;
+  if (name === null) return 'not_permitted';
+  if (await revokedSince(caller.db, caller.personId, sessionFrom)) return 'unauthenticated';
   const replica = await insertReplica(caller.db, caller.personId, request, caller.at);
   return {
     status: 'accepted',

@@ -24,6 +24,11 @@ function pageEditBody(page: RowOf<'pages'>) {
         go={pagePath(page.id)}
       >
         <input type="hidden" name="pageId" value={page.id} />
+        <input
+          type="hidden"
+          name="base"
+          value={JSON.stringify({ version: page.version, title: page.title, bodyMd: page.bodyMd })}
+        />
         <TextField
           name="title"
           label="Title"

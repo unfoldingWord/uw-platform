@@ -1,13 +1,35 @@
-import { areaOfCategory, jdCategorySchema } from '@uw/contracts';
-import { taskValue } from '@uw/sync-client/conflict';
+import { z } from 'zod';
+import { areaOfCategory, jdCategorySchema, type OutboxBase } from '@uw/contracts';
 import type { ReplicaStore } from '@uw/sync-client/store';
+import { OFFLINE_TASK_FIELDS } from '../worker/offline-eligible.ts';
 
 export type Fields = ReadonlyMap<string, string>;
 export type Body = Readonly<Record<string, unknown>>;
 type Build = (fields: Fields, store: ReplicaStore, uuid: () => string) => Promise<Body[] | null>;
 
 const SLUG_LIMIT = 120;
-const TASK_FIELDS = ['title', 'status', 'due', 'description'] as const;
+
+const pageSeenSchema = z.strictObject({
+  version: z.number().int().min(1),
+  title: z.string(),
+  bodyMd: z.string(),
+});
+const taskSeenSchema = z.record(z.string(), z.json());
+
+function seenOf<T>(fields: Fields, schema: z.ZodType<T>): T | null {
+  try {
+    const parsed = schema.safeParse(JSON.parse(fields.get('base') ?? ''));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function pageSeen(fields: Fields): Extract<OutboxBase, { kind: 'page_edit' }> | null {
+  const seen = seenOf(fields, pageSeenSchema);
+  const pageId = fields.get('pageId') ?? '';
+  return seen === null ? null : { kind: 'page_edit', pageId, ...seen };
+}
 
 export function slugOf(title: string): string {
   const plain = title.normalize('NFKD').replace(/[̀-ͯ]/g, '');
@@ -22,14 +44,15 @@ export function slugOf(title: string): string {
 const text = (fields: Fields, name: string): string => fields.get(name) ?? '';
 
 async function updatePage(fields: Fields, store: ReplicaStore, uuid: () => string) {
+  const seen = pageSeen(fields);
   const row = await store.getRow('pages', text(fields, 'pageId'));
-  if (row === null) return null;
+  if (row === null || seen === null) return null;
   return [
     {
       command: 'update_page',
       requestId: uuid(),
       pageId: row.id,
-      expectedVersion: row.version,
+      expectedVersion: seen.version,
       slug: row.slug,
       title: text(fields, 'title'),
       parentId: row.parentId,
@@ -97,18 +120,18 @@ function formValue(fields: Fields, property: string): string | null {
   return property === 'due' && value === '' ? null : value;
 }
 
-function storedValue(current: unknown, property: string): unknown {
-  if (current !== undefined && current !== null) return current;
+function storedValue(seen: unknown, property: string): unknown {
+  if (seen !== undefined && seen !== null) return seen;
   return property === 'due' ? null : '';
 }
 
 async function setProperties(fields: Fields, store: ReplicaStore, uuid: () => string) {
   const row = await store.getRow('tasks', text(fields, 'rowId'));
-  if (row === null) return null;
-  const changed = TASK_FIELDS.filter(
-    (property) =>
-      fields.has(property) &&
-      formValue(fields, property) !== storedValue(taskValue(row, property), property),
+  const seen = new Map(Object.entries(seenOf(fields, taskSeenSchema) ?? {}));
+  const shown = OFFLINE_TASK_FIELDS.filter((property) => fields.has(property));
+  if (row === null || shown.some((property) => !seen.has(property))) return null;
+  const changed = shown.filter(
+    (property) => formValue(fields, property) !== storedValue(seen.get(property), property),
   );
   return changed.map((property) => ({
     command: 'set_property',
@@ -117,6 +140,7 @@ async function setProperties(fields: Fields, store: ReplicaStore, uuid: () => st
     rowId: row.id,
     property,
     value: formValue(fields, property),
+    expectedValue: seen.get(property) ?? null,
   }));
 }
 

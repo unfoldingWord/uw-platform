@@ -9,7 +9,7 @@ export const EVERY_AREA: readonly JdArea[] = Array.from(
 
 const SENSITIVE_AREAS: ReadonlySet<JdArea> = new Set(['60-69', '70-79']);
 
-function isSensitiveArea(area: JdArea): boolean {
+export function isSensitiveArea(area: JdArea): boolean {
   return SENSITIVE_AREAS.has(area);
 }
 

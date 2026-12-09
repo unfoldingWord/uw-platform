@@ -32,6 +32,7 @@ export const replicas = declareTable(
     sealedAt: instant('sealed_at'),
     revokedAt: instant('revoked_at'),
     revokedBy: text('revoked_by'),
+    accessDigest: text('access_digest'),
   },
   { classification: 'restricted', offlineEligibility: 'never' },
   (t) => [

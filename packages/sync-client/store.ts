@@ -92,6 +92,8 @@ export const replicaMetaSchema = z.strictObject({
   maxOfflineDays: z.number().int().min(1).max(90),
   cacheDays: z.number().int().min(1).max(90),
   signedOut: z.boolean(),
+  revoked: z.boolean().default(false),
+  checkOwner: z.boolean().default(false),
 });
 
 export type ReplicaMeta = z.infer<typeof replicaMetaSchema>;
@@ -105,6 +107,8 @@ export const emptyMeta: ReplicaMeta = {
   maxOfflineDays: 30,
   cacheDays: 7,
   signedOut: false,
+  revoked: false,
+  checkOwner: false,
 };
 
 export function parseOutboxEntry(value: unknown): OutboxEntry {

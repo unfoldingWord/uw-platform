@@ -2,6 +2,7 @@ import { createLocalJWKSet, errors, exportJWK, generateKeyPair, SignJWT } from '
 import { beforeAll, describe, expect, it } from 'vitest';
 import { refusalSchema } from '@uw/contracts';
 import { createApp } from '../app.tsx';
+import { verifyAccessJwt } from './access.ts';
 import type { Bindings } from '../env.ts';
 import {
   createAccessFixture,
@@ -277,5 +278,26 @@ describe('the two Access applications must carry different audiences', () => {
       503,
       'access_not_configured',
     ]);
+  });
+});
+
+describe('OF-4 the verified identity carries when its session began', () => {
+  const config = {
+    teamDomain: fixtureAccessEnv.ACCESS_TEAM_DOMAIN,
+    audience: fixtureAccessEnv.ACCESS_AUD,
+  };
+
+  it('gives a person the issue time of a verified token', async () => {
+    const before = Math.floor(Date.now() / 1000);
+    const identity = await verifyAccessJwt(await fixture.sign(person), config, fixture.keys);
+    expect(identity?.kind).toBe('person');
+    const issuedAt = identity?.kind === 'person' ? identity.issuedAt : null;
+    expect(issuedAt).toBeInstanceOf(Date);
+    expect(Math.floor((issuedAt?.getTime() ?? 0) / 1000)).toBeGreaterThanOrEqual(before);
+  });
+
+  it('gives no issue time for a token that fails verification', async () => {
+    const forged = tamper(await fixture.sign(person));
+    expect(await verifyAccessJwt(forged, config, fixture.keys)).toBeNull();
   });
 });

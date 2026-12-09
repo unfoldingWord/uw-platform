@@ -354,6 +354,18 @@ describe('OF the offline collections', () => {
   });
 });
 
+describe('OF a new task form offers only fields this device is shown', () => {
+  it('offers a description for a new task only where this device is shown task descriptions', async () => {
+    const store = await seeded();
+    const field = 'form[data-offline-command="create_row"] textarea[name="description"]';
+    const before = documentOf(await shown('/offline/new-task', store));
+    expect(before.querySelector(field)).toBeNull();
+    await store.putRows('tasks', [task(22, { jdArea: '20-29' })]);
+    const after = documentOf(await shown('/offline/new-task', store));
+    expect(after.querySelector(field)).not.toBeNull();
+  });
+});
+
 describe('OF the reconnect review', () => {
   it('lists what was sent and what waits, with a word diff and a proposal for a page conflict', async () => {
     const store = await seeded();

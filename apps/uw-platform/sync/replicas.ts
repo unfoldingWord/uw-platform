@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   jdAreaSchema,
   replicaPlatformSchema,
@@ -69,6 +69,20 @@ export async function personNameOf(db: Executor, personId: string): Promise<stri
     .from(people)
     .where(eq(people.id, personId));
   return row?.name ?? null;
+}
+
+export async function revokedSince(
+  db: Executor,
+  personId: string,
+  since: Date | null,
+): Promise<boolean> {
+  const revoked = since === null ? isNotNull(replicas.revokedAt) : gte(replicas.revokedAt, since);
+  const [row] = await db
+    .select({ id: replicas.id })
+    .from(replicas)
+    .where(and(eq(replicas.personId, personId), revoked))
+    .limit(1);
+  return row !== undefined;
 }
 
 export async function replicaById(

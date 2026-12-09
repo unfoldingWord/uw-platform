@@ -1,5 +1,6 @@
 import { syncOnce } from '@uw/sync-client/engine';
 import { openIdbStore } from '@uw/sync-client/idb-store';
+import { eraseIfExpired } from '@uw/sync-client/seal';
 import type { ReplicaStore } from '@uw/sync-client/store';
 import { queueCommand, type QueueTarget } from './command-core.ts';
 import { replicaLabel } from './label.ts';
@@ -60,6 +61,14 @@ async function hasReplica(parts: Parts): Promise<boolean> {
   return (meta?.replicaId ?? null) !== null;
 }
 
+async function afterPage(parts: Parts, loop: SyncLoop): Promise<unknown> {
+  const store = await parts.store();
+  const meta = await store.getMeta();
+  if (meta === null || meta.replicaId === null || !meta.signedOut) return loop.afterNavigation();
+  await store.putMeta({ ...meta, checkOwner: true });
+  return loop.run();
+}
+
 async function navigate(parts: Parts, loop: SyncLoop, request: Request): Promise<Response> {
   const url = new URL(request.url);
   const fetched = await throughNetwork(
@@ -68,7 +77,7 @@ async function navigate(parts: Parts, loop: SyncLoop, request: Request): Promise
     () => parts.scope.fetch(url.href, { credentials: 'same-origin' }),
   );
   if (fetched.kind === 'page') {
-    if (fetched.response.ok) void loop.afterNavigation();
+    if (fetched.response.ok) void afterPage(parts, loop);
     return fetched.response;
   }
   if (!(await hasReplica(parts))) {
@@ -78,12 +87,26 @@ async function navigate(parts: Parts, loop: SyncLoop, request: Request): Promise
   return screen(parts, url);
 }
 
+async function signOut(parts: Parts, loop: SyncLoop, request: Request): Promise<Response> {
+  const store = await parts.store();
+  if ((await store.listOutbox()).some((entry) => entry.state === 'waiting')) await loop.run();
+  let answered: Response | null = null;
+  await loop.hold(async () => {
+    await store.erase();
+    await broadcast(parts, loop.state());
+    answered = await parts.scope.fetch(request).catch(() => null);
+  });
+  return answered ?? screen(parts, new URL(request.url));
+}
+
 async function command(parts: Parts, request: Request, target: QueueTarget): Promise<Response> {
   const copy = request.clone();
   const answered = await parts.scope.fetch(request).catch(() => null);
   if (answered !== null) return answered;
+  await eraseIfExpired(await parts.store(), new Date());
   const queued = await queueCommand(await parts.store(), target, await copy.text(), new Date());
   if (queued === null) return jsonResponse(400, { status: 'error', reason: 'malformed_command' });
+  if (queued.status === 'needs_connection') return jsonResponse(503, queued);
   await (parts.scope.registration as BackgroundSync).sync?.register(SYNC_TAG).catch(() => null);
   return jsonResponse(202, queued);
 }
@@ -99,7 +122,9 @@ export function offlineWorker(
   const respond = (request: Request, route: Route): Promise<Response> => {
     if (route.kind === 'command') return command(parts, request, route.target);
     if (route.kind === 'screen') return screen(parts, new URL(request.url));
+    if (route.kind === 'sign_out') return signOut(parts, loop, request);
     return navigate(parts, loop, request);
   };
-  return { sync: loop.run, publish: () => broadcast(parts, loop.state()), respond };
+  const publish = () => broadcast(parts, loop.state());
+  return { sync: loop.run, publish, respond };
 }

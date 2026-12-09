@@ -58,7 +58,7 @@ export function withPrincipal(
     c.set('access', null);
     const dev = devEmail(c.env, c.req.url);
     const identity: AccessIdentity | Response = dev
-      ? { kind: 'person', email: dev }
+      ? { kind: 'person', email: dev, issuedAt: null }
       : await verifiedIdentity(c, deps, surfaceOf(c.req.path));
     if (identity instanceof Response) return identity;
     c.set('access', identity);

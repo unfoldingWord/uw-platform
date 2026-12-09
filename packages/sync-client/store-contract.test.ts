@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { openIdbStore } from './idb-store.ts';
 import { memoryStore } from './memory-store.ts';
+import { purgeUnreadable } from './purge.ts';
 import { emptyMeta, type ReplicaStore } from './store.ts';
 import {
   category,
@@ -96,7 +97,7 @@ describe.each(adapters)('%s lists and purges by index', (_name, open) => {
     await store.putRows('task_comments', [taskComment(7, idOf(3)), taskComment(8, idOf(4))]);
     await store.putRows('collections', [collection(9, '20-29'), collection(10)]);
     await store.putRows('collection_properties', [property(11, idOf(9)), property(12, idOf(10))]);
-    await store.putRows('jd_categories', [category('21')]);
+    await store.putRows('jd_categories', [category('21'), category('11'), category('01')]);
     await store.putRows('people', [person(13)]);
     await store.purgeAreas(['20-29']);
     const ids = async (table: Parameters<ReplicaStore['listRows']>[0]) =>
@@ -107,8 +108,17 @@ describe.each(adapters)('%s lists and purges by index', (_name, open) => {
     expect(await ids('task_comments')).toEqual([idOf(8)]);
     expect(await ids('collections')).toEqual([idOf(10)]);
     expect(await ids('collection_properties')).toEqual([idOf(12)]);
-    expect(await ids('jd_categories')).toEqual(['21']);
+    expect((await ids('jd_categories')).sort()).toEqual(['01', '11', '21']);
     expect(await ids('people')).toEqual([idOf(13)]);
+  });
+
+  it('purges the person directory and the categories of areas that are no longer readable', async () => {
+    const store = await open();
+    await store.putRows('jd_categories', [category('01'), category('11'), category('81')]);
+    await store.putRows('people', [person(13), person(14)]);
+    await purgeUnreadable(store, ['00-09', '10-19']);
+    expect((await store.listRows('jd_categories')).map((row) => row.code)).toEqual(['81']);
+    expect(await store.listRows('people')).toEqual([]);
   });
 });
 

@@ -23,6 +23,11 @@ function callerOf(c: Context<AppEnv>): SyncCaller | Response {
   return { db: database.db, actor, personId: actor.personId, at: c.get('now') };
 }
 
+function sessionFrom(c: Context<AppEnv>): Date | null {
+  const access = c.get('access');
+  return access?.kind === 'person' ? access.issuedAt : null;
+}
+
 function accepted(c: Context<AppEnv>, body: unknown): Response {
   c.set('outcome', 'accepted');
   return c.json(body, 200);
@@ -33,8 +38,8 @@ async function handleRegister(c: Context<AppEnv>): Promise<Response> {
   if (caller instanceof Response) return caller;
   const parsed = registerReplicaRequestSchema.safeParse(await readJson(c));
   if (!parsed.success) return refuse(c, 'malformed_command');
-  const made = await registerReplica(caller, parsed.data);
-  if (made === null) return refuse(c, 'not_permitted');
+  const made = await registerReplica(caller, parsed.data, sessionFrom(c));
+  if (typeof made === 'string') return refuse(c, made);
   return accepted(c, registerReplicaReplySchema.parse(made));
 }
 

@@ -98,12 +98,13 @@ async function purgesRevokedArea(db: Database): Promise<void> {
   const first = await syncUntilDone(before, replicaId, { cursor, held: [] });
   expect(first.areas).toEqual(['30-39']);
   const after = caller(db, withoutGrantOn(reader, '30-39'));
+  const sent = await after('POST', '/pull', { replicaId, cursor: first.cursor, held: first.areas });
+  expect(sent.body['status']).toBe('resync');
   const second = await syncUntilDone(after, replicaId, {
-    cursor: first.cursor,
-    held: first.areas,
+    cursor: String(sent.body['cursor']),
+    held: [],
   });
   expect(second.areas).toEqual([]);
-  expect(second.purged).toContain('30-39');
   expect(idsOf(second, 'pages')).toEqual([]);
 }
 
@@ -211,7 +212,7 @@ describe.skipIf(!testServer)('the sync pull', () => {
   it('OF-3 a reader is sent only rows of areas it may read, without withheld properties', () =>
     withAppDatabase(sendsOnlyReadableRows));
 
-  it('OF-4 revoking a grant purges the area on the next pull', () =>
+  it('OF-4 revoking a grant makes the next pull start the replica over without the area', () =>
     withAppDatabase(purgesRevokedArea));
 
   it('OF-5 a replica past its offline age is sealed and sent nothing', () =>

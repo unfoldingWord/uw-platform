@@ -13,6 +13,7 @@ export type LoopDeps = {
 export type SyncLoop = {
   readonly run: () => Promise<SyncReport>;
   readonly afterNavigation: () => Promise<SyncReport | null>;
+  readonly hold: (work: () => Promise<void>) => Promise<void>;
   readonly state: () => LoopState;
 };
 
@@ -27,8 +28,11 @@ const failed: SyncReport = {
   syncedAt: null,
 };
 
+const signingOut: SyncReport = { ...failed, outcome: 'signed_out', reason: null };
+
 export function createSyncLoop(deps: LoopDeps): SyncLoop {
   let inFlight: Promise<SyncReport> | null = null;
+  let holding = false;
   let startedAt: number | null = null;
   let state: LoopState = { syncing: false, report: null };
   const settle = async (report: SyncReport): Promise<SyncReport> => {
@@ -43,10 +47,20 @@ export function createSyncLoop(deps: LoopDeps): SyncLoop {
     await deps.publish(state);
     return settle(await deps.sync().catch(() => failed));
   };
-  const run = (): Promise<SyncReport> => (inFlight ??= start());
+  const run = (): Promise<SyncReport> =>
+    holding ? Promise.resolve(signingOut) : (inFlight ??= start());
+  const hold = async (work: () => Promise<void>): Promise<void> => {
+    holding = true;
+    try {
+      while (inFlight !== null) await inFlight;
+      await work();
+    } finally {
+      holding = false;
+    }
+  };
   const afterNavigation = async (): Promise<SyncReport | null> => {
     if (startedAt !== null && deps.now() - startedAt < NAVIGATION_GAP_MS) return null;
     return run();
   };
-  return { run, afterNavigation, state: () => state };
+  return { run, afterNavigation, hold, state: () => state };
 }

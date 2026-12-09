@@ -3,7 +3,7 @@ import { encodeSyncCursor, syncPullRequestSchema, type SyncPullReply } from '@uw
 import { syncOnce, MAX_ROUNDS } from './engine.ts';
 import { memoryStore } from './memory-store.ts';
 import { emptyMeta, type ReplicaStore } from './store.ts';
-import { entry, idOf, page, personId, replicaId } from './testing/rows.ts';
+import { category, entry, idOf, page, person, personId, replicaId } from './testing/rows.ts';
 import { accepted, fakeServer, refused, type Answer, type Route } from './testing/server.ts';
 
 const now = new Date('2026-12-08T10:00:00.000Z');
@@ -99,26 +99,23 @@ describe('one sync', () => {
 });
 
 describe('one sync starting again', () => {
-  it.each(['sealed', 'revoked'])(
-    'erases everything and registers again when the replica is %s',
-    async (status) => {
-      const store = memoryStore();
-      await store.putMeta({ ...ready, replicaId: idOf(77) });
-      await store.putRows('pages', [page(1)]);
-      await store.putOutbox(entry(1));
-      const { fetch, calls } = server([{ status: 200, json: { status } }, pulled(1)]);
-      const report = await run(store, fetch);
-      expect(calls.map((call) => call.path)).toEqual([
-        '/api/sync/pull',
-        '/api/sync/replicas',
-        '/api/sync/pull',
-      ]);
-      expect(await store.listRows('pages')).toEqual([]);
-      expect(await store.listOutbox()).toEqual([]);
-      expect((await store.getMeta())?.replicaId).toBe(replicaId);
-      expect(report).toMatchObject({ outcome: 'synced', erased: true });
-    },
-  );
+  it('erases everything and registers again when the replica is sealed', async () => {
+    const store = memoryStore();
+    await store.putMeta({ ...ready, replicaId: idOf(77) });
+    await store.putRows('pages', [page(1)]);
+    await store.putOutbox(entry(1));
+    const { fetch, calls } = server([{ status: 200, json: { status: 'sealed' } }, pulled(1)]);
+    const report = await run(store, fetch);
+    expect(calls.map((call) => call.path)).toEqual([
+      '/api/sync/pull',
+      '/api/sync/replicas',
+      '/api/sync/pull',
+    ]);
+    expect(await store.listRows('pages')).toEqual([]);
+    expect(await store.listOutbox()).toEqual([]);
+    expect((await store.getMeta())?.replicaId).toBe(replicaId);
+    expect(report).toMatchObject({ outcome: 'synced', erased: true });
+  });
 
   it('erases the rows and starts again from the cursor a resync names, keeping the replica and outbox', async () => {
     const store = memoryStore();
@@ -225,5 +222,131 @@ describe('one sync with changes waiting or a stale copy', () => {
     const report = await run(store, server([], 'network').fetch);
     expect(report).toMatchObject({ outcome: 'offline', erased: true });
     expect(await store.listRows('pages')).toEqual([]);
+  });
+});
+
+describe('one sync of a revoked replica', () => {
+  it('erases the copy, records the revocation and does not register again', async () => {
+    const store = memoryStore();
+    await store.putMeta({ ...ready, replicaId: idOf(77) });
+    await store.putRows('pages', [page(1)]);
+    await store.putOutbox(entry(1));
+    const { fetch, calls } = server([{ status: 200, json: { status: 'revoked' } }, pulled(1)]);
+    const report = await run(store, fetch);
+    expect(calls.map((call) => call.path)).toEqual(['/api/sync/pull']);
+    expect(await store.listRows('pages')).toEqual([]);
+    expect(await store.listOutbox()).toEqual([]);
+    expect(await store.getMeta()).toEqual({ ...emptyMeta, revoked: true });
+    expect(report).toMatchObject({ outcome: 'revoked', erased: true });
+  });
+
+  it('stays revoked in a later sync without touching the network', async () => {
+    const store = memoryStore();
+    await store.putMeta({ ...emptyMeta, revoked: true });
+    const { fetch, calls } = server([pulled(1)]);
+    const report = await run(store, fetch);
+    expect(calls).toEqual([]);
+    expect(report.outcome).toBe('revoked');
+    expect((await store.getMeta())?.revoked).toBe(true);
+  });
+
+  it('registers again only once signing out has erased the revoked copy', async () => {
+    const store = memoryStore();
+    await store.putMeta({ ...emptyMeta, revoked: true });
+    const { fetch, calls } = server([pulled(1)]);
+    await store.erase();
+    const report = await run(store, fetch);
+    expect(calls.map((call) => call.path)).toEqual(['/api/sync/replicas', '/api/sync/pull']);
+    expect(calls[0]?.body).toEqual({ platform: 'browser', label: 'Firefox on Linux' });
+    expect(await store.getMeta()).toMatchObject({ replicaId, revoked: false });
+    expect(report.outcome).toBe('synced');
+  });
+
+  it('treats a refused first registration as a refusal, not a revocation, and registers once the server agrees', async () => {
+    const store = memoryStore();
+    const first = await run(store, server([], refused('not_permitted', 403)).fetch);
+    expect(first).toMatchObject({ outcome: 'refused', reason: 'not_permitted' });
+    expect((await store.getMeta())?.revoked ?? false).toBe(false);
+    const { fetch, calls } = server([pulled(1)]);
+    const second = await run(store, fetch);
+    expect(calls.map((call) => call.path)).toEqual(['/api/sync/replicas', '/api/sync/pull']);
+    expect(second.outcome).toBe('synced');
+  });
+});
+
+describe('one sync that purges areas', () => {
+  const directory = async (store: ReplicaStore) => {
+    await store.putMeta({ ...ready, held: ['00-09', '10-19'] });
+    await store.putRows('people', [person(13)]);
+    await store.putRows('jd_categories', [category('01'), category('11')]);
+  };
+
+  it('keeps people and categories of an area that left the held set but is still readable', async () => {
+    const store = memoryStore();
+    await directory(store);
+    const { fetch, calls } = server([pulled(6, { purge: ['00-09'] }), pulled(7)]);
+    const report = await run(store, fetch);
+    expect(report.outcome).toBe('synced');
+    expect(calls.map((call) => call.path)).toEqual(['/api/sync/pull', '/api/sync/pull']);
+    expect((await store.listRows('people')).map((row) => row.id)).toEqual([idOf(13)]);
+    expect((await store.listRows('jd_categories')).map((row) => row.code).sort()).toEqual([
+      '01',
+      '11',
+    ]);
+  });
+
+  it('purges people and categories in the same sync once their area is no longer readable', async () => {
+    const store = memoryStore();
+    await directory(store);
+    const { fetch } = server([pulled(6, { purge: ['00-09'] }), pulled(7, { purge: ['00-09'] })]);
+    await run(store, fetch);
+    expect(await store.listRows('people')).toEqual([]);
+    expect((await store.listRows('jd_categories')).map((row) => row.code)).toEqual(['11']);
+  });
+});
+
+describe('one sync of a copy whose owner must be checked', () => {
+  it('clears the owner check once a pull succeeds', async () => {
+    const store = memoryStore();
+    await store.putMeta({ ...ready, signedOut: true, checkOwner: true });
+    await run(store, server([pulled(6)]).fetch);
+    expect(await store.getMeta()).toMatchObject({ signedOut: false, checkOwner: false });
+  });
+});
+
+describe('one sync of a copy that belongs to someone else', () => {
+  it('erases the other person’s copy and outbox when the server refuses its pull, then registers for whoever is signed in', async () => {
+    const store = memoryStore();
+    const other = { id: idOf(88), name: 'Bea Other' };
+    await store.putMeta({ ...ready, replicaId: idOf(77), person: other });
+    await store.putRows('pages', [page(1)]);
+    await store.putOutbox(entry(1));
+    const { fetch, calls } = server(
+      [refused('not_permitted', 403), pulled(1)],
+      registered,
+      (_path, body) => accepted(String(new Map(Object.entries(body as object)).get('requestId'))),
+    );
+    const report = await run(store, fetch);
+    expect(calls.map((call) => call.path)).toEqual([
+      '/api/sync/pull',
+      '/api/sync/replicas',
+      '/api/sync/pull',
+    ]);
+    expect(await store.listRows('pages')).toEqual([]);
+    expect(await store.listOutbox()).toEqual([]);
+    expect(await store.getMeta()).toMatchObject({
+      replicaId,
+      person: { id: personId, name: 'Ana Silva' },
+    });
+    expect(report).toMatchObject({ outcome: 'synced', erased: true });
+  });
+
+  it('erases a refused copy and stops when the signed-in person may not register one either', async () => {
+    const store = memoryStore();
+    await store.putMeta({ ...ready, replicaId: idOf(77) });
+    await store.putRows('pages', [page(1)]);
+    const report = await run(store, fakeServer(() => refused('not_permitted', 403)).fetch);
+    expect(await store.listRows('pages')).toEqual([]);
+    expect(report.erased).toBe(true);
   });
 });

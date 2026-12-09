@@ -55,4 +55,14 @@ describe('the sync status line', () => {
       kind: 'erased',
     });
   });
+
+  it('says the copy was removed and waits for the person to sign in again, ahead of an erasure', () => {
+    const revoked = { ...emptyMeta, revoked: true };
+    expect(syncStatus({ ...base, erased: true, meta: revoked })).toEqual({ kind: 'revoked' });
+  });
+
+  it('says the copy waits to learn whose it is, ahead of an expired session', () => {
+    const unknown = { ...emptyMeta, signedOut: true, checkOwner: true };
+    expect(syncStatus({ ...base, meta: unknown })).toEqual({ kind: 'check_owner' });
+  });
 });

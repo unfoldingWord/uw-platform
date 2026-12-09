@@ -1,5 +1,6 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
+import { NEEDS_CONNECTION_TEXT } from './command-form.ts';
 import { wireTaskChecklist } from './task-checklist.ts';
 
 const TASK = '00000000-0000-4000-8000-000000000001';
@@ -24,9 +25,10 @@ const replies: Readonly<Record<string, Reply>> = {
   error: { status: 409, body: { status: 'error', reason: 'not_permitted' } },
   stale: { status: 409, body: { status: 'error', reason: 'stale_version' } },
   queued: { status: 202, body: { status: 'queued', requestId: TASK } },
+  offline: { status: 503, body: { status: 'needs_connection' } },
 };
 
-function rig(status: 'accepted' | 'error' | 'stale' | 'queued', hold?: Promise<void>) {
+function rig(status: keyof typeof replies, hold?: Promise<void>) {
   const dom = new JSDOM(`<!DOCTYPE html><body>${markup}</body>`);
   const { document } = dom.window;
   const sent: Sent[] = [];
@@ -129,6 +131,17 @@ describe('OF ticking a checklist item while offline', () => {
     expect(box.checked).toBe(true);
     expect(world.document.querySelector('[data-task-checklist-outcome]')?.textContent).toBe(
       'Saved on this device. It is sent when you are back online.',
+    );
+    expect(world.refreshed()).toBe(0);
+  });
+
+  it('puts the box back and says a connection is needed when this device could not keep it', async () => {
+    const world = rig('offline');
+    const box = world.document.querySelector('[data-task-item="1"]') as HTMLInputElement;
+    await tick(world.dom, box);
+    expect(box.checked).toBe(false);
+    expect(world.document.querySelector('[data-task-checklist-outcome]')?.textContent).toBe(
+      NEEDS_CONNECTION_TEXT,
     );
     expect(world.refreshed()).toBe(0);
   });

@@ -80,6 +80,37 @@ describe('OF the service worker runs one sync at a time', () => {
   });
 });
 
+describe('OF nothing syncs while the person signs out', () => {
+  it('waits for the run in flight, then starts no run until the sign out is done', async () => {
+    const held = gate();
+    const signedOut = gate();
+    const steps: string[] = [];
+    const { loop } = loopWith(
+      async () => {
+        steps.push('sync');
+        await held.promise;
+        return synced;
+      },
+      { at: 0 },
+    );
+    const running = loop.run();
+    const holding = loop.hold(async () => {
+      steps.push('sign out');
+      await signedOut.promise;
+    });
+    held.open();
+    await running;
+    await Promise.resolve();
+    const during = await loop.run();
+    expect(during.outcome).toBe('signed_out');
+    signedOut.open();
+    await holding;
+    expect(steps).toEqual(['sync', 'sign out']);
+    await loop.run();
+    expect(steps).toEqual(['sync', 'sign out', 'sync']);
+  });
+});
+
 describe('OF a failed sync never blocks the next one', () => {
   it('turns a sync that throws into a refused report, so the next trigger can run again', async () => {
     let runs = 0;

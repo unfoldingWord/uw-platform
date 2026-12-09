@@ -16,11 +16,23 @@ async function seeded() {
 const fieldsOf = (entries: Record<string, string>): ReadonlyMap<string, string> =>
   new Map(Object.entries(entries));
 
+const taskSeen = JSON.stringify({
+  title: 'Task 2',
+  status: 'open',
+  due: '2027-01-02',
+  description: 'Old',
+});
+
 describe('OF an offline page form becomes the command the server takes', () => {
-  it('edits a page from the replica row, keeping what the form does not show', async () => {
+  it('edits a page against the version the form showed, keeping what the form does not show', async () => {
     const bodies = await offlineBodies(
       'update_page',
-      fieldsOf({ pageId: idOf(1), title: 'New title', bodyMd: 'New body' }),
+      fieldsOf({
+        pageId: idOf(1),
+        base: JSON.stringify({ version: 3, title: 'Page 1', bodyMd: 'Body 1' }),
+        title: 'New title',
+        bodyMd: 'New body',
+      }),
       await seeded(),
       uuid,
     );
@@ -28,7 +40,7 @@ describe('OF an offline page form becomes the command the server takes', () => {
       expect.objectContaining({
         command: 'update_page',
         pageId: idOf(1),
-        expectedVersion: 4,
+        expectedVersion: 3,
         slug: 'page-1',
         parentId: null,
         frontmatter: { owner: 'x' },
@@ -37,11 +49,6 @@ describe('OF an offline page form becomes the command the server takes', () => {
         bodyMd: 'New body',
       }),
     ]);
-  });
-
-  it('refuses an edit of a page that is not on this device', async () => {
-    const fields = fieldsOf({ pageId: idOf(7), title: 'T', bodyMd: '' });
-    expect(await offlineBodies('update_page', fields, await seeded(), uuid)).toBeNull();
   });
 
   it('creates a draft knowledge page in the area of its category, with a slug from its title', async () => {
@@ -64,6 +71,15 @@ describe('OF an offline page form becomes the command the server takes', () => {
   });
 });
 
+describe('OF an offline page edit needs what the form showed', () => {
+  it('refuses an edit of a page that is not on this device, or without the version it showed', async () => {
+    const fields = fieldsOf({ pageId: idOf(7), title: 'T', bodyMd: '' });
+    expect(await offlineBodies('update_page', fields, await seeded(), uuid)).toBeNull();
+    const unseen = fieldsOf({ pageId: idOf(1), title: 'T', bodyMd: '' });
+    expect(await offlineBodies('update_page', unseen, await seeded(), uuid)).toBeNull();
+  });
+});
+
 describe('OF an offline page comment and slug', () => {
   it('comments on a page with no quoted passage', async () => {
     const fields = fieldsOf({ pageId: idOf(1), bodyMd: 'Looks right' });
@@ -81,22 +97,30 @@ describe('OF an offline task form becomes the commands the server takes', () => 
   it('sets each changed property once, on the tasks collection, and nothing for the rest', async () => {
     const fields = fieldsOf({
       rowId: idOf(2),
+      base: taskSeen,
       title: 'Task 2',
       status: 'done',
       due: '',
       description: 'Old',
     });
     const bodies = await offlineBodies('set_property', fields, await seeded(), uuid);
-    expect(bodies?.map((body) => [body['property'], body['value']])).toEqual([
-      ['status', 'done'],
-      ['due', null],
-    ]);
+    expect(bodies?.map((body) => [body['property'], body['value'], body['expectedValue']])).toEqual(
+      [
+        ['status', 'done', 'open'],
+        ['due', null, '2027-01-02'],
+      ],
+    );
     expect(bodies?.[0]).toMatchObject({ collection: 'tasks', rowId: idOf(2) });
   });
 
   it('sends nothing when no property changed', async () => {
-    const fields = fieldsOf({ rowId: idOf(2), title: 'Task 2' });
+    const fields = fieldsOf({ rowId: idOf(2), base: taskSeen, title: 'Task 2' });
     expect(await offlineBodies('set_property', fields, await seeded(), uuid)).toEqual([]);
+  });
+
+  it('refuses a task form that does not carry the value it showed for a field', async () => {
+    const fields = fieldsOf({ rowId: idOf(2), base: '{}', title: 'Changed' });
+    expect(await offlineBodies('set_property', fields, await seeded(), uuid)).toBeNull();
   });
 
   it('creates a task in a held area with its description', async () => {

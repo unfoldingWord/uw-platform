@@ -36,6 +36,13 @@ describe('OF the sync status line', () => {
     expect(again.textContent).toBe('Sign in again');
     expect(again.getAttribute('href')).toBe('/?uw-sign-in=1');
     expect(again.getAttribute('class')).toContain('focus-visible:outline-2');
+    const signOut = found(
+      region.querySelector<HTMLTemplateElement>('template[data-sync-sign-out]'),
+    );
+    const out = found(signOut.content.querySelector('a'));
+    expect(out.textContent).toBe('Sign out and sign in again');
+    expect(out.getAttribute('href')).toBe('/cdn-cgi/access/logout');
+    expect(out.getAttribute('class')).toContain('focus-visible:outline-2');
   });
 
   it('shows in the top bar and in the phone header', async () => {

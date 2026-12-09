@@ -5,6 +5,7 @@ import {
   type OutboxEndpoint,
   type OutboxEntry,
   type OutboxHeld,
+  type SyncPage,
 } from '@uw/contracts';
 import { planOf, taskValue } from './conflict.ts';
 import { postJson } from './http.ts';
@@ -59,9 +60,15 @@ export async function recordCommand(
   return entry;
 }
 
-async function pageBase(store: ReplicaStore, pageId: string | null): Promise<OutboxBase> {
+async function pageBase(
+  store: ReplicaStore,
+  body: Readonly<Record<string, unknown>>,
+): Promise<OutboxBase | null> {
+  const pageId = textOf(body, 'pageId');
   const row = pageId === null ? null : await store.getRow('pages', pageId);
   if (row === null) return { kind: 'none' };
+  const expected = new Map(Object.entries(body)).get('expectedVersion');
+  if (expected !== undefined && expected !== row.version) return null;
   return {
     kind: 'page_edit',
     pageId: row.id,
@@ -80,8 +87,13 @@ async function taskBase(
   if (textOf(body, 'collection') !== 'tasks' || taskId === null || property === null) {
     return { kind: 'none' };
   }
+  const expected = new Map(Object.entries(body));
   const row = await store.getRow('tasks', taskId);
-  const value = row === null ? undefined : taskValue(row, property);
+  const value = expected.has('expectedValue')
+    ? expected.get('expectedValue')
+    : row === null
+      ? undefined
+      : taskValue(row, property);
   if (value === undefined) return { kind: 'none' };
   return { kind: 'task_property', taskId, property, value: JSON.parse(JSON.stringify(value)) };
 }
@@ -90,8 +102,8 @@ export function baseFor(
   store: ReplicaStore,
   command: string,
   body: Readonly<Record<string, unknown>>,
-): Promise<OutboxBase> {
-  if (command === 'update_page') return pageBase(store, textOf(body, 'pageId'));
+): Promise<OutboxBase | null> {
+  if (command === 'update_page') return pageBase(store, body);
   if (command === 'set_property') return taskBase(store, body);
   return Promise.resolve({ kind: 'none' });
 }
@@ -104,7 +116,7 @@ async function sendOnce(deps: ReplayDeps, entry: OutboxEntry, body: unknown): Pr
   const refusal = refusalSchema.safeParse(answer.body);
   if (!refusal.success)
     return answer.status >= 500 ? 'offline' : { held: { reason: 'internal_error' } };
-  if (refusal.data.reason === 'stale_version' && entry.base.kind === 'page_edit') return 'stale';
+  if (refusal.data.reason === 'stale_version' && entry.base.kind !== 'none') return 'stale';
   return { held: { reason: refusal.data.reason } };
 }
 
@@ -184,22 +196,41 @@ export function retryEntry(store: ReplicaStore, id: string): Promise<OutboxEntry
   return change(store, id, retried);
 }
 
-export function resolvePageConflict(
+type Chosen = { readonly title: string; readonly bodyMd: string };
+
+function resolved(entry: OutboxEntry, row: SyncPage | null, chosen: Chosen): OutboxEntry {
+  const theirs = entry.held?.theirs;
+  if (entry.base.kind !== 'page_edit' || theirs === undefined || !('version' in theirs)) {
+    return entry;
+  }
+  if (row === null) return entry;
+  return {
+    ...entry,
+    body: {
+      ...entry.body,
+      expectedVersion: theirs.version,
+      slug: row.slug,
+      parentId: row.parentId,
+      frontmatter: row.frontmatter,
+      status: row.status,
+      ...chosen,
+    },
+    base: { ...entry.base, ...theirs },
+    state: 'waiting',
+    held: null,
+  };
+}
+
+export async function resolvePageConflict(
   store: ReplicaStore,
   id: string,
-  chosen: { readonly title: string; readonly bodyMd: string },
+  chosen: Chosen,
 ): Promise<OutboxEntry | null> {
-  return change(store, id, (entry) => {
-    const theirs = entry.held?.theirs;
-    if (entry.base.kind !== 'page_edit' || theirs === undefined || !('version' in theirs)) {
-      return entry;
-    }
-    return {
-      ...entry,
-      body: { ...entry.body, expectedVersion: theirs.version, ...chosen },
-      base: { ...entry.base, ...theirs },
-      state: 'waiting',
-      held: null,
-    };
-  });
+  const entry = await store.getOutbox(id);
+  if (entry === null) return null;
+  const row =
+    entry.base.kind === 'page_edit' ? await store.getRow('pages', entry.base.pageId) : null;
+  const changed = resolved(entry, row, chosen);
+  await store.putOutbox(changed);
+  return changed;
 }

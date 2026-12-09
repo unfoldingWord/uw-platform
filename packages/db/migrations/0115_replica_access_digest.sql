@@ -1,0 +1,1 @@
+ALTER TABLE "replicas" ADD COLUMN "access_digest" text;

@@ -71,9 +71,10 @@ function planPage(entry: OutboxEntry, base: PageBase, row: SyncPage | null): Pla
 
 function planTask(entry: OutboxEntry, base: TaskBase, row: SyncTask | null): Plan {
   const current = row === null ? undefined : taskValue(row, base.property);
-  if (current === undefined) return { kind: 'send', body: entry.body };
+  const guarded = { kind: 'send' as const, body: { ...entry.body, expectedValue: base.value } };
+  if (current === undefined) return guarded;
   const mine = new Map(Object.entries(entry.body)).get('value');
-  if (same(current, base.value) || same(current, mine)) return { kind: 'send', body: entry.body };
+  if (same(current, base.value) || same(current, mine)) return guarded;
   return {
     kind: 'hold',
     held: { reason: 'conflict', theirs: { value: JSON.parse(JSON.stringify(current)) } },

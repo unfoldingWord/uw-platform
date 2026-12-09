@@ -12,6 +12,7 @@ import {
 } from '@uw/contracts';
 import type { Principal } from '@uw/core/principal';
 import type { Executor } from '@uw/db/client';
+import { accessCheck, holdsNothing, recordAccess } from './access.ts';
 import { holdableAreas } from './areas.ts';
 import { bootStep, type Upserts } from './boot.ts';
 import { initialCursor, readChanges } from './changes.ts';
@@ -47,6 +48,11 @@ function daysSince(replica: StoredReplica, at: Date): number {
   return (at.getTime() - (replica.lastPulledAt ?? replica.createdAt).getTime()) / DAY_MS;
 }
 
+async function resyncOf(pulling: Pulling, replica: StoredReplica): Promise<SyncPullReply> {
+  await markPulled(pulling.db, replica.id, { areas: [], at: pulling.at });
+  return { status: 'resync', cursor: await freshCursor(pulling.db) };
+}
+
 async function haltOf(pulling: Pulling, replica: StoredReplica): Promise<SyncPullReply | null> {
   const { db, at } = pulling;
   if (replica.revokedAt !== null) return { status: 'revoked' };
@@ -57,8 +63,30 @@ async function haltOf(pulling: Pulling, replica: StoredReplica): Promise<SyncPul
     return { status: 'sealed' };
   }
   if (idle <= CHANGE_LOG_DAYS) return null;
-  await markPulled(db, replica.id, { areas: [], at });
-  return { status: 'resync', cursor: await freshCursor(db) };
+  return resyncOf(pulling, replica);
+}
+
+async function accessHalt(
+  pulling: Pulling,
+  replica: StoredReplica,
+  fresh: boolean,
+): Promise<SyncPullReply | null> {
+  const access = await accessCheck(pulling.db, replica.id, pulling.actor, pulling.at);
+  if (access.stored === access.digest) return null;
+  if (!fresh) return resyncOf(pulling, replica);
+  await recordAccess(pulling.db, replica.id, access.digest);
+  return null;
+}
+
+async function haltFor(
+  pulling: Pulling,
+  replica: StoredReplica,
+  request: SyncPullRequest,
+  cursor: SyncCursor,
+): Promise<SyncPullReply | null> {
+  const holdable = holdableAreas(pulling.actor, pulling.at);
+  const fresh = holdsNothing(request, cursor, holdable);
+  return (await haltOf(pulling, replica)) ?? (await accessHalt(pulling, replica, fresh));
 }
 
 async function changeStep(pulling: Pulling, plan: PullPlan, cursor: SyncCursor): Promise<Step> {
@@ -110,7 +138,7 @@ export async function pull(pulling: Pulling, request: SyncPullRequest): Promise<
   if (cursor === null) return { ok: false, reason: 'malformed_command' };
   const replica = await ownReplica(pulling, request.replicaId);
   if (replica === null) return { ok: false, reason: 'not_permitted' };
-  const halt = await haltOf(pulling, replica);
+  const halt = await haltFor(pulling, replica, request, cursor);
   if (halt !== null) return { ok: true, reply: halt };
   const target = await heldAreasOf(pulling.db, pulling.actor, pulling.at);
   const plan = planPull(pulling.actor, { held: request.held, cursor }, target, pulling.at);
