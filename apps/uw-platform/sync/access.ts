@@ -15,7 +15,7 @@ function grantKey(grant: Grant): string {
   return `${grant.role}@${grant.scopeKind}:${grant.scopeArea ?? ''}`;
 }
 
-export function grantParts(actor: Principal, at: Date): GrantParts {
+function grantParts(actor: Principal, at: Date): GrantParts {
   const live = actor.grants.filter(
     (grant) => grant.expiresAt === null || new Date(grant.expiresAt) > at,
   );
