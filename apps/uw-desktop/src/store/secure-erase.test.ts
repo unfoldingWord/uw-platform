@@ -81,7 +81,7 @@ describe('the SQLite store purges an area', () => {
     expect(sql.calls.filter((call) => call.kind !== 'all')).toEqual([
       { kind: 'batch', sql: expect.any(Array) },
     ]);
-    expect(sql.calls.find((call) => call.kind === 'batch')?.sql).toHaveLength(5);
+    expect(sql.calls.find((call) => call.kind === 'batch')?.sql).toHaveLength(6);
   });
 
   it('leaves the store untouched when the purge cannot finish', async () => {

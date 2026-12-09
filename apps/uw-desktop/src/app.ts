@@ -1,6 +1,5 @@
 import { syncOnce } from '@uw/sync-client/engine';
 import type { SyncStatus } from '@uw/sync-client/status';
-import type { ReplicaStore } from '@uw/sync-client/store';
 import type { OfflineConfig } from '@uw/offline-ui/offline-config';
 import { matchScreen } from '@uw/offline-ui/screens/registry';
 import { statusNow } from '@uw/offline-ui/status-core';
@@ -19,6 +18,7 @@ import { SETTINGS_PATH } from './screens/paths.ts';
 import { sealCopy, type Sealed } from './seal.ts';
 import { desktopActions, untilSignIn } from './session.ts';
 import { paintStatus } from './status.ts';
+import type { DesktopStore } from './store/owned-files.ts';
 import { applyTheme, markTheme, wireTheme } from './theme.ts';
 
 const SYNC_EVERY_MS = 300_000;
@@ -28,7 +28,7 @@ const FOLDER_EVERY_MS = 1_000;
 export type DesktopDeps = {
   readonly window: Host;
   readonly bridge: Bridge;
-  readonly store: ReplicaStore;
+  readonly store: DesktopStore;
   readonly config: OfflineConfig;
   readonly now: () => Date;
   readonly uuid: () => string;
@@ -71,7 +71,7 @@ function runSoon(parts: Parts, queued: number): void {
 }
 
 async function published(parts: Parts, state: LoopState): Promise<void> {
-  if (!state.syncing) runSoon(parts, await parts.folder.mirror());
+  if (!state.syncing) runSoon(parts, await parts.folder.mirror(state.report?.outcome === 'synced'));
   if (!state.syncing && state.report !== null && !editing(parts)) await parts.router.redraw();
   else await repaint(parts);
 }

@@ -3,6 +3,7 @@ import { syncTableSchema, type JdArea, type OutboxEntry, type SyncTable } from '
 import { purgeRows } from './purge.ts';
 import {
   byRecordedAt,
+  ownerSchema,
   parseOutboxEntry,
   parseRow,
   replicaMetaSchema,
@@ -17,9 +18,9 @@ import {
 const VERSION = 1;
 const META = 'meta';
 const META_KEY = 'replica';
+const OWNER_KEY = 'owner';
 const OUTBOX = 'outbox';
-const everyStore = [META, OUTBOX, ...syncTableSchema.options];
-const everyStoreButOutbox = everyStore.filter((name) => name !== OUTBOX);
+const rowStores: readonly string[] = syncTableSchema.options;
 
 function keyPathOf(table: SyncTable): string {
   return table === 'jd_categories' ? 'code' : 'id';
@@ -105,20 +106,31 @@ class IdbStore implements ReplicaStore {
     await this.database.delete(OUTBOX, id);
   }
 
-  private async clear(names: readonly string[]): Promise<void> {
-    const transaction = this.database.transaction(names, 'readwrite');
+  async getOwner(): Promise<string | null> {
+    const found: unknown = await this.database.get(META, OWNER_KEY);
+    return found === undefined ? null : ownerSchema.parse(found);
+  }
+
+  async putOwner(personId: string): Promise<void> {
+    await this.database.put(META, ownerSchema.parse(personId), OWNER_KEY);
+  }
+
+  private async clear(names: readonly string[], keepOwner: boolean): Promise<void> {
+    const transaction = this.database.transaction([META, ...names], 'readwrite');
+    const meta = transaction.objectStore(META);
     await Promise.all([
       ...names.map((name) => transaction.objectStore(name).clear()),
+      keepOwner ? meta.delete(META_KEY) : meta.clear(),
       transaction.done,
     ]);
   }
 
   erase(): Promise<void> {
-    return this.clear(everyStore);
+    return this.clear([OUTBOX, ...rowStores], false);
   }
 
   eraseRowsKeepOutbox(): Promise<void> {
-    return this.clear(everyStoreButOutbox);
+    return this.clear(rowStores, true);
   }
 }
 

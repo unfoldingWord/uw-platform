@@ -168,6 +168,21 @@ function eraseContract(open: OpenStore): void {
     expect(await store.listRows('people')).toEqual([]);
     expect(await store.listOutbox()).toEqual([entry(1)]);
   });
+
+  it('keeps the outbox owner with the outbox, and forgets it only when the outbox goes', async () => {
+    const store = await filled(open);
+    expect(await store.getOwner()).toBeNull();
+    await store.putOwner(personId);
+    await store.eraseRowsKeepOutbox();
+    expect(await store.getOwner()).toBe(personId);
+    await store.erase();
+    expect(await store.getOwner()).toBeNull();
+  });
+
+  it('refuses an owner that is not a person id', async () => {
+    const store = await open();
+    await expect(store.putOwner('someone')).rejects.toThrow();
+  });
 }
 
 export function storeContract(name: string, open: OpenStore): void {

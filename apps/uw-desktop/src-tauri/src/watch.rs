@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::event::{AccessKind, AccessMode};
+use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 
 use crate::folder::relative_of;
@@ -65,6 +66,15 @@ impl FolderWatch {
     }
 }
 
+fn only_read(kind: &EventKind) -> bool {
+    matches!(
+        kind,
+        EventKind::Access(
+            AccessKind::Open(_) | AccessKind::Read | AccessKind::Close(AccessMode::Read)
+        )
+    )
+}
+
 fn record(pending: &Shared, root: &Path, paths: &[PathBuf]) {
     let Ok(mut pending) = pending.lock() else {
         return;
@@ -82,7 +92,9 @@ pub fn watch(root: &Path, quiet: Duration) -> Result<FolderWatch, String> {
     let sink = Arc::clone(&pending);
     let base = root.to_path_buf();
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
-        if let Ok(event) = result {
+        if let Ok(event) = result
+            && !only_read(&event.kind)
+        {
             record(&sink, &base, &event.paths);
         }
     })

@@ -40,7 +40,11 @@ function refusalOf(reason: unknown): string {
 async function confirmOwner(store: ReplicaStore): Promise<void> {
   const meta = await store.getMeta();
   if (meta === null) return;
-  await store.putMeta({ ...meta, signedOut: false, checkOwner: meta.replicaId !== null });
+  await store.putMeta({
+    ...meta,
+    signedOut: false,
+    checkOwner: meta.checkOwner || meta.replicaId !== null,
+  });
 }
 
 export async function untilSignIn(store: ReplicaStore): Promise<SyncReport | null> {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptyMeta } from '@uw/sync-client/store';
 import { entry, idOf, page } from '@uw/sync-client/testing/rows';
 import { SETTINGS_PATH } from './screens/paths.ts';
 import { platform, pulled, syncedMeta } from './testing/replies.ts';
@@ -49,6 +50,21 @@ describe('signing in on a computer that kept a copy', () => {
     expect(meta?.checkOwner).toBe(true);
     expect(meta?.signedOut).toBe(false);
     expect(world.document.querySelector('h1')?.textContent).not.toContain('Ana private');
+    expect(statusText(world)).toBe('Someone signed in again. This copy is hidden until it syncs.');
+  });
+
+  it('keeps an outbox kept through an app update hidden when the sign-in sync fails', async () => {
+    const world = await desktopWorld({
+      meta: { ...emptyMeta, signedOut: true, checkOwner: true },
+      path: SETTINGS_PATH,
+      state: 'signed_out',
+      answer: () => ({ status: 401, json: null }),
+      seed: async (store) => store.putOutbox(entry(1)),
+    });
+    world.bridge.answer = () => ({ status: 500, json: null });
+    submit(world, 'form[data-command="sign_in"]');
+    await world.desktop.settled();
+    expect((await world.store.getMeta())?.checkOwner).toBe(true);
     expect(statusText(world)).toBe('Someone signed in again. This copy is hidden until it syncs.');
   });
 

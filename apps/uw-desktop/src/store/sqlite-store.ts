@@ -4,6 +4,7 @@ import { purgeRows } from '@uw/sync-client/purge';
 import {
   byRecordedAt,
   emptyMeta,
+  ownerSchema,
   parseOutboxEntry,
   parseRow,
   replicaMetaSchema,
@@ -15,11 +16,13 @@ import {
   type RowIndex,
   type RowOf,
 } from '@uw/sync-client/store';
+import { ownedFileSchema, type DesktopStore, type OwnedFile } from './owned-files.ts';
 import { localSchemaVersion } from './schema-version.ts';
 import type { SqlPort, SqlStatement, SqlValue } from './sql-port.ts';
 
 const REPLICA = 'replica';
 const SCHEMA = 'schema';
+const OWNER = 'owner';
 
 const statement = (sql: string, params: readonly SqlValue[] = []): SqlStatement => ({
   sql,
@@ -32,11 +35,22 @@ const createTables = [
     'CREATE TABLE IF NOT EXISTS replica_rows (tbl TEXT NOT NULL, key TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (tbl, key)) STRICT',
   ),
   statement('CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, body TEXT NOT NULL) STRICT'),
+  statement(
+    'CREATE TABLE IF NOT EXISTS folder_files (path TEXT PRIMARY KEY, area TEXT NOT NULL, body TEXT NOT NULL) STRICT',
+  ),
 ];
 
 const clearMeta = statement('DELETE FROM meta WHERE key = ?', [REPLICA]);
 const clearRows = statement('DELETE FROM replica_rows');
 const clearOutbox = statement('DELETE FROM outbox');
+const clearOwner = statement('DELETE FROM meta WHERE key = ?', [OWNER]);
+const TOMBSTONE =
+  "UPDATE folder_files SET body = json_set(body, '$.version', NULL, '$.text', NULL, '$.next', NULL)";
+const tombstoneAll = statement(TOMBSTONE);
+
+function tombstoneAreas(areas: readonly JdArea[]): SqlStatement {
+  return statement(`${TOMBSTONE} WHERE area IN (${areas.map(() => '?').join(', ')})`, areas);
+}
 
 const setMeta = (key: string, value: string): SqlStatement =>
   statement(
@@ -51,6 +65,8 @@ const values = z
   .array(z.object({ value: z.string() }))
   .transform((rows) => rows.map((row) => row.value));
 
+const personSchema = z.object({ person: z.object({ id: ownerSchema }) });
+
 const flagsSchema = z
   .object({ revoked: z.boolean().catch(false), signedOut: z.boolean().catch(false) })
   .catch({ revoked: false, signedOut: false });
@@ -63,10 +79,15 @@ function parsedJson(text: string): unknown {
   }
 }
 
-function keptMeta(text: string | undefined): ReplicaMeta | null {
-  if (text === undefined) return null;
-  const flags = flagsSchema.parse(parsedJson(text));
-  return flags.revoked || flags.signedOut ? { ...emptyMeta, ...flags } : null;
+function keptMeta(text: string | undefined, waiting: boolean): ReplicaMeta | null {
+  const flags = flagsSchema.parse(text === undefined ? null : parsedJson(text));
+  if (!flags.revoked && !flags.signedOut && !waiting) return null;
+  return { ...emptyMeta, ...flags, checkOwner: waiting };
+}
+
+function personOf(text: string | undefined): string | null {
+  const found = personSchema.safeParse(text === undefined ? null : parsedJson(text));
+  return found.success ? found.data.person.id : null;
 }
 
 async function metaValue(port: SqlPort, key: string): Promise<string | undefined> {
@@ -91,7 +112,7 @@ function deferringDeletes(store: ReplicaStore, into: SqlStatement[]): ReplicaSto
   return view;
 }
 
-class SqliteStore implements ReplicaStore {
+class SqliteStore implements DesktopStore {
   constructor(private readonly port: SqlPort) {}
 
   private async bodiesOf(sql: string, params: readonly SqlValue[]): Promise<unknown[]> {
@@ -155,7 +176,8 @@ class SqliteStore implements ReplicaStore {
   async purgeAreas(areas: readonly JdArea[]): Promise<void> {
     const deletes: SqlStatement[] = [];
     await purgeRows(deferringDeletes(this, deletes), areas);
-    if (deletes.length > 0) await this.port.batch(deletes);
+    const all = areas.length === 0 ? deletes : [...deletes, tombstoneAreas(areas)];
+    if (all.length > 0) await this.port.batch(all);
     await scrub(this.port);
   }
 
@@ -183,8 +205,17 @@ class SqliteStore implements ReplicaStore {
     await this.port.batch([statement('DELETE FROM outbox WHERE id = ?', [id])]);
   }
 
+  async getOwner(): Promise<string | null> {
+    const found = await metaValue(this.port, OWNER);
+    return found === undefined ? null : ownerSchema.parse(found);
+  }
+
+  async putOwner(personId: string): Promise<void> {
+    await this.port.batch([setMeta(OWNER, ownerSchema.parse(personId))]);
+  }
+
   async erase(): Promise<void> {
-    await this.port.batch([clearMeta, clearRows, clearOutbox]);
+    await this.port.batch([clearMeta, clearOwner, clearRows, clearOutbox, tombstoneAll]);
     await scrub(this.port);
   }
 
@@ -192,19 +223,54 @@ class SqliteStore implements ReplicaStore {
     await this.port.batch([clearMeta, clearRows]);
     await scrub(this.port);
   }
+
+  async listOwned(): Promise<OwnedFile[]> {
+    const found = await this.bodiesOf('SELECT body FROM folder_files ORDER BY path', []);
+    return found.flatMap((body) => {
+      const owned = ownedFileSchema.safeParse(body);
+      return owned.success ? [owned.data] : [];
+    });
+  }
+
+  async putOwned(file: OwnedFile): Promise<void> {
+    const parsed = ownedFileSchema.parse(file);
+    await this.port.batch([
+      statement(
+        'INSERT INTO folder_files (path, area, body) VALUES (?, ?, ?) ON CONFLICT (path) DO UPDATE SET area = excluded.area, body = excluded.body',
+        [parsed.path, parsed.area, JSON.stringify(parsed)],
+      ),
+    ]);
+  }
+
+  async dropOwned(paths: readonly string[]): Promise<void> {
+    if (paths.length === 0) return;
+    await this.port.batch(
+      paths.map((path) => statement('DELETE FROM folder_files WHERE path = ?', [path])),
+    );
+    await scrub(this.port);
+  }
+}
+
+async function ownerKept(port: SqlPort, meta: string | undefined): Promise<SqlStatement[]> {
+  if ((await metaValue(port, OWNER)) !== undefined) return [];
+  const owner = personOf(meta);
+  return owner === null ? [] : [setMeta(OWNER, owner)];
 }
 
 async function upgrade(port: SqlPort, version: string): Promise<void> {
-  const kept = keptMeta(await metaValue(port, REPLICA));
+  const meta = await metaValue(port, REPLICA);
+  const waiting = (await port.all('SELECT id FROM outbox LIMIT 1', [])).length > 0;
+  const kept = keptMeta(meta, waiting);
   const restored = kept === null ? [] : [setMeta(REPLICA, JSON.stringify(kept))];
-  await port.batch([clearMeta, clearRows, setMeta(SCHEMA, version), ...restored]);
+  const owner = await ownerKept(port, meta);
+  await port.batch([clearMeta, clearRows, setMeta(SCHEMA, version), ...owner, ...restored]);
   await scrub(port);
 }
 
 export async function openSqliteStore(
   port: SqlPort,
   version: string = localSchemaVersion,
-): Promise<ReplicaStore> {
+): Promise<DesktopStore> {
   await port.all('PRAGMA secure_delete = ON', []);
   await port.all('PRAGMA journal_mode = WAL', []);
   await port.batch(createTables);

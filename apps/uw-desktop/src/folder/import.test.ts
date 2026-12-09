@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createPageCommandSchema, updatePageCommandSchema } from '@uw/contracts';
-import { memoryStore } from '@uw/sync-client/memory-store';
-import { emptyMeta, type ReplicaStore } from '@uw/sync-client/store';
+import { emptyMeta } from '@uw/sync-client/store';
 import { idOf, page } from '@uw/sync-client/testing/rows';
+import type { DesktopStore } from '../store/owned-files.ts';
+import { memoryDesktop } from '../testing/memory-ledger.ts';
 import { fakeFolder, type FakeFolder } from '../testing/fake-folder.ts';
 import { importFolder } from './import.ts';
 import { parseFile } from './markdown.ts';
@@ -13,13 +14,13 @@ const NEW = '10-19/trip-report.md';
 const now = new Date('2026-12-08T10:00:00.000Z');
 
 type Setup = {
-  store: ReplicaStore;
+  store: DesktopStore;
   folder: FakeFolder;
   run: (paths: string[]) => ReturnType<typeof importFolder>;
 };
 
 async function setup(...rows: ReturnType<typeof page>[]): Promise<Setup> {
-  const store = memoryStore();
+  const store = memoryDesktop();
   await store.putMeta({ ...emptyMeta, held: ['10-19', '60-69'] });
   await store.putRows('pages', rows.length === 0 ? [page(1)] : rows);
   const folder = fakeFolder('/notes');
@@ -79,7 +80,7 @@ describe('an edit made in the folder', () => {
 describe('an edit that changes nothing or more than it may', () => {
   it('does nothing when the file still says what the page says', async () => {
     const { store, run } = await setup();
-    expect(await run([PATH])).toEqual({ queued: 0, retry: [], kept: [], notes: [] });
+    expect(await run([PATH])).toEqual({ queued: 0, retry: [], kept: [], unpulled: [], notes: [] });
     expect(await store.listOutbox()).toEqual([]);
   });
 
@@ -136,7 +137,7 @@ describe('an edit the folder cannot keep', () => {
     edited(folder, PATH, (text) => text.replace('First', 'Second'));
     const done = await run([PATH]);
     expect(done.notes).toEqual([
-      `${PATH} has a change waiting for your review under Reconnect, so this edit was not sent. Your text stays in the file. Save it again after the review.`,
+      `${PATH} has a change waiting for your review under Reconnect, so this edit was not sent yet. Your text stays in the file, and it goes to review too once that change is settled.`,
     ]);
     expect(parseFile(folder.files.get(PATH) ?? '')?.bodyMd).toBe('Second');
     expect((await store.listOutbox())[0]?.body).toMatchObject({ bodyMd: 'First' });
@@ -238,7 +239,13 @@ describe('a new file the platform cannot take', () => {
   it('never reads a file in a sensitive area', async () => {
     const { store, folder, run } = await setup();
     folder.files.set('60-69/secret.md', '---\njd_category: "61"\n---\nText');
-    expect(await run(['60-69/secret.md'])).toEqual({ queued: 0, retry: [], kept: [], notes: [] });
+    expect(await run(['60-69/secret.md'])).toEqual({
+      queued: 0,
+      retry: [],
+      kept: [],
+      unpulled: [],
+      notes: [],
+    });
     expect(await store.listOutbox()).toEqual([]);
   });
 });

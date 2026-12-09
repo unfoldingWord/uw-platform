@@ -3,7 +3,9 @@ import type { ReplicaMeta, ReplicaStore } from '@uw/sync-client/store';
 import { startDesktop, type Desktop } from '../app.ts';
 import type { Host } from '../host.ts';
 import type { PlatformRequest, SignInState } from '../bridge.ts';
+import type { DesktopStore } from '../store/owned-files.ts';
 import { openSqliteStore } from '../store/sqlite-store.ts';
+import { parseFile } from '../folder/markdown.ts';
 import { fakeBridge, type FakeAnswer, type FakeBridge } from './fake-bridge.ts';
 import { fakeFolder } from './fake-folder.ts';
 import { nodeSqlPort } from '../store/testing/node-sql.ts';
@@ -26,6 +28,7 @@ export type WorldOptions = {
   readonly theme?: string;
   readonly folder?: string;
   readonly files?: Readonly<Record<string, string>>;
+  readonly owned?: Readonly<Record<string, string>>;
 };
 
 export type World = {
@@ -48,10 +51,23 @@ function domOf(options: WorldOptions): JSDOM {
   return dom;
 }
 
-async function seeded(options: WorldOptions): Promise<ReplicaStore> {
+async function seeded(options: WorldOptions): Promise<DesktopStore> {
   const store = await openSqliteStore(nodeSqlPort());
   if (options.meta !== undefined) await store.putMeta(options.meta);
   await options.seed?.(store);
+  for (const [path, text] of Object.entries(options.owned ?? {})) {
+    const parsed = parseFile(text);
+    const [area = ''] = path.split('/');
+    const pageId = parsed?.uwId ?? null;
+    await store.putOwned({
+      path,
+      pageId,
+      area,
+      version: parsed?.uwVersion ?? null,
+      text,
+      next: null,
+    });
+  }
   return store;
 }
 

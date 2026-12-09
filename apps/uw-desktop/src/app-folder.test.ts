@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SYNC_PROTOCOL } from '@uw/contracts';
 import { idOf, page } from '@uw/sync-client/testing/rows';
-import { parseFile } from './folder/markdown.ts';
+import { parseFile, renderFile } from './folder/markdown.ts';
 import { SETTINGS_PATH } from './screens/paths.ts';
 import { bodyOf, platform, pulled, syncedMeta } from './testing/replies.ts';
 import { desktopWorld, outcomeOf, submit, type World } from './testing/world.ts';
@@ -89,6 +89,7 @@ describe('the folder follows the copy', () => {
       meta: syncedMeta,
       seed: seedPages,
       folder: '/notes',
+      owned: { [PATH]: renderFile(page(1)) },
       files: { [PATH]: `---\nuw_id: "${idOf(1)}"\nuw_version: 1\ntitle: "Page 1"\n---\nOffline` },
     });
     const [entry] = await world.store.listOutbox();
@@ -114,6 +115,7 @@ describe('erasing the copy empties the folder', () => {
       meta: { ...syncedMeta, lastSyncedAt: '2026-11-01T09:00:00.000Z' },
       seed: seedPages,
       folder: '/notes',
+      owned: { [PATH]: `---\nuw_id: "${idOf(1)}"\nuw_version: 1\n---\nkept from last time` },
       files: {
         [PATH]: `---\nuw_id: "${idOf(1)}"\nuw_version: 1\n---\nkept from last time`,
         '10-19/mine.md': 'My own words, never sent',

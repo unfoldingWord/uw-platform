@@ -57,11 +57,20 @@ describe('the SQLite store across an app update', () => {
     const path = file();
     await filledAt(path, 'one');
     const again = await openSqliteStore(port(path), 'two');
-    expect(await again.getMeta()).toBeNull();
+    expect(await again.getMeta()).toEqual({ ...emptyMeta, checkOwner: true });
     expect(await again.listRows('pages')).toEqual([]);
     expect(await again.listOutbox()).toEqual([entry(1)]);
     const third = await openSqliteStore(port(path), 'two');
     expect(await third.listOutbox()).toEqual([entry(1)]);
+  });
+
+  it('keeps the outbox owner through a schema change, and forgets it on erase', async () => {
+    const path = file();
+    await filledAt(path, 'one');
+    const again = await openSqliteStore(port(path), 'two');
+    expect(await again.getOwner()).toBe(contractMeta.person.id);
+    await again.erase();
+    expect(await again.getOwner()).toBeNull();
   });
 
   it('remembers a revoked or signed-out copy through a schema change', async () => {

@@ -3,6 +3,7 @@ import { purgeRows } from './purge.ts';
 import {
   byRecordedAt,
   fieldOf,
+  ownerSchema,
   parseOutboxEntry,
   parseRow,
   replicaMetaSchema,
@@ -18,6 +19,7 @@ import {
 
 class MemoryStore implements ReplicaStore {
   private meta: ReplicaMeta | null = null;
+  private owner: string | null = null;
   private readonly tables = new Map<SyncTable, Map<string, AnyRow>>();
   private readonly outbox = new Map<string, OutboxEntry>();
 
@@ -86,8 +88,17 @@ class MemoryStore implements ReplicaStore {
     this.outbox.delete(id);
   }
 
+  async getOwner(): Promise<string | null> {
+    return this.owner;
+  }
+
+  async putOwner(personId: string): Promise<void> {
+    this.owner = ownerSchema.parse(personId);
+  }
+
   async erase(): Promise<void> {
     this.meta = null;
+    this.owner = null;
     this.tables.clear();
     this.outbox.clear();
   }

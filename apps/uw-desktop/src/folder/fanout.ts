@@ -1,43 +1,57 @@
 import type { JdArea, SyncTable } from '@uw/contracts';
-import type { IndexedRow, ReplicaMeta, ReplicaStore, RowIndex, RowOf } from '@uw/sync-client/store';
-import { parseFile } from './markdown.ts';
+import type { IndexedRow, ReplicaMeta, RowIndex, RowOf } from '@uw/sync-client/store';
+import {
+  tombstoneOf,
+  type DesktopStore,
+  type FolderLedger,
+  type OwnedFile,
+} from '../store/owned-files.ts';
 import type { FolderBridge } from './port.ts';
 import { unserialized, type Serial } from './serial.ts';
-import { areaOfPath } from './view.ts';
 
 export type Fanout = {
-  readonly erased: () => Promise<void>;
-  readonly purged: (areas: readonly JdArea[]) => Promise<void>;
+  readonly erased: (ledger: FolderLedger) => Promise<void>;
+  readonly purged: (ledger: FolderLedger, areas: readonly JdArea[]) => Promise<void>;
 };
 
 const UNDELETED =
   'The files in your markdown folder could not all be deleted. Delete them by hand.';
 
-async function removeIfOurs(folder: FolderBridge, path: string): Promise<boolean> {
-  let text: string | null;
-  try {
-    text = await folder.read(path);
-  } catch {
-    return false;
+type Which = (file: OwnedFile) => boolean;
+
+async function removeEach(folder: FolderBridge, ledger: FolderLedger, files: OwnedFile[]) {
+  const removed: string[] = [];
+  const failed: OwnedFile[] = [];
+  for (const file of files) {
+    try {
+      await folder.remove(file.path);
+      removed.push(file.path);
+    } catch {
+      failed.push(file);
+    }
   }
-  if (text !== null && (parseFile(text)?.uwId ?? null) !== null) await folder.remove(path);
-  return true;
+  await ledger.dropOwned(removed);
+  for (const file of failed) await ledger.putOwned(tombstoneOf(file));
+  return failed.length === 0;
+}
+
+async function removeWhich(folder: FolderBridge, ledger: FolderLedger, which: Which) {
+  const files = (await ledger.listOwned()).filter(which);
+  if (files.length === 0) return true;
+  if ((await folder.current()) === null) {
+    await ledger.dropOwned(files.map((file) => file.path));
+    return true;
+  }
+  return removeEach(folder, ledger, files);
 }
 
 export async function removeFiles(
   folder: FolderBridge,
-  gone: (path: string) => boolean,
+  ledger: FolderLedger,
+  which: Which,
   note: (text: string) => void,
 ): Promise<void> {
-  if ((await folder.current().catch(() => null)) === null) return;
-  let whole = true;
-  try {
-    for (const path of await folder.list()) {
-      if (gone(path) && !(await removeIfOurs(folder, path))) whole = false;
-    }
-  } catch {
-    whole = false;
-  }
+  const whole = await removeWhich(folder, ledger, which).catch(() => false);
   if (!whole) note(UNDELETED);
 }
 
@@ -46,19 +60,22 @@ export function folderFanout(
   note: (text: string) => void,
   serial: Serial = unserialized,
 ): Fanout {
-  const removeWhere = (gone: (path: string) => boolean) =>
-    serial(() => removeFiles(folder, gone, note));
+  const removeWhere = (ledger: FolderLedger, which: Which) =>
+    serial(() => removeFiles(folder, ledger, which, note));
   return {
-    erased: () => removeWhere(() => true),
-    purged: (areas) => {
+    erased: (ledger) => removeWhere(ledger, () => true),
+    purged: (ledger, areas) => {
       const purged = new Set<string>(areas);
-      return removeWhere((path) => purged.has(areaOfPath(path)));
+      return removeWhere(ledger, (file) => purged.has(file.area));
     },
   };
 }
 
-export function fannedOut(store: ReplicaStore, fanout: Fanout): ReplicaStore {
+export function fannedOut(store: DesktopStore, fanout: Fanout): DesktopStore {
   return {
+    listOwned: () => store.listOwned(),
+    putOwned: (file) => store.putOwned(file),
+    dropOwned: (paths) => store.dropOwned(paths),
     getMeta: () => store.getMeta(),
     putMeta: (meta: ReplicaMeta) => store.putMeta(meta),
     putRows<T extends SyncTable>(table: T, rows: readonly RowOf<T>[]) {
@@ -78,18 +95,20 @@ export function fannedOut(store: ReplicaStore, fanout: Fanout): ReplicaStore {
       try {
         await store.purgeAreas(areas);
       } finally {
-        await fanout.purged(areas);
+        await fanout.purged(store, areas);
       }
     },
     putOutbox: (entry) => store.putOutbox(entry),
     getOutbox: (id) => store.getOutbox(id),
     listOutbox: () => store.listOutbox(),
     deleteOutbox: (id) => store.deleteOutbox(id),
+    getOwner: () => store.getOwner(),
+    putOwner: (personId) => store.putOwner(personId),
     erase: async () => {
       try {
         await store.erase();
       } finally {
-        await fanout.erased();
+        await fanout.erased(store);
       }
     },
     eraseRowsKeepOutbox: () => store.eraseRowsKeepOutbox(),

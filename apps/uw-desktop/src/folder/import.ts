@@ -1,4 +1,4 @@
-import type { ReplicaStore } from '@uw/sync-client/store';
+import type { DesktopStore } from '../store/owned-files.ts';
 import type { EditDeps } from './edits.ts';
 import {
   changeOf,
@@ -9,10 +9,12 @@ import {
   refused,
   sameText,
   saveChange,
+  shownBase,
   words,
   type Imported,
   type Step,
 } from './import-step.ts';
+import { isTombstone, ledgerPort, ownedFiles, ownsText } from './ledger.ts';
 import { parseFile, renderFile, type ParsedFile } from './markdown.ts';
 import type { FolderPort } from './port.ts';
 import { folderPages, inSensitiveArea, pathOf, type FolderPages, type PageFile } from './view.ts';
@@ -52,7 +54,7 @@ async function renamed(step: Step, path: string, own: PageFile, parsed: ParsedFi
   const home = pathOf(own);
   const change = changeOf(parsed, own);
   if (own.entry?.state === 'held') return keepStray(step, path, own, words.held(path));
-  const saved = await saveChange(step, own, change);
+  const saved = await saveChange(step, own, change, shownBase(own));
   if (saved === 'retry') return void step.done.retry.push(path);
   if (refused(step, path, saved)) {
     return putBack(step, home, own, words.deleted(home));
@@ -86,11 +88,14 @@ async function readable(step: Step, path: string, found: Found): Promise<void> {
   const file = own ?? at;
   if (file !== null) return edit(step, path, file, parsed, text);
   if (parsed.uwId === null) return draft(step, path, parsed);
+  if (step.port.owned.has(path)) return void step.done.unpulled.push(path);
   return keep(step, path, words.gone(path));
 }
 
 async function present(step: Step, path: string, text: string): Promise<void> {
-  if (step.written.get(path) === text) return;
+  const owned = step.port.owned.get(path);
+  if (isTombstone(owned)) return;
+  if (ownsText(owned, text)) return step.port.settle(path, text);
   const pages = await folderPages(step.store);
   const at = pages.byPath.get(path) ?? null;
   const parsed = parseFile(text);
@@ -107,14 +112,14 @@ async function absent(step: Step, path: string): Promise<void> {
 }
 
 export async function importFolder(
-  store: ReplicaStore,
-  port: FolderPort,
+  store: DesktopStore,
+  folder: FolderPort,
   paths: readonly string[],
   deps: EditDeps,
-  written: ReadonlyMap<string, string> = new Map(),
 ): Promise<Imported> {
-  const done: Imported = { queued: 0, retry: [], kept: [], notes: [] };
-  const step: Step = { store, port, deps, done, written };
+  const done: Imported = { queued: 0, retry: [], kept: [], unpulled: [], notes: [] };
+  const port = ledgerPort(store, folder, await ownedFiles(store));
+  const step: Step = { store, port, deps, done };
   const missing: string[] = [];
   for (const path of paths.filter((each) => !inSensitiveArea(each))) {
     const text = await readOf(step, path);

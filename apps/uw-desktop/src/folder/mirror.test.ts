@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { OutboxEntry } from '@uw/contracts';
-import { memoryStore } from '@uw/sync-client/memory-store';
-import { emptyMeta, type ReplicaStore } from '@uw/sync-client/store';
+import { emptyMeta } from '@uw/sync-client/store';
 import { idOf, page } from '@uw/sync-client/testing/rows';
+import type { DesktopStore } from '../store/owned-files.ts';
+import { memoryDesktop } from '../testing/memory-ledger.ts';
 import { fakeFolder } from '../testing/fake-folder.ts';
 import { parseFile } from './markdown.ts';
 import { mirrorFolder } from './mirror.ts';
 
-async function storeWith(...rows: ReturnType<typeof page>[]): Promise<ReplicaStore> {
-  const store = memoryStore();
+async function storeWith(...rows: ReturnType<typeof page>[]): Promise<DesktopStore> {
+  const store = memoryDesktop();
   await store.putRows('pages', rows);
   return store;
 }

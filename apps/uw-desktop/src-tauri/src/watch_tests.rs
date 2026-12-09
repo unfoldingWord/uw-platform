@@ -97,3 +97,17 @@ fn ignores_sensitive_areas_temporary_files_and_other_files() {
     fs::write(dir.path().join("10-19").join("todo.txt"), "x").expect("written");
     assert!(settled_within(&watched, Duration::from_secs(2)).is_empty());
 }
+
+#[test]
+fn does_not_report_a_page_file_that_was_only_read() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.path().join("10-19")).expect("made");
+    let file = dir.path().join("10-19").join("a.md");
+    fs::write(&file, "page").expect("written");
+    let watched = watch(dir.path(), QUIET).expect("watching");
+    for _ in 0..3 {
+        assert_eq!(fs::read_to_string(&file).expect("read"), "page");
+        sleep(Duration::from_millis(100));
+    }
+    assert!(settled_within(&watched, Duration::from_secs(2)).is_empty());
+}

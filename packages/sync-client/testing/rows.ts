@@ -120,3 +120,34 @@ export function entry(n: number, change: Partial<OutboxEntry> = {}): OutboxEntry
     ...change,
   };
 }
+
+export function pageEdit(base: SyncPage, bodyMd: string): OutboxEntry {
+  const id = idOf(0x2001);
+  return {
+    id,
+    endpoint: '/api/pages/commands',
+    command: 'update_page',
+    body: {
+      command: 'update_page',
+      requestId: id,
+      pageId: base.id,
+      expectedVersion: base.version,
+      slug: base.slug,
+      title: base.title,
+      parentId: base.parentId,
+      frontmatter: {},
+      bodyMd,
+      status: base.status,
+    },
+    base: {
+      kind: 'page_edit',
+      pageId: base.id,
+      version: base.version,
+      title: base.title,
+      bodyMd: base.bodyMd,
+    },
+    recordedAt: '2026-12-08T09:00:00.000Z',
+    state: 'waiting',
+    held: null,
+  };
+}

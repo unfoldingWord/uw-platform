@@ -8,7 +8,8 @@ import {
 } from '@uw/contracts';
 import { queueCommand, type PageSeen, type QueueTarget } from '@uw/offline-ui/command-core';
 import { mayKeepOffline } from '@uw/offline-ui/offline-eligible';
-import { byRecordedAt, type ReplicaStore } from '@uw/sync-client/store';
+import type { ReplicaStore } from '@uw/sync-client/store';
+import type { Base } from './ledger.ts';
 
 export type Change = { readonly title: string; readonly bodyMd: string };
 export type Saved = 'queued' | 'needs_connection' | 'invalid' | 'retry';
@@ -36,39 +37,20 @@ async function queued(
   return done.status === 'queued' ? 'queued' : 'needs_connection';
 }
 
-function sentText(entry: OutboxEntry, pageId: string, version: number): Change | null {
-  if (entry.state !== 'sent' || entry.base.kind !== 'page_edit') return null;
-  if (entry.base.pageId !== pageId || entry.base.version !== version) return null;
-  const body = updatePageCommandSchema.safeParse(entry.body);
-  return body.success ? { title: body.data.title, bodyMd: body.data.bodyMd } : null;
-}
-
-async function seenAfterSent(
-  store: ReplicaStore,
-  pageId: string,
-  version: number,
-): Promise<PageSeen | undefined> {
-  const entries = [...(await store.listOutbox())].sort(byRecordedAt).reverse();
-  for (const entry of entries) {
-    const sent = sentText(entry, pageId, version);
-    if (sent !== null) return { kind: 'page_edit', pageId, version, ...sent };
-  }
-  return undefined;
-}
-
 export async function queueEdit(
   store: ReplicaStore,
   pageId: string,
-  change: Change,
+  edit: { readonly change: Change; readonly base: Base },
   deps: EditDeps,
 ): Promise<Saved> {
   const row = await store.getRow('pages', pageId);
   if (row === null) return 'invalid';
+  const { change, base } = edit;
   const body = {
     command: 'update_page',
     requestId: deps.uuid(),
     pageId: row.id,
-    expectedVersion: row.version,
+    expectedVersion: base.version,
     slug: row.slug,
     title: change.title,
     parentId: row.parentId,
@@ -76,7 +58,7 @@ export async function queueEdit(
     bodyMd: change.bodyMd,
     status: row.status,
   };
-  const seen = await seenAfterSent(store, row.id, row.version);
+  const seen: PageSeen = { kind: 'page_edit', pageId: row.id, ...base };
   return queued(store, 'update_page', body, { ...deps, seen });
 }
 

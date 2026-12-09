@@ -114,6 +114,8 @@ export const emptyMeta: ReplicaMeta = {
   holds: [],
 };
 
+export const ownerSchema = z.uuid();
+
 export function parseOutboxEntry(value: unknown): OutboxEntry {
   return outboxEntrySchema.parse(value);
 }
@@ -137,6 +139,8 @@ export interface ReplicaStore {
   getOutbox(id: string): Promise<OutboxEntry | null>;
   listOutbox(): Promise<OutboxEntry[]>;
   deleteOutbox(id: string): Promise<void>;
+  getOwner(): Promise<string | null>;
+  putOwner(personId: string): Promise<void>;
   erase(): Promise<void>;
   eraseRowsKeepOutbox(): Promise<void>;
 }

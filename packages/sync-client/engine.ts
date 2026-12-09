@@ -10,6 +10,7 @@ import {
 import { applyPull } from './apply.ts';
 import { postJson, type Answer } from './http.ts';
 import { replay, type ReplayReport } from './outbox.ts';
+import { adoptOutbox, forgetReplica, ownerBefore } from './owner.ts';
 import { purgeUnreadable } from './purge.ts';
 import { purgeLapsedHolds } from './holds.ts';
 import { eraseIfExpired } from './seal.ts';
@@ -97,7 +98,8 @@ function readable(cursor: string | null): boolean {
 async function register(deps: SyncDeps, run: Run): Promise<Stop | null> {
   if (run.meta.replicaId !== null && readable(run.meta.cursor)) return null;
   if (run.meta.revoked) return { outcome: 'revoked', reason: null };
-  if (run.meta.cursor !== null) await deps.store.eraseRowsKeepOutbox();
+  const owner = await ownerBefore(deps.store, run.meta);
+  if (run.meta.cursor !== null) run.meta = await forgetReplica(deps.store, run.meta);
   const answer = await postJson(deps.fetch, REGISTER_PATH, {
     protocol: SYNC_PROTOCOL,
     platform: deps.platform,
@@ -107,6 +109,7 @@ async function register(deps: SyncDeps, run: Run): Promise<Stop | null> {
     registerReplicaReplySchema.safeParse(answer.kind === 'answered' ? answer.body : null),
   );
   if (reply === null) return stopOf(deps, run, answer);
+  if (await adoptOutbox(deps.store, owner, reply.person.id)) run.erased = true;
   run.meta = {
     ...run.meta,
     replicaId: reply.replicaId,

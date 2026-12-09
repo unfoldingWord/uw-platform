@@ -1,19 +1,19 @@
-import type { ReplicaStore } from '@uw/sync-client/store';
 import type { Outcome } from '../hold-request.ts';
 import type { FolderFacts } from '../screens/folder-section.tsx';
 import { DESKTOP_ENDPOINT } from '../screens/paths.ts';
 import type { EditDeps } from './edits.ts';
 import { removeFiles } from './fanout.ts';
 import { importFolder } from './import.ts';
-import { mirrorFolder, type MirrorPort } from './mirror.ts';
-import type { FolderBridge, FolderPort } from './port.ts';
+import type { DesktopStore } from '../store/owned-files.ts';
+import { mirrorFolder } from './mirror.ts';
+import type { FolderBridge } from './port.ts';
 import type { Serial } from './serial.ts';
 
 type Action = (fields: ReadonlyMap<string, string>) => Promise<Outcome>;
 
 export type FolderDeps = EditDeps & {
   readonly folder: FolderBridge;
-  readonly store: ReplicaStore;
+  readonly store: DesktopStore;
   readonly notes: string[];
   readonly serial: Serial;
   readonly hold: (work: () => Promise<void>) => Promise<void>;
@@ -22,7 +22,7 @@ export type FolderDeps = EditDeps & {
 export type FolderControl = {
   readonly start: () => Promise<void>;
   readonly poll: () => Promise<number>;
-  readonly mirror: () => Promise<number>;
+  readonly mirror: (complete: boolean) => Promise<number>;
   readonly facts: () => Promise<FolderFacts>;
   readonly actions: () => ReadonlyMap<string, Action>;
 };
@@ -46,29 +46,7 @@ export function remember(notes: string[], note: string): void {
   notes.splice(KEPT_NOTES);
 }
 
-type State = {
-  retry: string[];
-  readonly kept: Set<string>;
-  readonly written: Map<string, string>;
-  readonly port: MirrorPort;
-};
-
-function recording(folder: FolderPort, written: Map<string, string>): MirrorPort {
-  return {
-    unchanged: (path, text) => written.set(path, text),
-    list: () => folder.list(),
-    read: (path) => folder.read(path),
-    write: async (path, text) => {
-      written.delete(path);
-      await folder.write(path, text);
-      written.set(path, text);
-    },
-    remove: async (path) => {
-      written.delete(path);
-      await folder.remove(path);
-    },
-  };
-}
+type State = { retry: string[]; readonly kept: Set<string>; readonly unpulled: Set<string> };
 
 function skipped(state: State, waiting: readonly string[]): Set<string> {
   return new Set([...waiting, ...state.retry, ...state.kept]);
@@ -89,10 +67,14 @@ async function imported(deps: FolderDeps, state: State, paths: readonly string[]
   const all = [...new Set([...state.retry, ...paths])];
   if (all.length === 0) return 0;
   state.retry = all;
-  const done = await importFolder(deps.store, state.port, all, deps, state.written);
+  const done = await importFolder(deps.store, deps.folder, all, deps);
   state.retry = done.retry;
-  for (const path of all) state.kept.delete(path);
+  for (const path of all) {
+    state.kept.delete(path);
+    state.unpulled.delete(path);
+  }
   for (const path of done.kept) state.kept.add(path);
+  for (const path of done.unpulled) state.unpulled.add(path);
   for (const note of done.notes) remember(deps.notes, note);
   return done.queued;
 }
@@ -109,6 +91,7 @@ async function choose(deps: FolderDeps, start: () => Promise<void>, path: string
   } catch (reason) {
     return { text: refusals.get(String(reason)) ?? 'That folder could not be used.' };
   }
+  await deps.store.dropOwned((await deps.store.listOwned()).map((file) => file.path));
   await start();
   return { text: `Your pages are kept as markdown files in ${folder}.`, redraw: true };
 }
@@ -118,31 +101,38 @@ async function forget(deps: FolderDeps): Promise<Outcome> {
     deps.serial(async () => {
       await removeFiles(
         deps.folder,
+        deps.store,
         () => true,
         (note) => remember(deps.notes, note),
       );
       await deps.folder.forget();
+      await deps.store.dropOwned((await deps.store.listOwned()).map((file) => file.path));
     }),
   );
   return { text: FORGOTTEN, redraw: true };
 }
 
-function freshState(folder: FolderPort): State {
-  const written = new Map<string, string>();
-  return { retry: [], kept: new Set(), written, port: recording(folder, written) };
+async function mirrored(
+  deps: FolderDeps,
+  state: State,
+  waiting: readonly string[],
+  complete: boolean,
+) {
+  const notes = await mirrorFolder(deps.store, deps.folder, skipped(state, waiting), complete);
+  for (const note of notes) remember(deps.notes, note);
 }
 
 async function started(deps: FolderDeps, state: State): Promise<void> {
   if (!(await chosen(deps))) return;
   state.retry = [];
   state.kept.clear();
-  state.written.clear();
+  state.unpulled.clear();
   await imported(deps, state, await deps.folder.list());
-  await mirrorFolder(deps.store, state.port, skipped(state, []));
+  await mirrored(deps, state, [], false);
 }
 
 export function createFolder(deps: FolderDeps): FolderControl {
-  const state = freshState(deps.folder);
+  const state: State = { retry: [], kept: new Set(), unpulled: new Set() };
   const start = () => guarded(deps, () => started(deps, state));
   const counted = async (work: () => Promise<number>): Promise<number> => {
     let queued = 0;
@@ -153,12 +143,12 @@ export function createFolder(deps: FolderDeps): FolderControl {
   };
   const poll = () =>
     counted(async () => imported(deps, state, (await deps.folder.changes()).settled));
-  const mirror = () =>
+  const mirror = (complete: boolean) =>
     counted(async () => {
       if (!(await chosen(deps))) return 0;
       const { settled, waiting } = await deps.folder.changes();
-      const queued = await imported(deps, state, settled);
-      await mirrorFolder(deps.store, state.port, skipped(state, waiting));
+      const queued = await imported(deps, state, [...state.kept, ...state.unpulled, ...settled]);
+      await mirrored(deps, state, waiting, complete);
       return queued;
     });
   return {

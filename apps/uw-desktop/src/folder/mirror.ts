@@ -1,11 +1,11 @@
-import type { ReplicaStore } from '@uw/sync-client/store';
-import { parseFile, renderFile } from './markdown.ts';
+import type { DesktopStore } from '../store/owned-files.ts';
+import { isTombstone, ledgerPort, ownedFiles, ownsText, type LedgerPort } from './ledger.ts';
+import { renderFile } from './markdown.ts';
 import type { FolderPort } from './port.ts';
-import { folderPages, inSensitiveArea, type PageFile } from './view.ts';
+import { folderPages, type PageFile } from './view.ts';
 
-export type MirrorPort = FolderPort & {
-  readonly unchanged?: (path: string, text: string) => void;
-};
+export const droppedEdit = (path: string) =>
+  `${path} had a change that was not sent, but its page is no longer kept on this computer, so the file was removed.`;
 
 async function readOf(port: FolderPort, path: string): Promise<string | null | undefined> {
   try {
@@ -15,32 +15,52 @@ async function readOf(port: FolderPort, path: string): Promise<string | null | u
   }
 }
 
-async function place(port: MirrorPort, path: string, file: PageFile, present: boolean) {
-  const text = renderFile(file);
-  const current = present ? await readOf(port, path) : null;
-  if (current === text) port.unchanged?.(path, text);
-  else if (current !== undefined) await port.write(path, text);
+function overwritable(port: LedgerPort, path: string, current: string): boolean {
+  const file = port.owned.get(path);
+  return isTombstone(file) || ownsText(file, current);
 }
 
-async function dropIfOurs(port: FolderPort, path: string): Promise<void> {
-  if (inSensitiveArea(path)) return;
-  const text = await readOf(port, path);
-  if (typeof text === 'string' && (parseFile(text)?.uwId ?? null) !== null) {
-    await port.remove(path);
+async function place(port: LedgerPort, path: string, file: PageFile, present: boolean) {
+  const text = renderFile(file);
+  const current = present ? await readOf(port, path) : null;
+  if (current === undefined) return;
+  if (current === text) await port.unchanged(path, text);
+  else if (current === null || overwritable(port, path, current)) await port.write(path, text);
+}
+
+async function drop(port: LedgerPort, path: string, complete: boolean, notes: string[]) {
+  const file = port.owned.get(path);
+  if (file === undefined || (!complete && !isTombstone(file))) return;
+  const current = await readOf(port, path);
+  if (current === undefined && !isTombstone(file)) return;
+  if (typeof current === 'string' && !isTombstone(file) && !ownsText(file, current)) {
+    notes.push(droppedEdit(path));
   }
+  await port.remove(path);
+}
+
+async function forgetAbsent(store: DesktopStore, port: LedgerPort, kept: Set<string>) {
+  const gone = [...port.owned.keys()].filter((path) => !kept.has(path));
+  await store.dropOwned(gone);
+  for (const path of gone) port.owned.delete(path);
 }
 
 export async function mirrorFolder(
-  store: ReplicaStore,
-  port: MirrorPort,
+  store: DesktopStore,
+  folder: FolderPort,
   skipped: ReadonlySet<string>,
-): Promise<void> {
+  complete = true,
+): Promise<string[]> {
   const { byPath } = await folderPages(store);
+  const port = ledgerPort(store, folder, await ownedFiles(store));
   const present = new Set(await port.list());
+  const notes: string[] = [];
   for (const [path, file] of byPath) {
     if (!skipped.has(path)) await place(port, path, file, present.has(path));
   }
   for (const path of present) {
-    if (!byPath.has(path) && !skipped.has(path)) await dropIfOurs(port, path);
+    if (!byPath.has(path) && !skipped.has(path)) await drop(port, path, complete, notes);
   }
+  await forgetAbsent(store, port, new Set([...present, ...byPath.keys()]));
+  return notes;
 }

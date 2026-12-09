@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { memoryStore } from '@uw/sync-client/memory-store';
 import { emptyMeta } from '@uw/sync-client/store';
 import { idOf, page } from '@uw/sync-client/testing/rows';
+import { memoryDesktop } from '../testing/memory-ledger.ts';
 import { fakeFolder } from '../testing/fake-folder.ts';
 import { fannedOut, folderFanout } from './fanout.ts';
 
@@ -16,9 +16,15 @@ function filled() {
 }
 
 async function storeOver(folder: ReturnType<typeof fakeFolder>, notes: string[] = []) {
-  const inner = memoryStore();
+  const inner = memoryDesktop();
   await inner.putMeta({ ...emptyMeta, held: ['10-19', '20-29'] });
   await inner.putRows('pages', [page(1), page(2, { jdArea: '20-29' })]);
+  for (const [path, n, area] of [
+    ['10-19/page-1.md', 1, '10-19'],
+    ['20-29/page-2.md', 2, '20-29'],
+  ] as const) {
+    await inner.putOwned({ path, pageId: idOf(n), area, version: 1, text: ours(n), next: null });
+  }
   return {
     inner,
     store: fannedOut(
