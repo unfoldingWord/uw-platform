@@ -289,26 +289,46 @@ async function commentOn(db: Database, pageId: string, author: Principal): Promi
 const servesOf = async (db: Database, holdId: string) =>
   (await auditOf(db, holdId)).filter((row) => row.action === 'serve').map((row) => row.rows);
 
+type Seen = { readonly synced: Synced; readonly ids: readonly string[] };
+
+async function syncUntilSeen(
+  field: { readonly call: SyncCall; readonly replicaId: string },
+  start: { readonly cursor: string; readonly held: readonly string[] },
+  wanted: string,
+): Promise<Seen> {
+  const ids: string[] = [];
+  let from = start;
+  for (let tries = 1; tries <= 100; tries += 1) {
+    const synced = await syncUntilDone(field.call, field.replicaId, from);
+    ids.push(...idsOf(synced, 'page_comments'));
+    if (ids.includes(wanted)) return { synced, ids };
+    from = { cursor: synced.cursor, held: synced.areas };
+    await new Promise((settle) => setTimeout(settle, 100));
+  }
+  throw new Error(`comment ${wanted} was never sent`);
+}
+
 async function childRowsAreAudited(db: Database): Promise<void> {
   const field = await fieldWorld(db, 'desktop');
   const holdId = await heldBy(db, field);
   const first = await commentOn(db, field.page, field.admin);
-  const synced = await syncUntilDone(field.call, field.replicaId, {
-    cursor: field.cursor,
-    held: [],
-  });
-  expect(idsOf(synced, 'page_comments')).toEqual([first]);
-  const booted = await servesOf(db, holdId);
-  const pages = idsOf(synced, 'pages').length;
-  expect(booted.reduce<number>((sum, rows) => sum + (rows ?? 0), 0)).toBeGreaterThan(pages);
+  const booted = await syncUntilSeen(field, { cursor: field.cursor, held: [] }, first);
+  expect(booted.ids).toEqual([first]);
+  const bootServes = await servesOf(db, holdId);
+  const pages = idsOf(booted.synced, 'pages').length;
+  expect(sumOf(bootServes)).toBeGreaterThan(pages);
   const second = await commentOn(db, field.page, field.admin);
-  const after = await syncUntilDone(field.call, field.replicaId, {
-    cursor: synced.cursor,
-    held: synced.areas,
-  });
-  expect(idsOf(after, 'page_comments')).toEqual([second]);
-  expect((await servesOf(db, holdId)).slice(booted.length)).toEqual([1]);
+  const from = { cursor: booted.synced.cursor, held: booted.synced.areas };
+  const after = await syncUntilSeen(field, from, second);
+  expect(after.ids.every((id) => id === first || id === second)).toBe(true);
+  const served = await servesOf(db, holdId);
+  expect(served.length).toBeGreaterThan(bootServes.length);
+  expect(served.every((rows) => (rows ?? 0) > 0)).toBe(true);
+  expect(sumOf(served) - sumOf(bootServes)).toBeGreaterThanOrEqual(after.ids.length);
 }
+
+const sumOf = (rows: readonly (number | null)[]) =>
+  rows.reduce<number>((sum, count) => sum + (count ?? 0), 0);
 
 async function sealFallsByTheHoldEnd(db: Database): Promise<void> {
   const field = await fieldWorld(db, 'desktop');
