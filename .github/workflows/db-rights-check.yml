@@ -34,7 +34,7 @@ jobs:
           PGOPTIONS: -c default_transaction_read_only=on
           PGCONNECT_TIMEOUT: '15'
         run: |
-          sql="select (select count(*) from webhook_deliveries) as webhooks, (select count(*) from harness_events) as events, (select max(created_at) from harness_events) as newest_event, now() as now"
+          sql="select (select count(*) from webhook_deliveries) as webhooks, (select count(*) from harness_events) as events, (select max(received_at) from webhook_deliveries) as newest_webhook, now() as now"
           for round in 1 2; do
             for side in oregon ohio; do
               if [[ "$side" == ohio ]]; then target="${STAGING/:15432\//:15433/}"; else target="$STAGING"; fi
