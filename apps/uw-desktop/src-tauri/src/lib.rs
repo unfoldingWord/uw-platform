@@ -1,13 +1,17 @@
 mod commands;
+pub mod credential;
 mod folder;
 mod folder_commands;
 mod http;
 mod keychain;
 mod login;
-mod nav;
-mod origin;
+pub mod menu;
+pub mod nav;
+pub mod origin;
+pub mod probe;
 mod shell;
 mod sql;
+pub mod surface;
 mod token;
 mod watch;
 

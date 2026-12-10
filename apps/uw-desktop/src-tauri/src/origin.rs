@@ -69,6 +69,72 @@ impl Platform {
     }
 }
 
+pub const DEFAULT_ACCESS_TEAM: &str = "https://unfoldingword.cloudflareaccess.com";
+pub const DEFAULT_IDP_HOSTS: &str = "accounts.google.com";
+
+pub fn build_access_team() -> &'static str {
+    option_env!("UW_DESKTOP_ACCESS_TEAM").unwrap_or(DEFAULT_ACCESS_TEAM)
+}
+
+pub fn build_idp_hosts() -> &'static str {
+    option_env!("UW_DESKTOP_IDP_HOSTS").unwrap_or(DEFAULT_IDP_HOSTS)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SignInHosts {
+    team: Option<Url>,
+    idps: Vec<String>,
+}
+
+fn team_origin(text: &str) -> Result<Url, String> {
+    let team = Url::parse(text).map_err(|_| "team_not_a_url".to_owned())?;
+    let wild = team.host_str().is_some_and(|host| host.contains('*'));
+    if team.scheme() != "https" || !is_bare_origin(&team) || wild {
+        return Err("team_not_an_https_origin".to_owned());
+    }
+    Ok(team)
+}
+
+fn idp_host(text: &str) -> Result<String, String> {
+    let host = text.trim();
+    let parsed = Url::parse(&format!("https://{host}/")).ok();
+    let exact = parsed.is_some_and(|url| url.host_str() == Some(host) && url.port().is_none());
+    if exact && !host.is_empty() && !host.contains('*') {
+        Ok(host.to_owned())
+    } else {
+        Err("idp_not_a_host".to_owned())
+    }
+}
+
+fn on_https_default_port(url: &Url) -> bool {
+    url.scheme() == "https" && url.port().is_none()
+}
+
+impl SignInHosts {
+    pub fn parse(platform: &Platform, team: &str, idps: &str) -> Result<Self, String> {
+        if platform.is_dev() {
+            return Ok(Self::default());
+        }
+        let team = team_origin(team)?;
+        let idps = idps.split(',').map(idp_host).collect::<Result<_, _>>()?;
+        Ok(Self {
+            team: Some(team),
+            idps,
+        })
+    }
+
+    pub fn is_team(&self, url: &Url) -> bool {
+        self.team
+            .as_ref()
+            .is_some_and(|team| team.origin() == url.origin() && on_https_default_port(url))
+    }
+
+    pub fn is_idp(&self, url: &Url) -> bool {
+        let host = url.host_str().unwrap_or_default();
+        on_https_default_port(url) && self.idps.iter().any(|idp| idp == host)
+    }
+}
+
 #[cfg(test)]
 #[path = "origin_tests.rs"]
 mod tests;

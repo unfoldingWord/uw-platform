@@ -37,6 +37,37 @@ export function formatInstant(instant: Date): string {
   return `${formatDate(instant)} ${time} UTC`;
 }
 
+export type LocalClock = { readonly now: Date; readonly timeZone?: string };
+
+type LocalParts = { readonly day: string; readonly time: string };
+
+function localParts(instant: Date, timeZone: string | undefined): LocalParts {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    ...(timeZone === undefined ? {} : { timeZone }),
+    hourCycle: 'h12',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((each) => each.type === type)?.value ?? '';
+  return {
+    day: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')} ${part('dayPeriod')}`,
+  };
+}
+
+export function formatLocalInstant(instant: Date, clock: LocalClock): string {
+  if (Number.isNaN(instant.getTime())) {
+    throw new RangeError('formatLocalInstant needs a valid instant');
+  }
+  const shown = localParts(instant, clock.timeZone);
+  const today = localParts(clock.now, clock.timeZone);
+  return shown.day === today.day ? shown.time : `${shown.day} ${shown.time}`;
+}
+
 export function formatDuration(ms: number): string {
   const minutes = Math.max(0, Math.floor(ms / MINUTE_MS));
   const hours = Math.floor(minutes / HOUR_MINUTES);
