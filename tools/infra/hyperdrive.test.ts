@@ -53,7 +53,7 @@ describe('the Hyperdrive configs and how each reaches its database are declared'
   it('verifies the database certificate and host name against a named authority', () => {
     expect(declaration().origin_tls).toEqual({
       sslmode: 'verify-full',
-      ca_certificate: 'aws-rds-us-west-2',
+      ca_certificate: 'aws-rds-us-east-2',
     });
   });
 
