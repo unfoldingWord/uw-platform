@@ -1,0 +1,7 @@
+{
+  "command": "request_replica_hold",
+  "requestId": "00000000-0000-4000-8000-00000000000d",
+  "replicaId": "00000000-0000-4000-8000-00000000000b",
+  "area": "60-69",
+  "reason": "Field visits in January"
+}

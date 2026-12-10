@@ -19,6 +19,45 @@ export const impure = [
 
 export const harnessMayImport = ['^packages/(harness|contracts|core)/', npm('yaml')];
 export const contractsMayImport = ['^packages/contracts/', npm('zod')];
+export const syncClientMayImport = [
+  '^packages/(sync-client|contracts)/',
+  npm('zod'),
+  npm('diff'),
+  npm('idb'),
+];
+export const viewsTesting = '^packages/views/testing/';
+export const viewsTestFile = '^packages/views/.*\\.test\\.tsx?$';
+export const viewsMayImport = [
+  '^packages/(views|contracts|ui|core)/',
+  npm('hono/(jsx|html)'),
+  '(^|node_modules/)hono/dist/(types/)?(jsx|helper/html)/',
+  npm('zod'),
+  npm('unified'),
+  npm('(remark|rehype)[a-z-]*'),
+  npm('(hast|unist)-util-[a-z-]+'),
+  npm('@tanstack/table-core'),
+];
+export const offlineUiMayImport = [
+  '^packages/(offline-ui|sync-client|contracts|ui|views)/',
+  '^packages/core/dates\\.ts$',
+  npm('zod'),
+  npm('diff'),
+  npm('hono'),
+  npm('unified'),
+  npm('remark-(gfm|parse|rehype)'),
+  npm('rehype-(sanitize|stringify)'),
+];
+export const offlineUiTesting = '^packages/offline-ui/testing/';
+export const desktopMayImport = [
+  '^apps/uw-desktop/',
+  '^packages/(sync-client|contracts|offline-ui|ui|views)/',
+  '^packages/core/dates\\.ts$',
+  npm('@tauri-apps'),
+  npm('zod'),
+  npm('hono'),
+];
+export const desktopFrontEnd = '^apps/uw-desktop/src/';
+export const syncClientTesting = '^packages/sync-client/testing/';
 export const testFile = '\\.test\\.ts$';
 export const portContracts = '^packages/harness/port-contracts/';
 export const simMayImport = [

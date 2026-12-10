@@ -1,5 +1,5 @@
 import { reasonText } from '@uw/ui/components/text.ts';
-import { answerOf } from './command-form.ts';
+import { answerOf, QUEUED_TEXT } from './command-form.ts';
 
 type BoardDeps = {
   readonly fetch: typeof fetch;
@@ -34,6 +34,11 @@ function say(board: Element, text: string): void {
   if (region !== null) region.textContent = text;
 }
 
+function boardText(answer: { readonly status: string; readonly reason: string }): string {
+  if (answer.status === 'queued') return QUEUED_TEXT;
+  return answer.status === 'accepted' ? 'Moved' : reasonText(answer.reason);
+}
+
 async function drop(
   board: Element,
   column: Element,
@@ -63,7 +68,7 @@ async function drop(
   const answer =
     response === null ? { status: 'error', reason: 'internal_error' } : await answerOf(response);
   board.removeAttribute('aria-busy');
-  say(board, answer.status === 'accepted' ? 'Moved' : reasonText(answer.reason));
+  say(board, boardText(answer));
   if (answer.status === 'accepted') deps.afterAccepted();
 }
 

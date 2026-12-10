@@ -1,0 +1,6 @@
+{
+  "command": "grant_replica_hold",
+  "requestId": "00000000-0000-4000-8000-00000000000d",
+  "holdId": "00000000-0000-4000-8000-00000000000e",
+  "expiresAt": null
+}

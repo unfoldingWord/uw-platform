@@ -8,7 +8,7 @@ These are settled. Work inside them; changing one is an architecture change (sec
 
 | Concern | Decision |
 |---|---|
-| Language | TypeScript, `strict: true`, no `any`, no `// @ts-ignore` |
+| Language | TypeScript, `strict: true`, no `any`, no `// @ts-ignore`; Rust only in the desktop shell, `apps/uw-desktop/src-tauri`, under a strict clippy (ADR 0068) |
 | Platform | Cloudflare Workers: `uw-platform` (Hono SSR and islands, command API, MCP surface, live hub, Cloudflare Workflows, crons) and `uw-ingest` (webhooks). Postgres (AWS Aurora) through Hyperdrive, reached over a Cloudflare Tunnel and a Workers VPC service. Declared in `infra/`, never clicked |
 | Shape | Ports and adapters. The harness kernel is pure TypeScript in `packages/harness`, reached only through ports, the database included. Every port has a platform adapter and a test adapter; the sim drives the kernel in Node (ADR 0001) |
 | Words | "Kernel" is the pure core. "Engine" means only the code behind the model-vendor seam |
@@ -42,6 +42,7 @@ pnpm check                 typecheck
 pnpm lint                  lint
 pnpm format:check          format
 pnpm verify                the whole chain CI runs, except the dependency audit
+pnpm desktop:check         the desktop app's Rust shell: cargo fmt, a strict clippy, cargo test (not in verify; the Desktop workflow runs it)
 pnpm db:generate           generate a migration from the schema
 pnpm db:migrate            apply migrations to the target in DATABASE_URL
 ```

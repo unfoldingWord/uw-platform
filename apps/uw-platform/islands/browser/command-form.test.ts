@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { harnessCommandSchemas } from '@uw/contracts';
 import { reasonText } from '@uw/ui/components/text.ts';
 import { commandBody } from './command-body.ts';
-import { OUTCOME_TEXT, wireCommandForms } from './command-form.ts';
+import {
+  answerOf,
+  NEEDS_CONNECTION_TEXT,
+  OUTCOME_TEXT,
+  QUEUED_TEXT,
+  wireCommandForms,
+} from './command-form.ts';
 import { morphMain } from './morph.ts';
 
 const harnessId = 'c7000000-0000-4000-8000-000000000001';
@@ -423,5 +429,54 @@ describe('#159 a form that carries a value forgets it once the command is accept
     expect(run.document.querySelector('[data-outcome]')?.textContent).toBe(
       'Key service not configured',
     );
+  });
+});
+
+async function queuedSettlesWithoutRefresh(): Promise<void> {
+  const dom = page(claimForm());
+  const run = wired(dom, async () =>
+    Response.json({ status: 'queued', requestId }, { status: 202 }),
+  );
+  const input = run.document.querySelector('input[name="note"]');
+  input?.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  submit(run.document, run.document.querySelector('button'));
+  await settled();
+  expect(outcomeOf(run.document)).toBe(QUEUED_TEXT);
+  expect(run.document.querySelector('form')?.hasAttribute('data-dirty')).toBe(false);
+  expect(run.document.querySelector('form')?.hasAttribute('aria-busy')).toBe(false);
+  expect(run.accepted()).toBe(0);
+}
+
+async function needsConnectionKeepsTheForm(): Promise<void> {
+  const dom = page(claimForm());
+  const run = wired(dom, async () =>
+    Response.json({ status: 'needs_connection' }, { status: 503 }),
+  );
+  const input = run.document.querySelector('input[name="note"]');
+  input?.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  submit(run.document, run.document.querySelector('button'));
+  await settled();
+  expect(outcomeOf(run.document)).toBe(NEEDS_CONNECTION_TEXT);
+  expect(run.document.querySelector('form')?.hasAttribute('data-dirty')).toBe(true);
+  expect(run.accepted()).toBe(0);
+}
+
+describe('OF a command the service worker saved on this device', () => {
+  it(
+    'says it is saved and sent later, and settles without refreshing',
+    queuedSettlesWithoutRefresh,
+  );
+
+  it(
+    'says a connection is needed and keeps what was typed when the worker could not keep it',
+    needsConnectionKeepsTheForm,
+  );
+});
+
+describe('OF an online control reads an answer the service worker could not keep', () => {
+  it('reads it as refused, in the same plain words the forms use', async () => {
+    const answer = await answerOf(Response.json({ status: 'needs_connection' }, { status: 503 }));
+    expect(answer.status).toBe('error');
+    expect(reasonText(answer.reason)).toBe(NEEDS_CONNECTION_TEXT);
   });
 });

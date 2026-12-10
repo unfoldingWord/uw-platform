@@ -84,6 +84,7 @@ export const setPropertyCommandSchema = z.strictObject({
   rowId: z.uuid(),
   property: propertyKeySchema,
   value: z.json(),
+  expectedValue: z.json().optional(),
 });
 
 export const moveCardCommandSchema = z.strictObject({

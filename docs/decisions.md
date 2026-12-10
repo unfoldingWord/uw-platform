@@ -628,7 +628,7 @@ This number was used and withdrawn. It is not reused.
 
 ## 0033 A platform module queries Postgres directly, in its own data files
 
-*2026-11-25. Amends 0001.*
+*2026-11-25. Amends 0001. Changed by 0067.*
 
 **Decision.** Only the workflow kernel reaches Postgres through a port. A platform module under `apps/` uses Drizzle directly, and only in its own data files: a file imports Drizzle or the schema only inside a module that declares the tables it owns, and never in a route or handler file, a component, a view, an island or any file that imports Hono. Other code calls the module's functions. A module writes only the tables it owns and may read another module's tables in a join. `tools/architecture/data-files.test.ts` holds this.
 
@@ -643,7 +643,9 @@ This number was used and withdrawn. It is not reused.
 - Leaving the rule and recording each file as an exception. Nothing stopped the next file.
 - Refusing reads of another module's tables. Collections, the crosswalk and pages join across modules today, and splitting those joins would move work from the database into the Worker.
 
-**Consequences.** The per-file exceptions for Rule 2 and Postgres are removed from `docs/exceptions.md`. If the offline app is built on a store other than Postgres, the modules that work offline need a port then, and this decision is reopened for those modules.
+**Consequences.** The per-file exceptions for Rule 2 and Postgres are removed from `docs/exceptions.md`. The offline replica does not reopen this decision (ADR 0067): no platform module runs in the browser. What a replica may hold is read on the server by sync sources in `apps/uw-platform/sync/`, which query Postgres like any other module, and the browser holds the result in its own store behind `ReplicaStore` in `packages/sync-client`, which is the client's data and not a module's. A port is needed only if a platform module itself has to run against a store other than Postgres.
+
+**Changes / changed by.** 0067 answers the question this entry left open for offline: the offline reads live in sync sources on the server, so no port is added.
 
 ---
 
@@ -1544,6 +1546,116 @@ Still open: the Brave Search plan and its terms (owner decision 1), the producti
 
 **Consequences.** The `timed` template has no learning loop, which KN-7 otherwise expects of a workflow: each firing stands alone. A timed persona can use only the verbs it holds; research on the open web needs verbs the hosted runs do not have yet. Every firing and every skip is a harness event, and the Agents screen lists the timers with their next run and last item.
 
+## 0067 Offline: the browser is the first replica
+
+*2026-12-08. #196. Changes 0033 and P32.*
+
+**Changes / changed by.** Changed by 0068: the desktop host is a Tauri app, and a desktop replica may hold a sensitive area under a sensitive hold. Changed by 0069: inside the desktop app the service worker does not register.
+
+**Decision.** The installable web app is the first replica. Its service worker keeps a copy of what its person may hold offline in IndexedDB, draws offline screens from it, records commands made offline and sends them on reconnect. The sync logic is a host-agnostic package, `packages/sync-client`, which the desktop app (0068) reuses. Everything sits behind `OFFLINE_SYNC`, which is on in staging and off in production.
+
+- **Server.** `apps/uw-platform/sync/` owns `replicas` and `sync_changes`. Triggers on the eight sync tables write one change row per changed row (table, key, area) in commit order. A pull delivers only change rows from transactions older than the snapshot's xmin, so a transaction in flight during a pull is delivered by a later one. It never ships a change's payload: it re-reads each changed key through the table's sync source, which applies the owner module's read rules for that reader at that instant, and a key that does not come back is a delete.
+- **What a browser holds.** What may leave the server is the sync manifest, generated from the declarations; anything `never`, `restricted` or `sensitive` is out. Within it, pages, tasks and their comments are held for the areas the person's browsing shows (page views in the last 30 days, favourite pages, open tasks they made or are assigned to), within what they may read, at most 20 areas, and never a sensitive area (`60-69`, `70-79`). Collections, their properties and the area categories are held in every area the person may read but the sensitive ones, and people's names are held by anyone who may read the directory. Every browser syncs, with no opt-in step.
+- **Sensitive data never goes to a browser.** No sensitive area is held, and a property classified `sensitive` is dropped from frontmatter, task fields and collection properties. A desktop replica may hold a sensitive area only under a sensitive hold (0068).
+- **Ageing.** People's names (`cache_readonly`) are hidden 7 days after the last sync. A replica that has not synced for 30 days is sealed, and a sealed browser replica is erased, unsent changes included; from day 25 the person is warned. A replica that last pulled more than 35 days ago, when the change log no longer reaches back, is told to start again.
+- **Conflicts.** A change made offline is sent on reconnect when it does not conflict. A conflict is both sides changing the same thing since the copy was taken: a page's title or body changed on both sides to different values, or a task property set on both sides to different values. A page conflict is held on the reconnect review with a word diff and a merge proposal (a three-way patch), which the person saves or discards; nothing is saved silently.
+- **Offline screens.** Pages are edited in a plain markdown text area, not the collaborative editor; live drafts stay online. A collection shows every row with its properties offline, not its saved views, and says that saved views need a connection.
+- **A copy belongs to one person, and revoking it is final.** A pull of another person's replica is refused, and the browser erases that copy, outbox included, before the outbox could be replayed; signing out erases the copy. A revoked replica's browser erases its copy and never registers again on its own. The server registers a new replica for a person only from a session whose Access token was issued after the person's latest revocation (`iat` from the verified token); with no issue time, it refuses whenever any revocation exists.
+- **An access change starts the copy over.** Each replica stores a digest of what can shape its rows: the person's relevant grants and the relevant collections and their property classifications, rules and sources. When the digest changes, the next pull answers `resync`, and keeps answering it until the replica starts from nothing.
+
+**Why.**
+- **The browser is the replica people already have.** Field staff open the installed web app today. A service worker and IndexedDB give them offline reading and capture without a second app to install, sign or update.
+- **The server decides what leaves it.** Re-reading through the owner's rules means a replica gets exactly what that person may read now, so a revoked grant or a newly withheld property takes effect on the next pull, and no read rule is copied into a client that could be altered.
+- **An xid watermark loses nothing.** Ordering by sequence alone would skip a row whose transaction committed after a later one was read.
+- **Interest bounds the copy.** Holding every readable area would put most of the wiki on every phone. Browsing is the best signal of what a person needs in the field, and it needs no settings screen.
+- **Erasing is the only seal a browser can keep.** A browser cannot lock its own storage, so a replica past its limit deletes itself rather than keep current data on a lost device.
+- **A reviewed merge, not a silent one.** Page versions refuse a stale save, so a page edited on both sides must be resolved by a person; edits that touch different things need no one.
+
+**Rejected.**
+- Caching HTML in the service worker. A cached page shows what a person could read when it was cached, not now, and cannot be purged by area.
+- PGlite in the browser. It would ship the server's schema and a database engine to every phone to answer reads the sync sources already answer.
+- Sending every row and filtering in the client. A client that can be altered would then hold what it may not show.
+- Shipping change payloads in the log. The log would hold copies of content, and a payload written under one reader's rules would be wrong for another.
+- A desktop app (Tauri) first. It needs packaging, signing and an update channel before anyone works offline; the browser needs none.
+- Collaborative drafts offline (a CRDT on the replica). The draft hub is per page version and online; merging a CRDT history into versions refused as stale needs its own design.
+- An opt-in per browser. The owner ruled that every browser syncs.
+- A client `restart` flag to allow a new copy after a revocation. Whoever holds the lost browser can set it, so it proves nothing about who is asking.
+- Invalidating only the affected areas when access changes. A property rule's steward lets a grant in one area govern fields in another, and the directory and categories also follow grants, so a comparison by area is easy to get wrong. A full resync costs one re-download per change, and grant changes are rare.
+
+**Consequences.** 0033 needs no port: the offline reads live in sync sources on the server. P32 changes: the service worker keeps the replica and still never caches HTML. The contract takes 15.33.0 for the sync schemas, and migration 0116 adds the tables and triggers; migration 0117 adds `replicas.access_digest`, so every replica made before it starts over once. Revoking does not end the person's Access sessions, which needs Cloudflare's API: a revoked browser with a live identity-provider session may sign in again without typing credentials and register a new copy. A person whose other browser signed in before a revocation must sign out and in there before that browser can register again. A desktop host reuses `packages/sync-client` with its own store. Open question 8 (a native phone app) stays open. Since 0069, the service worker does not register inside the desktop app, and any worker an earlier visit registered there is unregistered, so a page the app shows keeps no browser replica.
+
+## 0068 Desktop: a Tauri app that shows the local screens, with one sign-in through the system browser
+
+*2026-12-09. #196. Changes 0067.*
+
+**Changes / changed by.** Changed by 0069: the window shows the live platform and the local screens are its fallback, the one credential is the live webview's Access session rather than a keychain token, and signing in starts inside the window.
+
+**Decision.** The desktop app, `apps/uw-desktop`, is a Tauri 2 app for Windows, macOS and Linux, and the second replica host. It reuses `packages/sync-client` and the offline screens, which move into `packages/offline-ui` so the service worker and the desktop share them.
+
+- **The live platform, with the copy as its fallback (0069).** The window shows the platform's own pages, and draws the offline screens from the local copy only when a page cannot reach the platform.
+- **One sign-in, the live webview's Access session (0069).** Signing in happens inside the window, and goes to the system browser by the flow `cloudflared` uses only when the identity provider refuses the embedded engine. Every request the sync host makes to the platform goes through one Rust command with a fixed list of routes (registering and listing replicas, pulling, asking for and giving up a hold, page and collection commands), sends the live webview's Access cookie, follows no redirect and, with no session or one about to expire, answers 401 without the network so the status line asks for a sign-in. Signing out, once the person confirms what would be lost, erases the copy and the folder's files and ends the Access session. The origin is fixed when the app is built (`UW_DESKTOP_ORIGIN`, staging by default); a loopback origin is the development server and needs no token.
+- **A thin Rust shell.** Rust holds the window and its two webviews, the SQLite file (rusqlite, bundled), HTTP, the hand-off sign-in, the folder and its watcher, and opening links. The store itself, `ReplicaStore` over SQL, is TypeScript, tested on Node's own SQLite with the same contract suite as the browser's stores. Erasing is one transaction, with `secure_delete` on and the write-ahead log truncated after. The commands are granted only to the app's own local webview, under a strict content security policy.
+- **Protocol versioning.** Every register and pull, and every reply, carries `protocol`. A client that meets another protocol, or a reply it cannot read, stops syncing and says it needs an update, keeping its copy. A `refused` status names why the platform will not sync, so no client says it is up to date when it is not.
+- **Sensitive holds.** A person asks, from the desktop, to hold one sensitive area on that computer, with a reason. An admin of that area or an org admin, never the holder, grants it on the access screen with an end date at most 90 days away, or an admin of that area or an org admin declines it. An admin of the area who asked for it may decline it, never grant it. The holder, the area's admins and org admins can revoke it. Holds live in `replica_holds`, and every request, decision, revocation, expiry and pull that sends a held area's rows is a row in the append-only `replica_hold_audit`. Only a desktop replica's live holds count. A held area is pinned outside the 20-area cap, properties classified sensitive are still dropped, the replica's seal falls no later than the earliest hold end, and the client purges the area at its end even offline. Revoking or sealing the replica revokes its holds; the nightly cron expires lapsed ones.
+- **A markdown folder,** off until the person picks one: one file per page of a held area outside `60-79`, at `<area>/<slug>.md`, with `uw_id`, `uw_version` and `title` in its frontmatter. The app records, in its database, the path, page, version and exact text of every file it wrote. A changed title or body becomes one waiting page edit through the offline checks, based on the recorded version and text, so a pull that lands first makes it a conflict held for review, never a silent overwrite; a file still holding the recorded text is no edit, and a changed file with no record is kept, not sent. A new file becomes a draft; a deleted or renamed page file is put back. A held sensitive area is never written, and every erase, purge, seal, revocation and sign-out deletes every recorded file by path, whatever it now holds, and keeps files the app never wrote. A folder that is unavailable at that moment keeps the paths to delete, the erasure is reported incomplete, and the files go when the folder is found again at launch or chosen again.
+- **No disk encryption check for now.** The owner ruled that it is not a requirement while the app is in testing and can be added later. Builds are unsigned (an ad-hoc signature on macOS), with no updater and no signing keys.
+
+**Why.**
+- **Google refuses sign-in inside an embedded web view.** Access signs people in with Google, so a sign-in must happen in the system browser; loading the platform's site in the window would also need a second credential, a service worker kept out of the way and its own status surface. 0069 replaced this.
+- **One credential, held by the operating system.** The keychain protects the token better than a file, and one Rust command with fixed routes is the only way the window can reach the platform. 0069 replaced this.
+- **Tauri is small and uses the system's web view.** The shell stays thin, and the screens are the ones the browser already draws.
+- **Versioning before anything is released.** Adding `protocol` now costs one contract bump; adding it after desktop builds are in people's hands would strand them silently.
+- **A hold is a narrow, audited, expiring exception.** Field staff need sensitive pages where the connection fails, but only one device, one area and a bounded time, with every serve on record. A second admin keeps a person from granting themselves.
+- **Files let any local tool work offline.** Obsidian, an editor or a local agent can read and edit pages, and the same checks as offline forms decide what is kept.
+
+**Rejected.**
+- Electron. It ships its own browser engine in every build, for no gain over the system web view here.
+- The platform's site inside the web view. Google sign-in is refused there, and it needs a second credential and service worker suppression. Reversed by 0069, which signs in inside the window first, hands off to the system browser when refused, and keeps one credential.
+- Reading the Access cookie from the web view. It needs an embedded sign-in that Google refuses, and cookie access differs by system. Reversed by 0069: the cookie is the one credential.
+- `tauri-plugin-sql`. It would link a second SQLite and expose raw SQL to the window by its own permissions; three narrow commands do the job.
+- An opt-in per browser. A browser cannot keep a sensitive area safely, and the owner ruled that every browser syncs the same way (0067).
+- A disk encryption check before registering. Deferred by the owner; until it lands, a held area sits unencrypted on disk for at most the hold's length.
+
+**Consequences.** Rust joins TypeScript, for the desktop shell only (`AGENTS.md` section 1, Language). The contract takes 15.34.0 for `protocol`, the `desktop` platform and the hold commands, and migration 0118 adds `replica_holds` and `replica_hold_audit` and widens the platform check. The desktop has its own CI workflow, separate from the required checks, and `pnpm desktop:check` for its Rust; the runner guard allows macOS and Windows in that workflow only. The sign-in follows `cloudflared` and is tested against a stand-in for Access, not real Access. Who may self-grant, how an agent's folder edits are attributed, and when builds are signed and updated are open questions 33 to 35 in the PRD.
+
+## 0069 Desktop: the window shows the live platform; the copy is a quiet fallback; fully offline is opt-in
+
+*2026-12-10. #196. Changes 0068 and 0067.*
+
+**Decision.** The desktop app's window shows the platform's own pages from its origin, with everything the web site does. When a page cannot reach the platform, the window shows the same path drawn from this computer's copy instead, and returns to the live page when the platform answers again. Sensitive holds and the markdown folder are unchanged, and are reached from Settings: the person opts in to working fully offline.
+
+- **One window, two webviews.** The window (`main`) holds two child webviews, which needs Tauri's `unstable` feature (`docs/exceptions.md`). `local` is added first and never hidden: it is the app's own bundled page, holding the sync host (the sync loop, the seal, the hold purge, the folder and SQLite) and the copy screens. `live` sits on top and shows the platform. A swap shows or hides `live` only, and the window stays hidden until the first page is drawn. A second shape with two windows is built behind the Cargo feature `e2e-windows`, in case the one-window shape fails on macOS or Windows; it has never been run.
+- **A live page reaches no desktop command.** The one capability names the `local` webview alone, and every command first checks that its caller is `local` on a bundled page (`ensure_sync_host`). Tauri still tells a remote page it runs in the app (`window.isTauri`), and every call it makes is refused.
+- **A closed navigation policy** (`nav.rs`). A platform path stays in `live`, except the reserved paths, a closed set drawn in `local`: Settings (`/desktop`, `/desktop/settings`), sign-out (`/cdn-cgi/access/logout`, `/desktop/sign-out`), the reconnect review (`/offline/reconnect`) and sync now (`/desktop/sync`). Any other `/desktop/` path is blocked, and any other `/offline/` path is drawn by the copy. The Access team host stays in the window, and the identity provider stays only during a sign-in. Any other `https` link opens in the system browser; a link to this computer or that is not `https` is blocked. New windows are refused, and a download is allowed only from the platform, into the Downloads folder.
+- **The copy is a fallback, never a mode.** The shell probes `/health/probe`. A navigation that fails, or a launch with the platform down, draws the same path in the copy, and the copy is shown only after it drew; the live page is shown only once it finished loading and the probe answered. While the copy is shown the probe backs off from 2 to 30 seconds, and it runs every 60 seconds otherwise. When the platform answers, the window goes back to the live page unless the copy holds text the person has not saved. Settings, the sign-out screen and the signing-in screen never leave by themselves. The app opens at the last path it showed (`desktop-state.json`).
+- **The status reaches the live page as data.** The copy publishes a status view, a closed set of kinds, actions and reasons with no free text (`statusViewSchema`). The shell runs one fixed script in a platform page, which dispatches it as the `uw-desktop-status` event, and the page's own script reads it with the same schema, so a forged event changes only that page's own text.
+- **Platform pages behave in the app.** Inside the app the service worker does not register, and any worker an earlier visit left is unregistered. Leaving a copy screen (Settings, Reconnect Review, sign-out) for the live page reloads the live page, since the screen may have changed what it shows or left a refused navigation half-started; a live page that WebKit restores from its back/forward cache reloads too. While the status says offline, a form that writes is held with its text in place and a note, rather than sent to fail.
+- **One credential: the live webview's Access session.** The sync host's requests carry the live webview's `CF_Authorization` cookie, and `CF_Binding` when present, read for each request. No command returns a cookie, and a 401 or a redirect erases nothing. The keychain and the `keyring` crate are gone.
+- **Sign-in starts in the window.** "Sign in" shows the live page, which goes through Access to Google inside the window. If the identity provider refuses the embedded browser (`disallowed_useragent` in its address or its page), the app remembers that for this install and hands the sign-in to the system browser by `cloudflared`'s flow (`handoff.rs`), then sets the app token as the `CF_Authorization` cookie for the platform's host in the live webview and shows the page asked for. The older commands `sign_in`, `sign_out`, `sign_in_state` and `open_in_browser`, which the front end no longer called, are removed (2026-12-10).
+- **Nothing is erased without a click on what would be lost.** The Access logout link opens a sign-out screen in the copy that lists the changes not sent and the folder files that signing out would erase. Keep working erases nothing; confirming erases the copy and the files, then forgets the Access cookies and lets the logout through once.
+- **Native menus** (`menu.rs`), set after the two webviews are added, because on Linux a menu bar added first shrinks the room and cuts off the bottom of the live page.
+- **`freezePrototype` is off.** Tauri freezes `Object.prototype` in every webview, the remote one included, and the live page editor (Milkdown) then fails to mount. The content security policy and the command wall stay.
+- **The copy screens stay as they are; identical copy pages are deferred** to a follow-up pull request. The copy draws today's offline screens. The shared `packages/views` scaffolding and the live goldens already in the repository are that work's base.
+
+**Why.**
+- **People want the platform, not a second app.** A window that always showed the offline screens sent every screen the copy lacks to the browser. The live page gives them everything, and the copy covers only the moments the platform cannot be reached.
+- **The wall is the webview, not the page.** A remote page could be altered or could carry injected content, so it gets no command at all; the local page, which the app ships, does the syncing.
+- **One credential the person can see.** Signing in inside the window gives the live page and the sync host the same session, so they cannot disagree about who is signed in, and signing out in either place ends both.
+- **Google may refuse an embedded browser.** Building both paths means the app still signs in where it does, with no release waiting on a test only the owner's machines can run.
+- **A swap between two drawn pages.** A white page, a browser error page or a half-loaded page is never shown, and nothing typed is lost to an automatic swap.
+
+**Rejected.**
+- An iframe of the platform. The platform sends `frame-ancestors 'none'`.
+- Pointing the app's own page at the platform, or a custom-scheme proxy. Either makes the platform a local origin and hands it every command.
+- Any remote capability, even a narrow one. Every command a remote page can call is a command an altered page can call.
+- Caching live pages per path. They would sit outside the seal, the purge, the holds and the erase, and replay stale forms; 0067 already rejects caching HTML.
+- The platform's service worker inside the app. It would keep a second, browser replica beside the desktop's, outside the holds and the seal.
+- Keeping the keychain token. A second credential next to the webview's session could disagree with it.
+- Two windows as the main shape. It flashes on a swap, and fullscreen on macOS needs care; it stays only as a fallback.
+- A sync asked for by the live page on reconnect or on a timer. The probe owns connectivity, the sync host syncs on its own, and a navigation from the live page could trigger its leave-the-edit prompt.
+
+**Consequences.** 0068's local screens always, its one sign-in through the system browser and its keychain are replaced; its holds, seal, folder, SQLite store and protocol stand. The Linux spike passed the one-window shape, the timers of the local page, the status script under the platform's policy, the folder dialog and the downloads. Google sign-in inside the embedded browser of each system, Access accepting the cookie from the sync host, and the app token accepted as the cookie are untested here and wait for the owner's Mac; if Google refuses the embedded browser and the app token is also refused, how people sign in goes back to the owner. A live write made through a script rather than a form (a checklist tick, a board drop, a file upload, the draft editor's autosave) is not held offline and fails with a general error. The service worker no longer registers in the app (0067).
+
 # Part 2. Workflow design decisions
 
 The shorter decisions of the workflow module (the "harness" in code), under their original ids. An id that a Part 1 entry now states in full points there. Entries that only narrated the order of the first builds were dropped.
@@ -1612,7 +1724,7 @@ Also settled in the first design's review: the scout pass is the first step insi
 | P29 | Builder's hosted model is the persona page's `model` field. For `high` items the first reviewer reads for correctness and the second for security. |
 | P30 | `assumed` and `inferred` learnings get a default review date after their `as_of`. A contradiction is detected by `supersedes` alone. |
 | P31 | Each stage's bracket is a column on the stage row. Reorder is a menu action with drag-and-drop as an addition, and the keyboard way always exists. The play-by-play is paged. A gate the person cannot decide for lack of a domain grant is not shown to them. |
-| P32 | The service worker caches the shell only and holds no workflow data. The tested phone width is fixed. |
+| P32 | The service worker caches the shell and never caches HTML. It holds no workflow data. With offline sync on, it also keeps the browser replica of pages, tasks and collections in IndexedDB and draws offline screens from it (changed by 0067). The tested phone width is fixed. |
 | P34 | The engine seam's loop has a turn cap. A tool error is returned to the model as the tool result. |
 
 Dropped: P33 (per-pull-request databases on a database vendor no longer used), the part of P35 about a requirement-trace gate that was removed on 2026-11-12, and the open-question rows about a phone app and seat prices that D2 and 0006 now answer.

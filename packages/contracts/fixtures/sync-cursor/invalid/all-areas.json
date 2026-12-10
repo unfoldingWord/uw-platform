@@ -1,0 +1,10 @@
+{
+  "tx": "1",
+  "seq": "0",
+  "boot": {
+    "areas": ["*all*"],
+    "readable": false,
+    "source": 0,
+    "after": null
+  }
+}

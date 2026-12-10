@@ -1,0 +1,9 @@
+{
+  "id": "00000000-0000-4000-8000-000000000005",
+  "key": "tasks",
+  "name": "Tasks",
+  "jdArea": "10-19",
+  "rowSource": "tasks",
+  "pageType": null,
+  "description": "Every task."
+}

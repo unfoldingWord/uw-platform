@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   formatDate,
   formatDuration,
   formatInstant,
+  formatLocalInstant,
   knownTimeZone,
   formatMonth,
   isoDateSchema,
@@ -77,6 +78,54 @@ describe('formatInstant', () => {
   it('formatInstant writes the date, the UTC hour and minute, and UTC', () => {
     expect(formatInstant(new Date('2026-10-03T07:05:59.999Z'))).toBe('2026-10-03 07:05 UTC');
     expect(formatInstant(new Date('2026-12-31T23:59:00.000+05:00'))).toBe('2026-12-31 18:59 UTC');
+  });
+});
+
+describe('formatLocalInstant', () => {
+  const now = new Date('2026-12-09T20:00:00.000Z');
+
+  it('writes only the hour and minute when the instant falls on the same local day as now', () => {
+    const at = new Date('2026-12-09T20:16:59.000Z');
+    expect(formatLocalInstant(at, { now, timeZone: 'America/New_York' })).toBe('3:16 PM');
+  });
+
+  it('adds the local date when the instant falls on another local day', () => {
+    const at = new Date('2026-12-09T03:05:00.000Z');
+    expect(formatLocalInstant(at, { now, timeZone: 'America/Chicago' })).toBe('2026-12-08 9:05 PM');
+  });
+
+  it('judges the day in the zone, not in UTC', () => {
+    const at = new Date('2026-12-10T01:00:00.000Z');
+    const later = new Date('2026-12-10T02:00:00.000Z');
+    expect(formatLocalInstant(at, { now: later, timeZone: 'America/Chicago' })).toBe('7:00 PM');
+    expect(formatLocalInstant(at, { now: later, timeZone: 'Asia/Tokyo' })).toBe('10:00 AM');
+  });
+
+  it('writes noon and the minutes after midnight on the twelve-hour clock', () => {
+    const noon = new Date('2026-12-09T12:00:00.000Z');
+    const night = new Date('2026-12-09T00:05:00.000Z');
+    expect(formatLocalInstant(noon, { now, timeZone: 'UTC' })).toBe('12:00 PM');
+    expect(formatLocalInstant(night, { now, timeZone: 'UTC' })).toBe('12:05 AM');
+  });
+
+  it('separates the time from AM or PM with a plain space', () => {
+    const shown = formatLocalInstant(now, { now, timeZone: 'Europe/Berlin' });
+    expect(shown).toBe('9:00 PM');
+    expect(shown).not.toMatch(/[\u00a0\u202f]/);
+  });
+
+  it('uses the system time zone when none is given', () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo');
+    try {
+      const at = new Date('2026-12-09T08:30:00.000Z');
+      expect(formatLocalInstant(at, { now: at })).toBe('5:30 PM');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('refuses an instant that is not a valid date', () => {
+    expect(() => formatLocalInstant(new Date(Number.NaN), { now })).toThrow(RangeError);
   });
 });
 

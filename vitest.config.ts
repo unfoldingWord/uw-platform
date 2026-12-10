@@ -46,10 +46,12 @@ export default defineConfig({
           hookTimeout: 120_000,
           include: [
             'packages/**/*.test.ts',
+            'packages/views/**/*.test.tsx',
             'tools/**/*.test.ts',
             'sim/**/*.test.ts',
             'apps/**/*.pg.test.ts',
             'apps/**/*.node.test.ts',
+            'apps/uw-desktop/**/*.test.ts',
             'apps/uw-platform/islands/browser/**/*.test.ts',
             'apps/uw-platform/islands/editor/**/*.test.ts',
             'apps/uw-platform/islands/worker/**/*.test.ts',

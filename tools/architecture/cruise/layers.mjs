@@ -4,6 +4,15 @@ import {
   impure,
   harnessMayImport,
   contractsMayImport,
+  syncClientMayImport,
+  offlineUiMayImport,
+  offlineUiTesting,
+  viewsMayImport,
+  viewsTesting,
+  viewsTestFile,
+  desktopMayImport,
+  desktopFrontEnd,
+  syncClientTesting,
   testFile,
   portContracts,
   simMayImport,
@@ -23,7 +32,7 @@ export const layerRules = [
     'contracts-imports-nothing',
     'packages/contracts depends on no other workspace code.',
     '^packages/contracts/',
-    '^(apps|sim|packages/(core|db|harness|ui))/',
+    '^(apps|sim|packages/(core|db|harness|ui|offline-ui|views))/',
   ),
   {
     name: 'contracts-imports-zod-only',
@@ -45,19 +54,125 @@ export const layerRules = [
     'core-imports-contracts-only',
     'packages/core depends on packages/contracts and nothing else in the workspace.',
     '^packages/core/',
-    '^(apps|sim|packages/(db|harness|ui))/',
+    '^(apps|sim|packages/(db|harness|ui|offline-ui|views))/',
   ),
+  {
+    name: 'sync-client-imports-contracts-only',
+    comment:
+      'packages/sync-client is host-agnostic: it imports packages/contracts, zod, diff and idb and nothing else.',
+    severity: 'error',
+    from: { path: '^packages/sync-client/', pathNot: [testFile, syncClientTesting] },
+    to: { pathNot: syncClientMayImport },
+  },
+  {
+    name: 'sync-client-tests-import-the-client-vitest-and-fake-indexeddb-only',
+    comment:
+      'A packages/sync-client test or test helper imports what the client may, plus Vitest and fake-indexeddb.',
+    severity: 'error',
+    from: { path: [`^packages/sync-client/.*${testFile}`, syncClientTesting] },
+    to: { pathNot: [...syncClientMayImport, npm('vitest'), npm('fake-indexeddb')] },
+  },
+  {
+    name: 'sync-client-testing-only-in-tests',
+    comment:
+      'Only tests and test helpers import the packages/sync-client test helpers, so Vitest never enters a service worker or desktop bundle.',
+    severity: 'error',
+    from: { path: '^(apps|packages)/', pathNot: [testFile, '/testing/'] },
+    to: { path: syncClientTesting },
+  },
+  {
+    name: 'offline-ui-imports-contracts-sync-client-and-ui-only',
+    comment:
+      'packages/offline-ui draws the offline screens over the replica: it imports packages/contracts, packages/sync-client, packages/ui, core dates, its own files and its rendering libraries, and no server or app code.',
+    severity: 'error',
+    from: { path: '^packages/offline-ui/', pathNot: [testFile, offlineUiTesting] },
+    to: { pathNot: offlineUiMayImport },
+  },
+  {
+    name: 'offline-ui-tests-import-the-offline-ui-vitest-jsdom-and-axe-only',
+    comment:
+      'A packages/offline-ui test or test helper imports what the offline ui may, plus Vitest, jsdom and axe-core.',
+    severity: 'error',
+    from: { path: [`^packages/offline-ui/.*${testFile}`, offlineUiTesting] },
+    to: { pathNot: [...offlineUiMayImport, npm('vitest'), npm('jsdom'), npm('axe-core')] },
+  },
+  {
+    name: 'offline-ui-testing-only-in-tests',
+    comment:
+      'Only tests import the packages/offline-ui test helpers, so jsdom and axe-core never enter a service worker or desktop bundle.',
+    severity: 'error',
+    from: { path: '^(apps|packages)/', pathNot: [testFile, offlineUiTesting] },
+    to: { path: offlineUiTesting },
+  },
+  {
+    name: 'views-imports-contracts-core-ui-only',
+    comment:
+      'packages/views is pure view code shared by the live and copy hosts: it imports packages/contracts, packages/core, packages/ui, its own files, hono/jsx, hono/html, zod, the markdown family and the table core, and no server, store or app code.',
+    severity: 'error',
+    from: { path: '^packages/views/', pathNot: [viewsTestFile, viewsTesting] },
+    to: { pathNot: viewsMayImport },
+  },
+  {
+    name: 'views-tests-import-the-views-vitest-jsdom-axe-and-node-files-only',
+    comment:
+      'A packages/views test or test helper imports what the views may, plus Vitest, jsdom, axe-core and the Node modules that find a file.',
+    severity: 'error',
+    from: { path: [viewsTestFile, viewsTesting] },
+    to: {
+      pathNot: [
+        ...viewsMayImport,
+        npm('vitest'),
+        npm('jsdom'),
+        npm('axe-core'),
+        '^(node:)?(fs|path|url)$',
+      ],
+    },
+  },
+  {
+    name: 'views-testing-only-in-tests',
+    comment:
+      'Only tests and the e2e harness import the packages/views test helpers, so jsdom and axe-core never enter a service worker, desktop or Worker bundle.',
+    severity: 'error',
+    from: {
+      path: '^(apps|packages|sim)/',
+      pathNot: ['\\.test\\.tsx?$', viewsTesting, '/testing/', '^apps/uw-desktop/e2e/'],
+    },
+    to: { path: viewsTesting },
+  },
+  {
+    name: 'desktop-imports-sync-client-contracts-offline-ui-ui-and-tauri-only',
+    comment:
+      'The desktop front end is a client of the platform: it imports packages/sync-client, packages/contracts, packages/offline-ui, packages/ui, core dates, @tauri-apps, zod, hono and its own files, and no server or platform code.',
+    severity: 'error',
+    from: { path: desktopFrontEnd, pathNot: [testFile, '/testing/'] },
+    to: { pathNot: desktopMayImport },
+  },
+  {
+    name: 'desktop-tests-import-what-the-app-may-vitest-and-node-only',
+    comment:
+      'A desktop front-end test or test helper imports what the front end may, plus Vitest, jsdom and the Node modules that open a disk store.',
+    severity: 'error',
+    from: { path: [`${desktopFrontEnd}.*${testFile}`, `${desktopFrontEnd}.*testing/`] },
+    to: {
+      pathNot: [
+        ...desktopMayImport,
+        npm('vitest'),
+        npm('jsdom'),
+        '^(node:)?(sqlite|fs|fs/promises|os|path|url|process|child_process)$',
+      ],
+    },
+  },
   forbidden(
     'db-imports-contracts-and-core',
-    'packages/db imports nothing from apps, the kernel, the sim or the ui.',
+    'packages/db imports nothing from apps, the kernel, the sim, the ui, the offline ui or the views.',
     '^packages/db/',
-    '^(apps|sim|packages/(harness|ui))/',
+    '^(apps|sim|packages/(harness|ui|offline-ui|views))/',
   ),
   forbidden(
     'ui-imports-nothing',
     'packages/ui depends on no other workspace code.',
     '^packages/ui/',
-    '^(apps|sim|packages/(contracts|core|db|harness))/',
+    '^(apps|sim|packages/(contracts|core|db|harness|offline-ui))/',
   ),
   {
     name: 'harness-imports-contracts-and-core-only',
@@ -123,7 +238,7 @@ export const layerRules = [
     'sim-imports-harness-contracts-and-db-only',
     'sim imports packages/harness, packages/contracts and packages/db and nothing else in the workspace.',
     '^sim/',
-    '^(apps|packages/(core|ui))/',
+    '^(apps|packages/(core|ui|offline-ui))/',
   ),
   {
     name: 'sim-imports-harness-contracts-db-and-node-only',

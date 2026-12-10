@@ -1,0 +1,39 @@
+{
+  "name": "@uw/sync-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./apply": "./apply.ts",
+    "./cache": "./cache.ts",
+    "./conflict": "./conflict.ts",
+    "./engine": "./engine.ts",
+    "./holds": "./holds.ts",
+    "./idb-store": "./idb-store.ts",
+    "./memory-store": "./memory-store.ts",
+    "./merge": "./merge.ts",
+    "./outbox": "./outbox.ts",
+    "./page-text": "./page-text.ts",
+    "./purge": "./purge.ts",
+    "./seal": "./seal.ts",
+    "./status": "./status.ts",
+    "./store": "./store.ts",
+    "./testing/rows": "./testing/rows.ts",
+    "./testing/server": "./testing/server.ts",
+    "./testing/pages-platform": "./testing/pages-platform.ts",
+    "./testing/owner": "./testing/owner.ts",
+    "./testing/store-contract": "./testing/store-contract.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@uw/contracts": "workspace:*",
+    "diff": "^9.0.0",
+    "idb": "^8.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.8"
+  }
+}

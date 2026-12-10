@@ -12,12 +12,16 @@
 @source './components/**/*.tsx';
 @source './shapes/**/*.tsx';
 @source '../../apps/uw-platform/**/*.tsx';
+@source '../views/**/*.tsx';
+@source '../offline-ui/**/*.tsx';
 @source './components/flow-layout.ts';
 @source not './dist';
 @source not '../../apps/uw-platform/dist';
 @source not './components/**/*.test.tsx';
 @source not './shapes/**/*.test.tsx';
 @source not '../../apps/uw-platform/**/*.test.tsx';
+@source not '../views/**/*.test.tsx';
+@source not '../offline-ui/**/*.test.tsx';
 
 @theme {
   --*: initial;

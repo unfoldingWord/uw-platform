@@ -119,12 +119,13 @@ describe('PA-20 the hourly cron', () => {
 });
 
 describe('#198 PA-12 PA-14 PA-15 the nightly cron', () => {
-  it('#198 #254 PA-14 PA-15 runs the request retention, the PDF export expiry, the measure output expiry, the sweep, the assistant deletion, the assistant history retention, the proposal expiry and then the comms nightly, each logging database_not_configured as the system principal when there is no database', async () => {
+  it('#198 #254 PA-14 PA-15 runs the request retention, the sync retention, the PDF export expiry, the measure output expiry, the sweep, the assistant deletion, the assistant history retention, the proposal expiry and then the comms nightly, each logging database_not_configured as the system principal when there is no database', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     await runScheduled(controller(GITHUB_SWEEP_CRON), {});
     const skipped = { outcome: 'database_not_configured', principal: 'agent:system' };
     expect(logged(spy)).toEqual([
       expect.objectContaining({ ...skipped, route: 'cron request retention' }),
+      expect.objectContaining({ ...skipped, route: 'cron sync retention' }),
       expect.objectContaining({ ...skipped, route: 'cron pdf export expiry' }),
       expect.objectContaining({ ...skipped, route: 'cron measure output expiry' }),
       expect.objectContaining({ ...skipped, route: 'cron github sweep' }),

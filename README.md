@@ -26,6 +26,7 @@ Each document has one job, and no fact lives in two of them.
 | [`docs/decisions.md`](docs/decisions.md) | Why: each settled decision, its reason and what was rejected, cited everywhere as "ADR NNNN". Read it before changing the shape or reopening a question |
 | [`docs/exceptions.md`](docs/exceptions.md) | Recorded exceptions to the rules |
 | [`infra/README.md`](infra/README.md) | The runbook: how each environment is set up |
+| [`apps/uw-desktop/README.md`](apps/uw-desktop/README.md) | How to build and run the desktop app |
 | [`skills/harness/SKILL.md`](skills/harness/SKILL.md) | The skill an agent loads to work an item in a workflow |
 | [`design-system/README.md`](design-system/README.md) | The design system boards, synced from Claude Design |
 
@@ -47,11 +48,14 @@ A pnpm workspace on Node 22, TypeScript strict throughout. It runs on Cloudflare
 |---|---|
 | `apps/uw-platform/` | The Worker: server-rendered pages with small browser scripts ("islands"), the command API, the MCP endpoint agents use, the live-update hub, hosted agent runs, the Cloudflare Workflows, the queue consumer and the crons |
 | `apps/uw-ingest/` | Public webhooks: signature checks, then onto a queue. Nothing else |
+| `apps/uw-desktop/` | The desktop app: a Tauri window that shows the live platform, and a Rust shell and bundled page that keep the offline copy and an optional markdown folder, and show the copy when the platform cannot be reached |
 | `packages/harness/` | The workflow kernel: commands, reads and views as pure TypeScript over ports. It runs in plain Node and imports no Workers, database or vendor code |
 | `packages/contracts/` | Commands, events, outcomes and the verb registry as Zod schemas, versioned, with fixtures |
 | `packages/db/` | The schema, migrations, and the one store implementation of the kernel's ports |
 | `packages/core/` | Shared basics: dates, access rules, logging, money, principals, modules |
 | `packages/ui/` | Design tokens, the stylesheet, the page shapes and the parts screens are made of |
+| `packages/sync-client/` | The offline copy every replica keeps: its store, the sync engine, the outbox and the seal |
+| `packages/offline-ui/` | The offline screens, command core and status words the service worker and the desktop app share |
 | `sim/` | Scenarios that drive the kernel end to end without a network |
 | `tools/` | Lint rules, architecture checks, CI and infra tests, and the UI build scripts |
 | `infra/` | Wrangler configs, Access policies, container and GitHub App setup |

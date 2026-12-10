@@ -3,11 +3,11 @@ import {
   STRICT_TRANSPORT_SECURITY,
   STRICT_TRANSPORT_SECURITY_HEADER,
 } from '@uw/core/transport-security';
+import { policyOf } from '@uw/ui/components/csp.ts';
 import { inlineScripts } from '@uw/ui/components/inline-scripts.ts';
 import type { AppEnv } from '../deps.ts';
 
 const SWITCHING_PROTOCOLS = 101;
-const plainHost = /^[A-Za-z0-9.:-]+$/;
 
 let hashes: Promise<readonly string[]> | null = null;
 
@@ -21,22 +21,7 @@ export async function contentSecurityPolicy(
   styleNonce: string | null = null,
 ): Promise<string> {
   hashes ??= Promise.all(inlineScripts.map(sha256));
-  const scripts = (await hashes).join(' ');
-  const connect = plainHost.test(host) ? `'self' wss://${host}` : "'self'";
-  return [
-    "default-src 'none'",
-    `script-src 'self' ${scripts}`,
-    styleNonce === null ? "style-src 'self'" : `style-src 'self' 'nonce-${styleNonce}'`,
-    "img-src 'self'",
-    "media-src 'self'",
-    "font-src 'self'",
-    `connect-src ${connect}`,
-    "manifest-src 'self'",
-    "worker-src 'self'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-  ].join('; ');
+  return policyOf(host, await hashes, styleNonce);
 }
 
 export function securityHeaders(): MiddlewareHandler<AppEnv> {

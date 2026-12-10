@@ -180,7 +180,7 @@ _Avoid_: service account, bot user, machine user
 
 **Device**:
 The second segment of `agent:<person>/<device>`: a lowercase name a person gives one of their machines or routines (`laptop`, `hourly-routine`). The first segment is the person's id, so a device identity always names its owner. A person's login names the device in the `x-uw-device` header; a service token's device comes from its binding. In web push, a device is one browser install holding one push subscription, kept by its endpoint.
-_Avoid_: host (that is where a run executes), machine id, client
+_Avoid_: host (that is where a run executes), machine id, client, local copy (that is a **Replica**)
 
 **Service token binding**:
 A row of `service_tokens` that maps one Cloudflare Access service token (by its client id) to the person it acts for and the device it is. Only an org admin binds or revokes one. A token with no live binding cannot reach the MCP surface.
@@ -1159,6 +1159,80 @@ _Avoid_: revert, rollback
 **Redaction**:
 Emptying an assistant's stored text (a request's note and untrusted parts, its effects' payloads, a passed reminder's text or hold's title) while keeping the row and its events. It happens 365 days after a request was recorded (**retention**) or when the person deletes their history.
 _Avoid_: purge, delete (the rows stay)
+
+## Offline
+
+**Replica**:
+One browser's or one desktop app's local copy of what its person may hold offline. It is registered on the server as a `replicas` row, belongs to one person, and is sealed or revoked as a whole.
+_Avoid_: device (that is the second segment of an agent identity), cache (that is the shell cache), local copy
+
+**Sync manifest**:
+The list, generated from the table and page-type declarations, of what may leave the server and how: `sync` (a replica holds it and may change it) or `cache_readonly` (a replica holds it read-only, for a short time). A `never` table or page type is not in it, and neither is anything classified restricted or sensitive.
+_Avoid_: allow-list, sync config, export list
+
+**Sync source**:
+One table the sync read path serves, with the function that re-reads its rows for a reader through the owner module's read rules. A key a source does not return is a delete for the replica.
+_Avoid_: feed, sync table (that is any table in the manifest), adapter
+
+**Change log**:
+`sync_changes`, filled by database triggers, naming which rows of a sync source changed, in commit order. It names a table, a key and an area, never a row's content; a pull re-reads the content through the sync source.
+_Avoid_: event log (that is `harness_events`), outbox, audit log
+
+**Held areas**:
+The areas a replica holds, computed by the server on every pull from its person's browsing: the areas of pages they viewed in the last 30 days, of their favourite pages, and of the open tasks they made or are assigned to, within the areas they may read, never a sensitive area, and at most 20. A desktop replica also holds each area of a live sensitive hold, outside that limit.
+_Avoid_: subscribed areas, offline areas, scope
+
+**Sealed replica**:
+A replica past its maximum offline age, 30 days without a sync by default. The server sends it nothing more, and the client erases it, unsent changes included.
+_Avoid_: expired replica, locked replica, wiped device
+
+**Revoked replica**:
+A replica its person or an org admin revoked. The server sends it nothing more, its browser erases the copy and never registers again on its own, and the person gets a new copy only from a sign-in that began after the revocation.
+_Avoid_: blocked device, banned replica, sealed replica (that is a replica past its offline age)
+
+**Access digest**:
+A hash, stored on each replica, of what can shape the rows that replica may hold: its person's relevant grants and the relevant collections with their property classifications, rules and sources. When it changes, the next pull makes the replica start over.
+_Avoid_: access version, permissions hash, grant cache
+
+**Outbox**:
+The commands a replica recorded offline, replayed with their original request ids when it reconnects. An entry that conflicts, or that the server refuses, is held for its person.
+_Avoid_: queue (that is the ingest queue), pending changes, drafts (that is a working draft of a page)
+
+**Reconnect review**:
+The screen listing what a replica sent on reconnect and what waits for its person, with the reason each waits.
+_Avoid_: merge screen, conflict list, sync log
+
+**Desktop replica**:
+A replica kept by the desktop app (`apps/uw-desktop`) on one computer, registered with the platform `desktop` and labelled "Desktop on" the computer's name. Its window shows the **Live view**, with the **Copy view** as its fallback, and only a desktop replica can hold a sensitive hold or a markdown folder.
+_Avoid_: desktop client, native app, device (that is the second segment of an agent identity)
+
+**Sensitive hold**:
+An area admin's permission, with an end date at most 90 days away, for one desktop replica to hold one sensitive area (`60-69` or `70-79`). Its person asks for it; an admin of the area or an org admin other than that person grants it; an admin of the area or an org admin declines it; that person, an admin of the area or an org admin revokes it. It is `requested`, `granted`, `declined`, `revoked` or `expired`, and every step, and every pull that sends the area's rows, is audited.
+_Avoid_: opt-in (that is the per-browser idea ADR 0067 rejected), exemption, clearance (that is what a principal may read)
+
+**Markdown folder**:
+A folder the person picks on the desktop where the app keeps one markdown file per page of its held areas outside `60-79`, as `<area>/<slug>.md`. A change to a file's title or body becomes a waiting page edit; erasing or purging the copy deletes the files.
+_Avoid_: vault, sync folder, export
+
+**Protocol version**:
+The whole number, `protocol`, that every sync request and reply carries, naming the sync protocol the client and the server speak. A client that meets another stops syncing and says it needs an update.
+_Avoid_: contract version (that is the version of `packages/contracts`), API version, schema version (that is the desktop's local store)
+
+**Live view**:
+The desktop window showing the platform's own pages from its origin, in the `live` webview. A live page reaches no desktop command.
+_Avoid_: online mode, browser view, remote window
+
+**Copy view**:
+The desktop window showing a page drawn from the desktop replica, in the `local` webview, at the same path, when a live page cannot reach the platform. It goes back to the **Live view** when the platform answers and nothing typed there is unsaved.
+_Avoid_: offline mode, cache, local copy (that is a **Replica**), working offline
+
+**Sync host**:
+The desktop app's own bundled page, in the `local` webview, that runs the sync loop, the seal, the hold purge, the markdown folder and the SQLite store, and draws the **Copy view**. It is the only page that may call a desktop command.
+_Avoid_: engine (that is the code behind the model-vendor seam), sync worker, background page
+
+**Reserved path**:
+A platform path the desktop app draws itself instead of letting the **Live view** load it: Settings, sign-out, the reconnect review and sync now. The set is closed (`ReservedPath`, `apps/uw-desktop/src-tauri/src/nav.rs`); any other `/desktop/` path is blocked.
+_Avoid_: desktop route, local route, intercepted URL
 
 ## The repo and the build
 

@@ -14,6 +14,7 @@
     "./page-search": "./page-search.ts",
     "./schema": "./schema.ts",
     "./store": "./store/index.ts",
+    "./sync-manifest": "./sync-manifest.ts",
     "./test-seed": "./test-seed.ts",
     "./test-suggestions": "./test-suggestions.ts",
     "./test-admin": "./test-admin.ts",

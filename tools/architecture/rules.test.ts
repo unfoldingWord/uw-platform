@@ -152,6 +152,12 @@ const refusals: [string, string, string, string][] = [
   ],
   ['core into db', 'packages/core/a.ts', "import '../db/b.ts';", 'core-imports-contracts-only'],
   [
+    'sync client into apps',
+    'packages/sync-client/a.ts',
+    "import '../../apps/uw-platform/b.ts';",
+    'sync-client-imports-contracts-only',
+  ],
+  [
     'sim into core',
     'sim/a.ts',
     "import '../packages/core/b.ts';",

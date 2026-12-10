@@ -11,6 +11,7 @@ export const pageNames = {
   waitingApproval: 'Waiting For Approval',
   accessDeclined: 'Access Declined',
   access: 'Access',
+  desktop: 'Desktop & Offline',
   credentials: 'Credentials',
   credential: 'Credential',
   queue: 'Queue',

@@ -76,6 +76,7 @@ export const screens: readonly ScreenEntry[] = [
     path: '/health/:indicator',
   },
   { name: 'access', file: 'apps/uw-platform/views/screens/access.tsx', path: '/access' },
+  { name: 'desktop', file: 'apps/uw-platform/views/screens/desktop.tsx', path: '/desktop' },
   { name: 'search', file: 'apps/uw-platform/views/screens/search.tsx', path: '/search' },
   { name: 'wiki', file: 'apps/uw-platform/views/screens/wiki.tsx', path: '/wiki' },
   {

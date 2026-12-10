@@ -7,7 +7,7 @@ const tokenHome = /^packages\/ui\/tokens\/[^/]+\.css$/;
 
 function shipped(path: string): boolean {
   return (
-    /^(apps|packages\/ui)\//.test(path) &&
+    /^(apps|packages\/(ui|offline-ui|views))\//.test(path) &&
     !/\.test\.tsx?$/.test(path) &&
     !/\/(generated|dist|testing)\//.test(path) &&
     !tokenHome.test(path)
@@ -105,9 +105,26 @@ describe('UI-2 the lock catches planted raw sizes and shadows', () => {
     expect(rawStyleValues(path, text)).toHaveLength(1);
   });
 
+  it('UI-2 scans the offline screens in packages/offline-ui', () => {
+    expect(shipped('packages/offline-ui/screens/home.tsx')).toBe(true);
+    expect(shipped('packages/offline-ui/screens/frame.ts')).toBe(true);
+    expect(shipped('packages/offline-ui/screens/screens.test.ts')).toBe(false);
+    expect(shipped('packages/offline-ui/testing/checks.ts')).toBe(false);
+    expect(sources()).toContain('packages/offline-ui/screens/home.tsx');
+  });
+
   it('UI-2 passes a style string that uses a token', () => {
     expect(rawStyleValues('apps/uw-platform/x.tsx', "const s = 'gap: var(--uw-space-2)';")).toEqual(
       [],
     );
+  });
+});
+
+describe('UI-2 the lock reads the shared views', () => {
+  it('reads the view parts and the markdown renderer in packages/views, and never their tests or test helpers', () => {
+    expect(shipped('packages/views/parts/task-rail.tsx')).toBe(true);
+    expect(shipped('packages/views/markdown/render.ts')).toBe(true);
+    expect(shipped('packages/views/page/draw.test.tsx')).toBe(false);
+    expect(shipped('packages/views/testing/skeleton.ts')).toBe(false);
   });
 });

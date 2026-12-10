@@ -316,7 +316,7 @@ function leaveUnset(): void {
 }
 
 function setPersonAccess(c: Context<AppEnv>): void {
-  c.set('access', { kind: 'person', email: people.maker.email });
+  c.set('access', { kind: 'person', email: people.maker.email, issuedAt: null });
 }
 
 async function sendBare(app: Hono<AppEnv>): Promise<Sent> {

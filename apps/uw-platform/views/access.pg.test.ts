@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { JSDOM } from 'jsdom';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@uw/db/client';
+import { replicaHolds, replicas } from '@uw/db/schema';
 import { seedGrant, seedPerson, seedRevokedDefaultReading } from '@uw/db/test-seed';
 import { createApp } from '../app.tsx';
 import {
@@ -22,6 +23,17 @@ const INFRA = {
 const TECH = { id: '00000000-0000-4000-8000-0000000000d2', email: 'tech.editor@unfoldingword.org' };
 const FRESH = { id: '00000000-0000-4000-8000-0000000000d3', email: 'new.mate@unfoldingword.org' };
 const PARTNER = { id: '00000000-0000-4000-8000-0000000000d4', email: 'partner@example.org' };
+const FIELD = {
+  id: '00000000-0000-4000-8000-0000000000d5',
+  email: 'field.worker@unfoldingword.org',
+};
+const SENSITIVE = {
+  id: '00000000-0000-4000-8000-0000000000d6',
+  email: 'sensitive.admin@unfoldingword.org',
+};
+const REPLICA = '00000000-0000-4000-8000-0000000000f1';
+const ASKED = '00000000-0000-4000-8000-0000000000f2';
+const HELD = '00000000-0000-4000-8000-0000000000f3';
 const TECH_GRANT = '00000000-0000-4000-8000-0000000000e2';
 const INFRA_VIEW_GRANT = '00000000-0000-4000-8000-0000000000e3';
 
@@ -233,6 +245,79 @@ async function historySurvivesBusyAreas(db: Database): Promise<void> {
     'Active',
   ]);
 }
+
+async function holdScene(db: Database): Promise<void> {
+  await scene(db);
+  for (const person of [FIELD, SENSITIVE]) await seedPerson(db, person);
+  await seedGrant(
+    db,
+    areaGrant('00000000-0000-4000-8000-0000000000e5', FIELD.id, 'viewer', '60-69'),
+  );
+  await seedGrant(
+    db,
+    areaGrant('00000000-0000-4000-8000-0000000000e6', FIELD.id, 'viewer', '70-79'),
+  );
+  await seedGrant(
+    db,
+    areaGrant('00000000-0000-4000-8000-0000000000e7', SENSITIVE.id, 'admin', '60-69'),
+  );
+  const label = 'Desktop on field-mac';
+  await db.insert(replicas).values({ id: REPLICA, personId: FIELD.id, platform: 'desktop', label });
+  const requestedAt = new Date(Date.now() - 60_000);
+  const base = { replicaId: REPLICA, personId: FIELD.id, reason: 'Field visits', requestedAt };
+  await db
+    .insert(replicaHolds)
+    .values({ ...base, id: ASKED, jdArea: '60-69', status: 'requested' });
+  await db.insert(replicaHolds).values({
+    ...base,
+    id: HELD,
+    jdArea: '70-79',
+    status: 'granted',
+    decidedBy: `human:${SENSITIVE.id}`,
+    decidedAt: requestedAt,
+    expiresAt: new Date(requestedAt.getTime() + 10 * 24 * 60 * 60 * 1000),
+  });
+}
+
+function holdForms(document: Document, command: string): string[] {
+  return [...document.querySelectorAll(`form[data-command="${command}"] input[name="holdId"]`)].map(
+    (input) => input.getAttribute('value') ?? '',
+  );
+}
+
+async function sensitiveAdminDecidesHolds(db: Database): Promise<void> {
+  await holdScene(db);
+  const { document, text } = await documentFor(db, SENSITIVE.email);
+  expect(rowsOf(document, 'Devices asking to hold a sensitive area')).toEqual([
+    `${FIELD.email}${FIELD.email} | Desktop on field-mac | 60-69 Field Programs`,
+  ]);
+  expect(holdForms(document, 'grant_replica_hold')).toEqual([ASKED]);
+  expect(holdForms(document, 'decline_replica_hold')).toEqual([ASKED]);
+  expect(
+    document.querySelector('form[data-command="grant_replica_hold"] input[name="expiresOn"]'),
+  ).not.toBeNull();
+  expect(text).toContain('Field visits');
+  expect(rowsOf(document, 'Devices holding a sensitive area')).toEqual([]);
+  expect(await screenProblems(text)).toEqual([]);
+  const org = await documentFor(db, ROWAN);
+  expect(rowsOf(org.document, 'Devices holding a sensitive area')).toEqual([
+    `${FIELD.email}${FIELD.email} | Desktop on field-mac | 70-79 Field Programs`,
+  ]);
+  expect(holdForms(org.document, 'revoke_replica_hold')).toEqual([HELD]);
+  expect(await screenProblems(org.text)).toEqual([]);
+  const other = await documentFor(db, INFRA.email);
+  expect(other.text).not.toContain('sensitive area');
+  expect(holdForms(other.document, 'grant_replica_hold')).toEqual([]);
+  const own = await documentFor(db, FIELD.email);
+  expect(rowsOf(own.document, 'Devices asking to hold a sensitive area')).toHaveLength(1);
+  expect(holdForms(own.document, 'grant_replica_hold')).toEqual([]);
+  expect(holdForms(own.document, 'revoke_replica_hold')).toEqual([HELD]);
+}
+
+describe.skipIf(!testServer)('the Access screen shows sensitive holds', () => {
+  it('an admin of a sensitive area grants or declines its requests, an org admin revokes live holds, and the holder sees their own', () =>
+    withAppDatabase(sensitiveAdminDecidesHolds));
+});
 
 describe.skipIf(!testServer)('#154 review: history, filter and status on the Access screen', () => {
   it('an area admin still sees their history after 24 newer changes elsewhere, a filter keeps its person, and each grant row shows status', () =>

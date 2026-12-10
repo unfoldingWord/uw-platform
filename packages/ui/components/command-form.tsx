@@ -71,3 +71,26 @@ export function NewHarnessForm(props: { readonly command: string; readonly child
     </form>
   );
 }
+
+export function OfflineCommandForm(props: {
+  readonly command: string;
+  readonly endpoint: string;
+  readonly scope: string;
+  readonly go?: string | undefined;
+  readonly children: Child;
+}) {
+  return (
+    <form
+      id={domId('offline', props.command, props.scope)}
+      data-offline-command={props.command}
+      data-endpoint={props.endpoint}
+      data-go={props.go}
+      method="post"
+      action="#"
+      class="flex flex-col gap-4"
+    >
+      {props.children}
+      <p data-outcome role="status" aria-live="polite" class="m-0 text-sm text-text-3"></p>
+    </form>
+  );
+}

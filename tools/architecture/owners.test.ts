@@ -22,6 +22,7 @@ import { owns as notify } from '../../apps/uw-platform/notify/push/owns.ts';
 import { owns as pages } from '../../apps/uw-platform/pages/store.ts';
 import { owns as measures } from '../../apps/uw-platform/measures/owns.ts';
 import { owns as stories } from '../../apps/uw-platform/stories/owns.ts';
+import { owns as sync } from '../../apps/uw-platform/sync/owns.ts';
 import { owns as comms } from '../../apps/uw-platform/comms/owns.ts';
 import { owns as pdf } from '../../apps/uw-platform/pdf/owns.ts';
 import { owns as people } from '../../apps/uw-platform/people/directory.ts';
@@ -79,6 +80,7 @@ const owners: Owner[] = [
   { dir: 'apps/uw-platform/comms/', tables: comms },
   { dir: 'apps/uw-platform/github/facts/', tables: githubFacts },
   { dir: 'apps/uw-platform/notify/push/', tables: notify },
+  { dir: 'apps/uw-platform/sync/', tables: sync },
   { dir: 'apps/uw-ingest/deliveries/', tables: deliveries },
   { dir: 'packages/harness/stages/', tables: stages },
   { dir: 'packages/harness/items/', tables: items },

@@ -65,6 +65,15 @@ export async function lockedTask(tx: Transaction, taskId: string): Promise<TaskR
   return { ...row, status: taskStatusSchema.parse(row.status) };
 }
 
+export async function taskColumnValue(
+  tx: Transaction,
+  taskId: string,
+  column: TaskColumn,
+): Promise<unknown> {
+  const [row] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
+  return row === undefined ? null : new Map(Object.entries(row)).get(fields.get(column) ?? '');
+}
+
 function completedAt(stored: TaskRecord, column: TaskColumn, value: unknown, at: Date) {
   if (column !== 'status' || value === stored.status) return {};
   const entering = completeTaskStatuses.includes(value as TaskStatus);

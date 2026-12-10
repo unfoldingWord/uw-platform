@@ -70,3 +70,20 @@ describe('WB-11 tokens are the only source of a colour', () => {
     expect(scanned('packages/ui/tokens/extra.ts')).toBe(true);
   });
 });
+
+describe('WB-11 the offline screens carry styles', () => {
+  it('flags a digits-only hex in the offline ui modules', () => {
+    expect(carriesStyles('packages/offline-ui/screens/frame.ts')).toBe(true);
+    expect(carriesStyles('packages/offline-ui/status-words.ts')).toBe(true);
+    expect(hexColours('packages/offline-ui/screens/values.ts', "const c = '#123';")).toEqual([
+      '#123',
+    ]);
+  });
+});
+
+describe('WB-11 the shared views carry styles', () => {
+  it('flags a digits-only hex in the packages/views modules', () => {
+    expect(carriesStyles('packages/views/logic/verification.ts')).toBe(true);
+    expect(carriesStyles('packages/views/markdown/render.ts')).toBe(true);
+  });
+});

@@ -16,7 +16,8 @@ const kindle = [
 
 function scanned(path: string): boolean {
   return (
-    ((/^(apps\/|packages\/ui\/components\/)/.test(path) && /\.tsx?$/.test(path)) ||
+    ((/^(apps\/|packages\/ui\/components\/|packages\/(offline-ui|views)\/)/.test(path) &&
+      /\.tsx?$/.test(path)) ||
       (/^apps\//.test(path) && /\.css$/.test(path))) &&
     !/\.test\.tsx?$/.test(path)
   );
@@ -77,5 +78,24 @@ describe('WB-11 UI-1 Kindle, the human role, marks a human action', () => {
     expect(scanned('packages/ui/app.css')).toBe(false);
     expect(scanned('apps/uw-platform/pages/board.css')).toBe(true);
     expect(scanned('packages/ui/generated/app-css.ts')).toBe(false);
+  });
+});
+
+describe('WB-11 UI-1 Kindle is checked in the offline screens', () => {
+  it('reads the offline screens in packages/offline-ui', () => {
+    expect(scanned('packages/offline-ui/screens/home.tsx')).toBe(true);
+    expect(scanned('packages/offline-ui/status-words.ts')).toBe(true);
+    expect(scanned('packages/offline-ui/screens/screens.test.ts')).toBe(false);
+    expect(usesKindle('packages/offline-ui/screens/home.tsx', '<a class="text-human">x</a>')).toBe(
+      true,
+    );
+  });
+});
+
+describe('WB-11 UI-1 Kindle is checked in the shared views', () => {
+  it('reads the view parts and the markdown renderer in packages/views, and never their tests', () => {
+    expect(scanned('packages/views/parts/task-rail.tsx')).toBe(true);
+    expect(scanned('packages/views/markdown/render.ts')).toBe(true);
+    expect(scanned('packages/views/page/draw.test.tsx')).toBe(false);
   });
 });
