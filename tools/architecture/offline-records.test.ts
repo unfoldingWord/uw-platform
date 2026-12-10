@@ -20,7 +20,7 @@ function testFiles(root: string): string[] {
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter(
       (path) =>
-        /\.test\.tsx?$/.test(path) &&
+        /(\.test\.tsx?|_tests\.rs)$/.test(path) &&
         !path.includes('node_modules') &&
         !path.startsWith('src-tauri/target/'),
     )
@@ -50,14 +50,14 @@ function section(text: string, start: string, end: string): string {
 describe('offline sync records its rules, its requirements and the exception it takes', () => {
   it('names the offline issue and its decision in the PRD', () => {
     expect(prd).toMatch(
-      /^Issue: #196 \(sync manifest and offline\)\. Rules: ADR 0066, ADR 0067\.$/m,
+      /^Issue: #196 \(sync manifest and offline\)\. Rules: ADR 0066, ADR 0067, ADR 0068\.$/m,
     );
   });
 
   it('lists the OF requirements, each proven by a test that exists under that name', () => {
     const rows = offlineRows();
     expect(rows.map((row) => row.split(' | ')[0])).toEqual(
-      Array.from({ length: 22 }, (_, index) => `| OF-${String(index + 1)}`),
+      Array.from({ length: 27 }, (_, index) => `| OF-${String(index + 1)}`),
     );
     for (const row of rows) {
       const names = provenBy(row);
@@ -143,6 +143,101 @@ describe('the desktop app records its decision, its shape, its words and what th
       'Protocol version',
     ]) {
       expect(context.split('\n')).toContain(`**${word}**:`);
+    }
+  });
+});
+
+describe('the desktop window records that it shows the live platform, with the copy as its fallback', () => {
+  const adr0068 = section(decisions, '## 0068 ', '\n# Part 2.');
+
+  it('records ADR 0068 and marks ADR 0067 and ADR 0066 as changed by it', () => {
+    expect(decisions).toContain(
+      '## 0068 Desktop: the window shows the live platform; the copy is a quiet fallback; fully offline is opt-in',
+    );
+    expect(section(decisions, '## 0067 ', '## 0068 ')).toMatch(
+      /\*\*Changes \/ changed by\.\*\* .*Changed by 0068/,
+    );
+    expect(section(decisions, '## 0066 ', '## 0067 ')).toContain(
+      'the service worker does not register inside the desktop app',
+    );
+  });
+
+  it('records in ADR 0068 the unfrozen prototype, the sign-in paths and the copy pages left for later', () => {
+    expect(adr0068).toContain('`freezePrototype`');
+    expect(adr0068).toContain('`unstable`');
+    expect(adr0068).toContain('disallowed_useragent');
+    expect(adr0068).toContain('identical copy pages are deferred');
+    expect(adr0068).toContain('**Rejected.**');
+  });
+
+  it('records the tauri unstable feature as an exception', () => {
+    const rows = exceptions.filter(
+      (line) =>
+        line.startsWith('| 2026-12-10 |') &&
+        line.includes('apps/uw-desktop/src-tauri/Cargo.toml') &&
+        line.includes('`unstable`'),
+    );
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe('the desktop window is described as it runs, in the PRD, the architecture, the words and the README', () => {
+  const offline = section(prd, '### Desktop & Offline', '### Observability');
+  const partOne = section(architecture, '# Part 1.', '# Part 2.');
+
+  it('says in the PRD that the window shows the live platform and no longer names a keychain', () => {
+    expect(offline).toContain('shows the live platform');
+    expect(offline).not.toContain('always shows the local screens');
+    expect(offline).not.toContain('keychain');
+  });
+
+  it('describes the live and local webviews in the architecture and no longer the keychain or the old sign-in', () => {
+    for (const gone of [
+      'keychain.rs',
+      'login.rs',
+      'needs-platform.tsx',
+      'The window always shows the local screens',
+    ]) {
+      expect(partOne).not.toContain(gone);
+    }
+    for (const kept of [
+      '**The window.**',
+      '`handoff.rs`',
+      '`ensure_sync_host`',
+      '`desktop-guard.ts`',
+    ]) {
+      expect(partOne).toContain(kept);
+    }
+  });
+
+  it('defines the live window words in CONTEXT.md', () => {
+    for (const word of ['Live view', 'Copy view', 'Sync host', 'Reserved path']) {
+      expect(context.split('\n')).toContain(`**${word}**:`);
+    }
+  });
+
+  it('says in the desktop README that the Rust version pin needs rustup', () => {
+    const readme = readFileSync('apps/uw-desktop/README.md', 'utf8');
+    expect(readme).toContain('rustup');
+    expect(readme).toContain('rust-toolchain.toml');
+  });
+});
+
+describe('the desktop window names what it keeps and keeps engine for the model-vendor seam', () => {
+  const adr0068 = section(decisions, '## 0068 ', '\n# Part 2.');
+  const desktop = section(architecture, '## 22. ', '## 23. ');
+  const shell = section(architecture, '**The desktop shell**', '## 23. ');
+  const unused = ['`sign_in`', '`sign_out`', '`sign_in_state`', '`open_in_browser`'];
+
+  it('calls the browser in the window an embedded browser, never an engine', () => {
+    expect(adr0068).not.toMatch(/\bengines?\b/);
+    expect(shell).not.toMatch(/\bengines?\b/);
+  });
+
+  it('names the older sign-in commands the front end no longer calls in ADR 0068 and the architecture', () => {
+    for (const command of unused) {
+      expect(adr0068).toContain(command);
+      expect(desktop).toContain(command);
     }
   });
 });

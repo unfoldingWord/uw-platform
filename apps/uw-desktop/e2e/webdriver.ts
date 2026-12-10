@@ -2,10 +2,20 @@ const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 
 type Reply = { readonly value: unknown };
 
+export type Rect = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
 export type Driver = {
   readonly run: <T>(script: string, ...args: unknown[]) => Promise<T>;
   readonly click: (selector: string) => Promise<void>;
   readonly type: (selector: string, text: string) => Promise<void>;
+  readonly handles: () => Promise<readonly string[]>;
+  readonly switchTo: (handle: string) => Promise<void>;
+  readonly rect: () => Promise<Rect>;
   readonly close: () => Promise<void>;
 };
 
@@ -34,6 +44,19 @@ function elementId(value: unknown): string {
   throw new Error(`WebDriver did not return an element: ${JSON.stringify(value)}`);
 }
 
+const STALE_TRIES = 5;
+
+async function againIfStale(action: () => Promise<void>, tries = STALE_TRIES): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    const stale = error instanceof Error && error.message.includes('stale element reference');
+    if (!stale || tries <= 1) throw error;
+    await new Promise((done) => setTimeout(done, 300));
+    await againIfStale(action, tries - 1);
+  }
+}
+
 export async function openSession(base: string, application: string): Promise<Driver> {
   const started = (await call(`${base}/session`, 'POST', {
     capabilities: { alwaysMatch: { 'tauri:options': { application } } },
@@ -55,14 +78,20 @@ export async function openSession(base: string, application: string): Promise<Dr
   return {
     run: async <T>(script: string, ...args: unknown[]) =>
       (await call(`${session}/execute/sync`, 'POST', { script, args })) as T,
-    click: async (selector) => {
-      await call(`${session}/element/${await shown(selector)}/click`, 'POST', {});
-    },
+    click: (selector) =>
+      againIfStale(async () => {
+        await call(`${session}/element/${await shown(selector)}/click`, 'POST', {});
+      }),
     type: async (selector, text) => {
       const id = await find(selector);
       await call(`${session}/element/${id}/clear`, 'POST', {});
       await call(`${session}/element/${id}/value`, 'POST', { text });
     },
+    handles: async () => (await call(`${session}/window/handles`, 'GET')) as string[],
+    switchTo: async (handle) => {
+      await call(`${session}/window`, 'POST', { handle });
+    },
+    rect: async () => (await call(`${session}/window/rect`, 'GET')) as Rect,
     close: async () => {
       await call(session, 'DELETE');
     },

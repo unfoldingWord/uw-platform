@@ -174,7 +174,9 @@ impl Surface {
     }
 
     fn fall_back(&mut self) -> Vec<Effect> {
-        self.draw(path_of(&self.live_url), Why::Copy)
+        let mut effects = self.draw(path_of(&self.live_url), Why::Copy);
+        effects.push(Effect::EmitLocal(LocalEvent::Sync));
+        effects
     }
 
     fn live_nav(&mut self, url: Url, now: u64) -> Vec<Effect> {
@@ -216,13 +218,15 @@ impl Surface {
                     finished: true,
                 })
             }
-            Some(Pending::Nav { probing: true }) => {
+            Some(Pending::Nav { probing }) => {
                 self.pending = Some(Pending::Nav { probing: true });
-                self.live_status()
+                let mut effects = self.live_status();
+                if !probing {
+                    effects.push(Effect::StartProbe);
+                }
+                effects
             }
-            Some(Pending::Nav { probing: false }) | None if self.shown == Some(Shown::Live) => {
-                self.live_status()
-            }
+            None if self.shown == Some(Shown::Live) => self.live_status(),
             other => {
                 self.pending = other;
                 Vec::new()

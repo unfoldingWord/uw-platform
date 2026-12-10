@@ -5,7 +5,9 @@ import root from '../../package.json' with { type: 'json' };
 import desktop from '../../apps/uw-desktop/package.json' with { type: 'json' };
 
 type Step = {
+  name?: string;
   uses?: string;
+  'timeout-minutes'?: number;
   run?: string;
   'working-directory'?: string;
   with?: Record<string, unknown>;
@@ -28,6 +30,11 @@ const watched = [
   'packages/sync-client/**',
   'packages/contracts/**',
   'packages/offline-ui/**',
+  'packages/core/**',
+  'packages/ui/**',
+  'apps/uw-platform/islands/browser/**',
+  'apps/uw-platform/views/**',
+  'apps/uw-platform/sync/**',
   'pnpm-lock.yaml',
   '.github/workflows/desktop.yml',
 ];
@@ -51,7 +58,7 @@ function scriptOf(scripts: Record<string, string>, name: string): string {
 }
 
 describe('the desktop workflow', () => {
-  it('is named Desktop and runs on pull requests and pushes to main and develop that touch the app', () => {
+  it('is named Desktop and runs on pull requests and pushes to main and develop that touch the app or the live pages it shows', () => {
     expect(workflow.name).toBe('Desktop');
     for (const trigger of ['pull_request', 'push']) {
       expect(workflow.on?.[trigger]?.branches).toEqual(['main', 'develop']);
@@ -70,6 +77,12 @@ describe('the desktop workflow', () => {
     expect(linux).toContain('pnpm --filter @uw/uw-desktop run bundle');
     expect(linux).toContain('xvfb-run --auto-servernum pnpm --filter @uw/uw-desktop run e2e');
     expect(jobOn('ubuntu-24.04').services).toHaveProperty('postgres');
+  });
+
+  it('bounds the walk through the live window, so a swap that never happens fails the job', () => {
+    const walk = (jobOn('ubuntu-24.04').steps ?? []).find((step) => step.run?.includes('run e2e'));
+    expect(walk?.['timeout-minutes']).toBeGreaterThan(0);
+    expect(walk?.name).toMatch(/live platform/);
   });
 
   it('bundles on macOS and Windows and uploads every bundle', () => {

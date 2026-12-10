@@ -52,7 +52,7 @@ fn launch_draws_the_copy_at_the_same_path_when_the_platform_is_down() {
     surface.step(Event::Launch, NOW);
     assert_eq!(
         surface.step(Event::Probe(Reach::Down), NOW),
-        [draw("/pages/a")]
+        [draw("/pages/a"), Effect::EmitLocal(LocalEvent::Sync)]
     );
     assert_eq!(surface.shown(), None);
     assert_eq!(surface.step(Event::LiveFinished(at("/pages/a")), NOW), []);
@@ -82,12 +82,37 @@ fn probe_rate_limit_skips_the_probe_within_ten_seconds_of_the_last_up() {
         surface.step(Event::LiveNavStarted(at("/pages/b")), NOW + 9),
         [Effect::SaveLastPath("/pages/b".to_owned())]
     );
+}
+
+#[test]
+fn a_navigation_that_skipped_the_probe_probes_when_it_finishes_and_falls_back_when_down() {
+    let mut surface = launched_live();
+    surface.step(Event::LiveNavStarted(at("/pages/b")), NOW + 9);
     assert_eq!(
         surface.step(Event::LiveFinished(at("/pages/b")), NOW + 9),
-        [Effect::EvalStatus { offline: false }]
+        [Effect::EvalStatus { offline: false }, Effect::StartProbe]
     );
     assert_eq!(
-        surface.step(Event::Probe(Reach::Down), NOW + 30),
+        surface.step(Event::Probe(Reach::Down), NOW + 9),
+        [draw("/pages/b"), Effect::EmitLocal(LocalEvent::Sync)]
+    );
+    assert_eq!(
+        surface.step(Event::LocalReady("/pages/b".to_owned()), NOW + 9),
+        [Effect::ShowLocal, Effect::ScheduleProbe(2)]
+    );
+}
+
+#[test]
+fn a_navigation_that_skipped_the_probe_stays_live_when_the_late_probe_is_up() {
+    let mut surface = launched_live();
+    surface.step(Event::LiveNavStarted(at("/pages/b")), NOW + 9);
+    surface.step(Event::LiveFinished(at("/pages/b")), NOW + 9);
+    assert_eq!(
+        surface.step(Event::Probe(Reach::Up), NOW + 9),
+        [Effect::ScheduleProbe(60)]
+    );
+    assert_eq!(
+        surface.step(Event::Probe(Reach::Down), NOW + 70),
         [
             Effect::EvalStatus { offline: true },
             Effect::ScheduleProbe(60)
@@ -109,7 +134,7 @@ fn a_failed_navigation_draws_the_copy_and_shows_it_only_after_local_ready() {
     surface.step(Event::LiveNavStarted(at("/pages/b")), LATER);
     assert_eq!(
         surface.step(Event::Probe(Reach::Down), LATER),
-        [draw("/pages/b")]
+        [draw("/pages/b"), Effect::EmitLocal(LocalEvent::Sync)]
     );
     assert_eq!(surface.shown(), Some(Shown::Live));
     assert_eq!(
@@ -134,7 +159,7 @@ fn a_navigation_that_finished_before_its_probe_failed_still_falls_back() {
     );
     assert_eq!(
         surface.step(Event::Probe(Reach::Down), LATER),
-        [draw("/pages/b")]
+        [draw("/pages/b"), Effect::EmitLocal(LocalEvent::Sync)]
     );
 }
 
@@ -189,10 +214,26 @@ fn host_offline_while_idle_only_marks_the_live_page() {
 }
 
 #[test]
+fn a_fallback_asks_the_copy_to_sync_so_its_line_says_offline() {
+    let mut surface = launched_live();
+    surface.step(Event::LiveNavStarted(at("/wiki")), LATER);
+    let effects = surface.step(Event::Probe(Reach::Down), LATER);
+    assert_eq!(effects.first(), Some(&draw("/wiki")));
+    assert!(effects.contains(&Effect::EmitLocal(LocalEvent::Sync)));
+    let mut launch = launching("/wiki");
+    launch.step(Event::Launch, NOW);
+    let effects = launch.step(Event::Probe(Reach::Down), NOW);
+    assert!(effects.contains(&Effect::EmitLocal(LocalEvent::Sync)));
+}
+
+#[test]
 fn host_offline_during_a_navigation_falls_back_to_the_copy() {
     let mut surface = launched_live();
     surface.step(Event::LiveNavStarted(at("/pages/b")), LATER);
-    assert_eq!(surface.step(Event::HostOffline, LATER), [draw("/pages/b")]);
+    assert_eq!(
+        surface.step(Event::HostOffline, LATER),
+        [draw("/pages/b"), Effect::EmitLocal(LocalEvent::Sync)]
+    );
 }
 
 #[test]

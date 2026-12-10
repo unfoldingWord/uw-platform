@@ -61,6 +61,24 @@ describe('the copy and the shell agree on what is drawn', () => {
   });
 });
 
+describe('moves inside the copy', () => {
+  it('reports each move inside the copy, so the return to live opens the page shown', async () => {
+    const world = await desktopWorld({
+      meta: syncedMeta,
+      seed: async (store) => store.putRows('pages', [page(1)]),
+    });
+    await hear(world, { kind: 'draw', path: '/wiki' });
+    click(world, `main a[href="/pages/${idOf(1)}"]`);
+    await world.desktop.settled();
+    expect(heading(world)).toBe('Page 1');
+    await hear(world, { kind: 'sync' });
+    world.window.history.back();
+    await new Promise((resolve) => world.window.addEventListener('popstate', resolve));
+    await world.desktop.settled();
+    expect(callsOf(world, 'surface_drawn')).toEqual([['/wiki'], [`/pages/${idOf(1)}`], ['/wiki']]);
+  });
+});
+
 describe('a draw that races other drawing', () => {
   it('still draws the path asked for when a redraw overtakes the draw, then answers it', async () => {
     const world = await desktopWorld({

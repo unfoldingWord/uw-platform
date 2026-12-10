@@ -1199,7 +1199,7 @@ The screen listing what a replica sent on reconnect and what waits for its perso
 _Avoid_: merge screen, conflict list, sync log
 
 **Desktop replica**:
-A replica kept by the desktop app (`apps/uw-desktop`) on one computer, registered with the platform `desktop` and labelled "Desktop on" the computer's name. Its window always shows the local screens, and only a desktop replica can hold a sensitive hold or a markdown folder.
+A replica kept by the desktop app (`apps/uw-desktop`) on one computer, registered with the platform `desktop` and labelled "Desktop on" the computer's name. Its window shows the **Live view**, with the **Copy view** as its fallback, and only a desktop replica can hold a sensitive hold or a markdown folder.
 _Avoid_: desktop client, native app, device (that is the second segment of an agent identity)
 
 **Sensitive hold**:
@@ -1213,6 +1213,22 @@ _Avoid_: vault, sync folder, export
 **Protocol version**:
 The whole number, `protocol`, that every sync request and reply carries, naming the sync protocol the client and the server speak. A client that meets another stops syncing and says it needs an update.
 _Avoid_: contract version (that is the version of `packages/contracts`), API version, schema version (that is the desktop's local store)
+
+**Live view**:
+The desktop window showing the platform's own pages from its origin, in the `live` webview. A live page reaches no desktop command.
+_Avoid_: online mode, browser view, remote window
+
+**Copy view**:
+The desktop window showing a page drawn from the desktop replica, in the `local` webview, at the same path, when a live page cannot reach the platform. It goes back to the **Live view** when the platform answers and nothing typed there is unsaved.
+_Avoid_: offline mode, cache, local copy (that is a **Replica**), working offline
+
+**Sync host**:
+The desktop app's own bundled page, in the `local` webview, that runs the sync loop, the seal, the hold purge, the markdown folder and the SQLite store, and draws the **Copy view**. It is the only page that may call a desktop command.
+_Avoid_: engine (that is the code behind the model-vendor seam), sync worker, background page
+
+**Reserved path**:
+A platform path the desktop app draws itself instead of letting the **Live view** load it: Settings, sign-out, the reconnect review and sync now. The set is closed (`ReservedPath`, `apps/uw-desktop/src-tauri/src/nav.rs`); any other `/desktop/` path is blocked.
+_Avoid_: desktop route, local route, intercepted URL
 
 ## The repo and the build
 

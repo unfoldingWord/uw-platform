@@ -197,7 +197,11 @@ fn opens_the_copy_page_at_the_path_while_the_copy_does_not_listen() {
     feed(&mut driver, Event::Probe(Reach::Down));
     assert_eq!(
         taken(&driver),
-        vec![Call::StartProbe, Call::DrawLocal("/pages/a".to_owned())]
+        vec![
+            Call::StartProbe,
+            Call::DrawLocal("/pages/a".to_owned()),
+            Call::Eval(Shown::Local, SYNC_SCRIPT.to_owned()),
+        ]
     );
 }
 
@@ -256,7 +260,11 @@ fn opens_the_copy_page_again_once_a_reloaded_copy_stopped_listening() {
     feed(&mut driver, Event::Probe(Reach::Down));
     assert_eq!(
         taken(&driver),
-        vec![Call::StartProbe, Call::DrawLocal("/pages/a".to_owned())]
+        vec![
+            Call::StartProbe,
+            Call::DrawLocal("/pages/a".to_owned()),
+            Call::Eval(Shown::Local, SYNC_SCRIPT.to_owned()),
+        ]
     );
 }
 

@@ -62,6 +62,7 @@ type Parts = {
     stale: boolean;
   };
   readonly reach: { back: boolean };
+  readonly moves: { at: string | null; asked: number };
   loop: SyncLoop;
   router: Router;
   folder: FolderControl;
@@ -150,6 +151,15 @@ async function factsOf(parts: Parts): Promise<DesktopFacts> {
   return { origin, folder, files, signInFailed: parts.memory.signInFailed };
 }
 
+function reportMove(parts: Parts, url: URL): void {
+  const path = `${url.pathname}${url.search}`;
+  const moved = parts.moves.at !== null && parts.moves.at !== path;
+  parts.moves.at = path;
+  if (moved && parts.moves.asked === 0) {
+    void parts.work.track(quietly(parts.deps.bridge.surface.drawn(path)));
+  }
+}
+
 function routerOf(parts: Parts): Router {
   const { deps } = parts;
   return createRouter({
@@ -164,9 +174,10 @@ function routerOf(parts: Parts): Router {
         facts: () => factsOf(parts),
       });
     },
-    drawn: async () => {
+    drawn: async (url) => {
       markTheme(deps.window);
       parts.dirty.check();
+      reportMove(parts, url);
       await repaint(parts);
     },
   });
@@ -291,9 +302,14 @@ function listen(parts: Parts): Promise<void> {
   return wireSurface({
     bridge: parts.deps.bridge.surface,
     work: parts.work,
-    draw: (path) => {
+    draw: async (path) => {
       parts.reach.back = false;
-      return parts.router.go(path);
+      parts.moves.asked += 1;
+      try {
+        return await parts.router.go(path);
+      } finally {
+        parts.moves.asked -= 1;
+      }
     },
     reachable: () => {
       parts.reach.back = true;
@@ -346,6 +362,7 @@ export async function startDesktop(given: DesktopDeps): Promise<Desktop> {
       stale: false,
     },
     reach: { back: false },
+    moves: { at: null, asked: 0 },
   } as unknown as Parts;
   parts.loop = await loopOf(parts);
   parts.folder = folderOf(parts, notes, serial);

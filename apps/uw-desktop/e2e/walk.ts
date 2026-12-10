@@ -11,8 +11,19 @@ import {
   type Before,
   type Seed,
 } from './platform.ts';
-import { between, clickWhenShown, fill, go, heading, shownText, statusLine } from './screens.ts';
+import {
+  automaticReturn,
+  backToLive,
+  fallBack,
+  liveToday,
+  openReview,
+  openSettings,
+  signOut,
+  type Leg,
+} from './live.ts';
+import { between, fill, go, heading, shownText, statusLine } from './screens.ts';
 import { until } from './stack.ts';
+import { findSurfaces, on } from './surfaces.ts';
 import type { Driver } from './webdriver.ts';
 
 export type Pages = { readonly read: Seed; readonly file: Seed; readonly clash: Seed };
@@ -25,6 +36,9 @@ export type Walk = {
 };
 
 const FOLDER_FIELD = 'input[name="path"][required]';
+const EDIT_FORM = 'form[data-offline-command="update_page"]';
+const SAVE_MS = 15_000;
+const SAVE_TRIES = 3;
 
 const log = (step: string): void => console.log(`e2e: ${step}`);
 
@@ -75,15 +89,28 @@ async function readPage(walk: Walk, pages: Pages): Promise<void> {
   log('read a page');
 }
 
-async function editInApp(driver: Driver, page: Seed, bodyMd: string): Promise<void> {
-  await go(driver, `/pages/${page.id}/edit`);
-  await fill(driver, 'form[data-offline-command="update_page"] textarea[name="bodyMd"]', bodyMd);
-  await driver.click('form[data-offline-command="update_page"] button[type="submit"]');
-  await until(
+async function saveOnce(driver: Driver, page: Seed): Promise<boolean> {
+  const idle = await driver.run<boolean>(
+    'const form = document.querySelector(arguments[0]); return form !== null && !form.hasAttribute("aria-busy");',
+    EDIT_FORM,
+  );
+  if (idle) await driver.click(`${EDIT_FORM} button[type="submit"]`);
+  return until(
     async () =>
       (await driver.run<string>('return location.pathname;')) === `/pages/${page.id}` ? true : null,
     'the saved page',
-  );
+    SAVE_MS,
+  ).catch(() => false);
+}
+
+async function editInApp(driver: Driver, page: Seed, bodyMd: string): Promise<void> {
+  await go(driver, `/pages/${page.id}/edit`);
+  await fill(driver, `${EDIT_FORM} textarea[name="bodyMd"]`, bodyMd);
+  for (let tries = 0; tries < SAVE_TRIES; tries += 1) {
+    if (await saveOnce(driver, page)) return;
+    log(`the save of ${page.title} showed no outcome; trying again`);
+  }
+  throw new Error(`Timed out waiting for the saved page ${page.title}`);
 }
 
 function editFile(walk: Walk, page: Seed): void {
@@ -95,8 +122,6 @@ function editFile(walk: Walk, page: Seed): void {
 
 async function offlineEdits(walk: Walk, pages: Pages): Promise<void> {
   const driver = walk.driver;
-  await walk.stop();
-  log('server stopped');
   await editInApp(driver, pages.read, 'Alpha line.\n\nBeta line.\n\nGamma line written offline.');
   await editInApp(driver, pages.clash, 'First line.\n\nSecond line, changed offline.');
   editFile(walk, pages.file);
@@ -106,29 +131,31 @@ async function offlineEdits(walk: Walk, pages: Pages): Promise<void> {
     return titles.every((title) => waiting.includes(title));
   });
   assert.match(await statusLine(driver), /^Offline/);
-  log('edited offline in the app and in the folder');
+  await shownText(driver, `/pages/${pages.read.id}`, (text) => text.includes('Gamma line'));
+  log('edited offline in the app and in the folder, then moved to a page in the copy');
 }
 
-async function reconnect(walk: Walk, pages: Pages): Promise<void> {
-  await walk.restart([updateBefore(pages.clash, 1, 'First line, changed online.\n\nSecond line.')]);
-  log('server restarted, and someone else changed a page first');
-  await clickWhenShown(walk.driver, '[data-desktop-action="sync"]', 'the Sync now button');
-  const read = await until(async () => {
-    const page = await serverPage(pages.read);
-    return page.version === 2 ? page : null;
-  }, 'the edit made in the app');
-  const file = await until(async () => {
-    const page = await serverPage(pages.file);
-    return page.version === 2 ? page : null;
-  }, 'the edit made in the folder');
-  assert.ok(read.bodyMd.includes('Gamma line written offline.'));
-  assert.ok(file.bodyMd.includes('Line two, changed in the folder.'));
-  log('both edits saved');
+async function reconnect(leg: Leg, walk: Walk, pages: Pages): Promise<void> {
+  const clash = updateBefore(pages.clash, 1, 'First line, changed online.\n\nSecond line.');
+  await automaticReturn(leg, {
+    restart: () => walk.restart([clash]),
+    landing: `/pages/${pages.read.id}`,
+    edits: [
+      [pages.read, 'Gamma line written offline.'],
+      [pages.file, 'Line two, changed in the folder.'],
+    ],
+  });
+  const read = await serverPage(pages.read);
+  const file = await serverPage(pages.file);
+  assert.equal(read.version, 2);
+  assert.equal(file.version, 2);
+  log('both edits saved, without a Sync now click');
 }
 
-async function conflictHeld(walk: Walk, pages: Pages): Promise<void> {
+async function conflictHeld(leg: Leg, walk: Walk, pages: Pages): Promise<void> {
   const clash = await serverPage(pages.clash);
   assert.equal(clash.bodyMd, 'First line, changed online.\n\nSecond line.');
+  await openReview(leg);
   const text = await shownText(walk.driver, '/offline/reconnect', (seen) =>
     between(seen, 'Waiting on you', 'Waiting to send').includes(`Edit to ${pages.clash.title}`),
   );
@@ -141,11 +168,26 @@ async function conflictHeld(walk: Walk, pages: Pages): Promise<void> {
   log('the conflict is held in the reconnect review');
 }
 
-export async function walkDesktop(walk: Walk, pages: Pages): Promise<void> {
-  await firstSync(walk);
-  await chooseFolder(walk, pages);
+async function localSteps(leg: Leg, walk: Walk, pages: Pages): Promise<void> {
+  await openSettings(leg);
   await readPage(walk, pages);
+  await chooseFolder(walk, pages);
+  await backToLive(leg);
+}
+
+export async function walkDesktop(walk: Walk, pages: Pages): Promise<void> {
+  const leg = {
+    driver: walk.driver,
+    surfaces: await findSurfaces(walk.driver),
+    folder: walk.folder,
+  };
+  await liveToday(leg);
+  await on(walk.driver, leg.surfaces, 'local');
+  await firstSync(walk);
+  await localSteps(leg, walk, pages);
+  await fallBack(leg, walk.stop, pages.read);
   await offlineEdits(walk, pages);
-  await reconnect(walk, pages);
-  await conflictHeld(walk, pages);
+  await reconnect(leg, walk, pages);
+  await conflictHeld(leg, walk, pages);
+  await signOut(leg, pages.file, [pages.read, pages.file, pages.clash]);
 }
