@@ -1,0 +1,61 @@
+name: db-rights-check
+
+on:
+  push:
+    branches: [ops/db-rights-check]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Open the Oregon tunnel
+        env:
+          DATABASE_TUNNEL_HOST: uw-db-production.unfoldingword.us
+          DATABASE_TUNNEL_PORT: '15432'
+          DATABASE_TUNNEL_CLIENT_ID: ${{ secrets.DATABASE_TUNNEL_CLIENT_ID }}
+          DATABASE_TUNNEL_CLIENT_SECRET: ${{ secrets.DATABASE_TUNNEL_CLIENT_SECRET }}
+        run: bash .github/scripts/db-tunnel.sh
+      - name: Open the Ohio tunnel
+        env:
+          DATABASE_TUNNEL_HOST: uw-db-east.unfoldingword.us
+          DATABASE_TUNNEL_PORT: '15433'
+          DATABASE_TUNNEL_CLIENT_ID: ${{ secrets.DATABASE_TUNNEL_CLIENT_ID }}
+          DATABASE_TUNNEL_CLIENT_SECRET: ${{ secrets.DATABASE_TUNNEL_CLIENT_SECRET }}
+        run: |
+          cp "${RUNNER_TEMP}/cloudflared.log" "${RUNNER_TEMP}/cloudflared-oregon.log" || true
+          bash .github/scripts/db-tunnel.sh
+      - name: Report what the deploy login may do, read only
+        env:
+          STAGING: ${{ secrets.DATABASE_URL_STAGING }}
+          PRODUCTION: ${{ secrets.DATABASE_URL_PRODUCTION }}
+          PGOPTIONS: -c default_transaction_read_only=on
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          psql --version
+          sql="select
+            current_setting('server_version') as server,
+            r.rolsuper as superuser,
+            r.rolcreatedb as createdb,
+            pg_has_role(current_user, 'rds_superuser', 'member') as rds_superuser,
+            (select pg_get_userbyid(datdba) = current_user from pg_database where datname = current_database()) as owns_database,
+            (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname not in ('pg_catalog','information_schema') and n.nspname not like 'pg_toast%'
+               and c.relkind in ('r','p','S','v','m') and pg_get_userbyid(c.relowner) <> current_user) as objects_not_owned,
+            (select count(*) from pg_namespace n where n.nspname not in ('pg_catalog','information_schema') and n.nspname not like 'pg_%'
+               and pg_get_userbyid(n.nspowner) <> current_user) as schemas_not_owned,
+            (select string_agg(e.extname || ':' || (pg_get_userbyid(e.extowner) = current_user)::text, ',') from pg_extension e) as extensions_owned,
+            pg_size_pretty(pg_database_size(current_database())) as size,
+            (select max(created_at) from drizzle.__drizzle_migrations) as last_migration
+            from pg_roles r where r.rolname = current_user;"
+          for env in STAGING PRODUCTION; do
+            url="${!env}"
+            for side in oregon ohio; do
+              if [[ "$side" == ohio ]]; then target="${url/:15432\//:15433/}"; else target="$url"; fi
+              echo "== ${env} on ${side}"
+              psql "$target" -X -A -v ON_ERROR_STOP=1 -P footer=off -c "$sql" 2>&1 | sed -E 's#postgres(ql)?://[^ ]*#<url>#g' || echo "failed"
+            done
+          done
