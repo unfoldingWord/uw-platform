@@ -26,8 +26,8 @@ jobs:
           DATABASE_TUNNEL_CLIENT_ID: ${{ secrets.DATABASE_TUNNEL_CLIENT_ID }}
           DATABASE_TUNNEL_CLIENT_SECRET: ${{ secrets.DATABASE_TUNNEL_CLIENT_SECRET }}
         run: |
-          cp "${RUNNER_TEMP}/cloudflared.log" "${RUNNER_TEMP}/cloudflared-oregon.log" || true
-          bash .github/scripts/db-tunnel.sh
+          mkdir -p "${RUNNER_TEMP}/ohio"
+          RUNNER_TEMP="${RUNNER_TEMP}/ohio" bash .github/scripts/db-tunnel.sh
       - name: Report what the deploy login may do, read only
         env:
           STAGING: ${{ secrets.DATABASE_URL_STAGING }}
