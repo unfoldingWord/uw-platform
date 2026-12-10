@@ -7,6 +7,8 @@ export type FakeFolder = FolderBridge & {
   readonly waiting: Set<string>;
   readonly unreadable: Set<string>;
   chosen: string | null;
+  pickable: string | null;
+  refusal: string | null;
   away: boolean;
   broken: boolean;
   readonly edit: (path: string, text: string | null) => void;
@@ -23,6 +25,14 @@ function drained(folder: FakeFolder): FolderChanges {
   return changes;
 }
 
+function chosenAt(folder: FakeFolder, path: string): string {
+  if (folder.refusal !== null) throw folder.refusal;
+  if (!path.startsWith('/')) throw 'not_absolute';
+  folder.chosen = path;
+  folder.away = false;
+  return path;
+}
+
 export function fakeFolder(chosen: string | null = null): FakeFolder {
   const folder: FakeFolder = {
     files: new Map(),
@@ -31,6 +41,8 @@ export function fakeFolder(chosen: string | null = null): FakeFolder {
     waiting: new Set(),
     unreadable: new Set(),
     chosen,
+    pickable: null,
+    refusal: null,
     away: false,
     broken: false,
     edit: (path, text) => {
@@ -58,11 +70,10 @@ export function fakeFolder(chosen: string | null = null): FakeFolder {
     },
     current: async () => (folder.away ? null : folder.chosen),
     saved: async () => folder.chosen,
-    choose: async (path) => {
-      if (!path.startsWith('/')) throw 'not_absolute';
-      folder.chosen = path;
-      folder.away = false;
-      return path;
+    choose: async (path) => chosenAt(folder, path),
+    pick: async () => {
+      if (folder.pickable === null) throw 'cancelled';
+      return chosenAt(folder, folder.pickable);
     },
     forget: async () => {
       folder.chosen = null;

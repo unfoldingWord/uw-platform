@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { memoryStore } from '@uw/sync-client/memory-store';
 import { emptyMeta, type ReplicaMeta } from '@uw/sync-client/store';
-import { entry, personId, replicaId } from '@uw/sync-client/testing/rows';
+import { personId, replicaId } from '@uw/sync-client/testing/rows';
 import { documentOf, offlineScreenProblems } from '@uw/offline-ui/testing/checks';
 import { drawDesktop } from './draw.tsx';
 import type { DesktopFacts } from './settings.tsx';
@@ -24,7 +24,6 @@ const synced: ReplicaMeta = {
   lastSyncedAt: '2026-12-08T09:00:00.000Z',
 };
 const facts: DesktopFacts = {
-  signIn: 'signed_in',
   origin: 'https://uw.example',
   folder: { path: null, notes: [] },
 };
@@ -46,7 +45,14 @@ function text(document: Document): string {
 }
 
 describe('the desktop screens are drawn in the shell, in light and dark, with names and focus', () => {
-  it.each([[SETTINGS_PATH], ['/agents'], ['/'], ['/wiki']])('draws %s cleanly', async (path) => {
+  it.each([
+    [SETTINGS_PATH],
+    ['/desktop/sign-out'],
+    ['/desktop/signing-in'],
+    ['/agents'],
+    ['/'],
+    ['/wiki'],
+  ])('draws %s cleanly', async (path) => {
     const { html } = await drawn(path);
     expect(await offlineScreenProblems(html)).toEqual([]);
   });
@@ -61,39 +67,34 @@ describe('the desktop screens are drawn in the shell, in light and dark, with na
 });
 
 describe('the settings screen', () => {
-  it('shows the platform this copy syncs with, the sign-in and a way to sign out', async () => {
+  it('says who is signed in, links to the sign-out screen and has no sign-in of its own', async () => {
     const { document } = await drawn(SETTINGS_PATH);
-    expect(text(document)).toContain(
-      'This copy syncs with https://uw.example. For screens this app does not have, open the platform in your browser.',
+    expect(text(document)).toContain('Signed in as Ana Ruiz.');
+    expect(document.querySelector('a[href="/desktop/sign-out"]')?.textContent?.trim()).toBe(
+      'Sign out',
     );
-    expect(text(document)).toContain('You are signed in on this computer.');
-    expect(document.querySelector('form[data-command="sign_out"]')).not.toBeNull();
     expect(document.querySelector('form[data-command="sign_in"]')).toBeNull();
+    expect(document.querySelector('form[data-command="sign_out"]')).toBeNull();
   });
 
-  it('offers a sign-in when no sign-in is kept', async () => {
-    const { document } = await drawn(SETTINGS_PATH, synced, { ...facts, signIn: 'signed_out' });
-    expect(text(document)).toContain('You are not signed in.');
+  it('names the platform, offers to sync now and to go back', async () => {
+    const { document } = await drawn(SETTINGS_PATH);
+    expect(text(document)).toContain('This copy syncs with https://uw.example.');
+    expect(document.querySelector('form[data-command="sync"]')).not.toBeNull();
+    expect(document.querySelector('form[data-command="back"]')).not.toBeNull();
+    expect(document.querySelector('form[data-command="open_in_browser"]')).toBeNull();
+  });
+
+  it('offers a sign-in when this copy has nobody signed in', async () => {
+    const { document } = await drawn(SETTINGS_PATH, { ...synced, signedOut: true });
+    expect(text(document)).toContain('Nobody is signed in on this copy.');
     expect(document.querySelector('form[data-command="sign_in"]')).not.toBeNull();
   });
 
-  it('says a development server needs no sign-in', async () => {
-    const { document } = await drawn(SETTINGS_PATH, synced, { ...facts, signIn: 'dev' });
-    expect(text(document)).toContain('development server');
-    expect(document.querySelector('form[data-command="sign_in"]')).toBeNull();
-  });
-
-  it('warns that signing out erases changes not sent yet', async () => {
-    const store = memoryStore();
-    await store.putMeta(synced);
-    await store.putOutbox(entry(1));
-    const html = await drawDesktop(new URL(`tauri://localhost${SETTINGS_PATH}`), {
-      store,
-      now,
-      config,
-      facts: async () => facts,
-    });
-    expect(text(documentOf(html))).toContain('1 change waiting to be sent is erased too.');
+  it('says a copy that never synced does not know who is signed in yet', async () => {
+    const { document } = await drawn(SETTINGS_PATH, null);
+    expect(text(document)).toContain('This copy has not synced yet');
+    expect(document.querySelector('form[data-command="sign_in"]')).not.toBeNull();
   });
 });
 
@@ -144,14 +145,11 @@ describe('the settings screen for the folder and sensitive areas', () => {
   });
 });
 
-describe('a screen only the full platform has', () => {
-  it('says so and offers to open the same path in the browser', async () => {
+describe('a screen the copy does not keep', () => {
+  it('says it needs a connection and links to what the copy keeps', async () => {
     const { document } = await drawn('/agents?tab=open');
-    expect(text(document)).toContain('This screen needs the full platform.');
-    const form = document.querySelector('form[data-command="open_in_browser"]');
-    expect(form?.querySelector('input[name="path"]')?.getAttribute('value')).toBe(
-      '/agents?tab=open',
-    );
+    expect(text(document)).toContain('This screen needs a connection.');
+    expect(document.querySelector('form[data-command="open_in_browser"]')).toBeNull();
     expect(document.querySelector('a[href="/wiki"]')).not.toBeNull();
   });
 });

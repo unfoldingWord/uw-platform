@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '@uw/sync-client/testing/rows';
 import { SETTINGS_PATH } from './screens/paths.ts';
-import { click, desktopWorld, submit } from './testing/world.ts';
+import { click, desktopWorld } from './testing/world.ts';
 import { syncedMeta } from './testing/replies.ts';
 
 function heading(document: Document): string {
@@ -37,25 +37,20 @@ describe('the desktop window shows the local screens for every path', () => {
     expect(heading(world.document)).toBe('Settings');
   });
 
-  it('turns the log out link into the settings screen, where signing out is explained', async () => {
+  it('turns the log out link into the sign-out screen, where signing out is explained', async () => {
     const world = await desktopWorld({ meta: syncedMeta });
     click(world, 'a[href="/cdn-cgi/access/logout"]');
     await world.desktop.settled();
-    expect(heading(world.document)).toBe('Settings');
+    expect(heading(world.document)).toBe('Sign Out');
+    expect(world.window.location.pathname).toBe('/desktop/sign-out');
   });
 });
 
 describe('the desktop window and the rest of the platform', () => {
-  it('says a screen only the full platform has needs it, and opens that path in the browser', async () => {
+  it('says a screen the copy does not keep needs a connection', async () => {
     const world = await desktopWorld({ meta: syncedMeta, path: '/agents?tab=open' });
-    expect(heading(world.document)).toBe('Needs The Full Platform');
-    submit(world, 'form[data-command="open_in_browser"]');
-    await world.desktop.settled();
-    expect(world.bridge.opened).toEqual(['/agents?tab=open']);
-    expect(
-      world.document.querySelector('form[data-command="open_in_browser"] [data-outcome]')
-        ?.textContent,
-    ).toBe('Opened in your browser.');
+    expect(heading(world.document)).toBe('Needs A Connection');
+    expect(world.document.querySelector('form[data-command="open_in_browser"]')).toBeNull();
   });
 
   it('keeps the theme the person chose and switches it from the account menu', async () => {

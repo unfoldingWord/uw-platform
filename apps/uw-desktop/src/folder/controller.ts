@@ -1,5 +1,5 @@
 import type { Outcome } from '../hold-request.ts';
-import type { FolderFacts } from '../screens/folder-section.tsx';
+import { systemOf, type FolderFacts } from '../screens/folder-section.tsx';
 import { DESKTOP_ENDPOINT } from '../screens/paths.ts';
 import type { EditDeps } from './edits.ts';
 import { removeFiles, UNDELETED } from './fanout.ts';
@@ -34,6 +34,13 @@ const FORGOTTEN = 'The folder is no longer used. The files the app put there wer
 const refusals: ReadonlyMap<string, string> = new Map([
   ['not_absolute', 'Type the full path of the folder, from the top of the disk.'],
   ['not_a_folder', 'There is no folder at that path.'],
+  ['cancelled', 'No folder was chosen.'],
+  ['in_use', 'Stop using the current folder first.'],
+  [
+    'not_sync_host',
+    'This window cannot choose the folder. Open Settings in the app and try again.',
+  ],
+  ['not_allowed', 'The app cannot use a folder with that name. Choose another folder.'],
   [
     'not_empty',
     'Choose an empty folder. The app deletes its files there when this copy is erased, so the folder must not hold other files.',
@@ -90,12 +97,16 @@ async function leaveBehind(deps: FolderDeps): Promise<void> {
   if (owned.some(isTombstone)) remember(deps.notes, UNDELETED);
 }
 
-async function choose(deps: FolderDeps, start: () => Promise<void>, path: string) {
+async function adopt(
+  deps: FolderDeps,
+  start: () => Promise<void>,
+  attempt: () => Promise<string>,
+): Promise<Outcome> {
   if (await chosen(deps)) return { text: 'Stop using the current folder first.' };
   const before = await deps.folder.saved().catch(() => null);
   let folder: string;
   try {
-    folder = await deps.folder.choose(path.trim());
+    folder = await attempt();
   } catch (reason) {
     return { text: refusals.get(String(reason)) ?? 'That folder could not be used.' };
   }
@@ -167,13 +178,16 @@ export function createFolder(deps: FolderDeps): FolderControl {
     facts: async () => ({
       path: await deps.folder.current().catch(() => null),
       notes: [...deps.notes],
+      system: systemOf(globalThis.navigator?.userAgent ?? ''),
     }),
     actions: () =>
       new Map<string, Action>([
         [
           `${DESKTOP_ENDPOINT}/choose_folder`,
-          (fields) => choose(deps, start, fields.get('path') ?? ''),
+          (fields) =>
+            adopt(deps, start, () => deps.folder.choose((fields.get('path') ?? '').trim())),
         ],
+        [`${DESKTOP_ENDPOINT}/pick_folder`, () => adopt(deps, start, () => deps.folder.pick())],
         [`${DESKTOP_ENDPOINT}/forget_folder`, () => forget(deps)],
       ]),
   };

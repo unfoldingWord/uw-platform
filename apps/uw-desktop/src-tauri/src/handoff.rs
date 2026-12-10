@@ -4,9 +4,11 @@ use crypto_box::aead::{Aead, OsRng};
 use crypto_box::{Nonce, PublicKey, SalsaBox, SecretKey};
 use reqwest::{Client, StatusCode, header};
 use serde::Deserialize;
+use tauri::webview::Cookie;
+use tauri::webview::cookie::SameSite;
 use url::Url;
 
-use crate::keychain::TokenStore;
+use crate::credential::ACCESS_COOKIE;
 use crate::token::is_live;
 
 pub const TRANSFER_SERVICE: &str = "https://login.cloudflareaccess.org/";
@@ -18,6 +20,10 @@ const NONCE_BYTES: usize = 24;
 
 pub trait Browser: Send + Sync {
     fn open(&self, url: &Url) -> Result<(), String>;
+}
+
+pub trait Jar: Send + Sync {
+    fn set(&self, cookie: Cookie<'static>) -> Result<(), String>;
 }
 
 pub struct Endpoints {
@@ -148,13 +154,12 @@ pub fn app_token(plain: &[u8], now: u64) -> Result<String, String> {
     }
 }
 
-pub async fn sign_in(
+pub async fn transfer(
     client: &Client,
     endpoints: &Endpoints,
     browser: &dyn Browser,
-    tokens: &dyn TokenStore,
     now: u64,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let aud = app_audience(client, &endpoints.app).await?;
     let secret = SecretKey::generate(&mut OsRng);
     let public_key = URL_SAFE.encode(secret.public_key().as_bytes());
@@ -164,10 +169,41 @@ pub async fn sign_in(
         .join(&format!("transfer/{public_key}"))
         .map_err(|_| fail("transfer_failed"))?;
     let (body, sender) = poll_transfer(client, &transfer).await?;
-    let token = app_token(&open_sealed(&secret, &sender, &body)?, now)?;
-    tokens.write(&token)
+    app_token(&open_sealed(&secret, &sender, &body)?, now)
+}
+
+fn cookie_safe(token: &str) -> bool {
+    !token.is_empty()
+        && token
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && !matches!(byte, b';' | b',' | b'"' | b'\\'))
+}
+
+pub fn access_cookie(app: &Url, token: &str) -> Option<Cookie<'static>> {
+    let host = app.host_str()?.to_owned();
+    cookie_safe(token).then(|| {
+        Cookie::build((ACCESS_COOKIE, token.to_owned()))
+            .domain(host)
+            .path("/")
+            .secure(true)
+            .http_only(true)
+            .same_site(SameSite::Lax)
+            .build()
+    })
+}
+
+pub async fn hand_off(
+    client: &Client,
+    endpoints: &Endpoints,
+    browser: &dyn Browser,
+    jar: &dyn Jar,
+    now: u64,
+) -> Result<(), String> {
+    let token = transfer(client, endpoints, browser, now).await?;
+    let cookie = access_cookie(&endpoints.app, &token).ok_or_else(|| fail("unreadable_token"))?;
+    jar.set(cookie)
 }
 
 #[cfg(test)]
-#[path = "login_tests.rs"]
+#[path = "handoff_tests.rs"]
 mod tests;

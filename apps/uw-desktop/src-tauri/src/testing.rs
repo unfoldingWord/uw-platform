@@ -7,8 +7,6 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use url::Url;
 
-use crate::keychain::TokenStore;
-
 #[derive(Clone, Debug)]
 pub struct Seen {
     pub method: String,
@@ -132,39 +130,6 @@ fn write_answer(mut stream: TcpStream, reply: &Answer) {
     text.push_str("\r\n");
     text.push_str(&reply.body);
     let _ = stream.write_all(text.as_bytes());
-}
-
-#[derive(Default)]
-pub struct MemoryTokens {
-    token: Mutex<Option<String>>,
-}
-
-impl MemoryTokens {
-    pub fn holding(token: &str) -> Self {
-        Self {
-            token: Mutex::new(Some(token.to_owned())),
-        }
-    }
-
-    pub fn current(&self) -> Option<String> {
-        self.token.lock().expect("token lock").clone()
-    }
-}
-
-impl TokenStore for MemoryTokens {
-    fn read(&self) -> Result<Option<String>, String> {
-        Ok(self.current())
-    }
-
-    fn write(&self, token: &str) -> Result<(), String> {
-        *self.token.lock().expect("token lock") = Some(token.to_owned());
-        Ok(())
-    }
-
-    fn erase(&self) -> Result<(), String> {
-        *self.token.lock().expect("token lock") = None;
-        Ok(())
-    }
 }
 
 pub fn jwt(exp: u64) -> String {

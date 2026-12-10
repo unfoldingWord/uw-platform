@@ -1,5 +1,5 @@
 import type { Host, Work } from './host.ts';
-import { SETTINGS_PATH } from './screens/paths.ts';
+import { SIGN_OUT_PATH } from './screens/paths.ts';
 
 export type RouterDeps = {
   readonly window: Host;
@@ -9,14 +9,14 @@ export type RouterDeps = {
 };
 
 export type Router = {
-  readonly go: (href: string) => Promise<void>;
+  readonly go: (href: string) => Promise<boolean>;
   readonly redraw: () => Promise<void>;
   readonly url: () => URL;
 };
 
 const aliases: ReadonlyMap<string, string> = new Map([
   ['/index.html', '/'],
-  ['/cdn-cgi/access/logout', SETTINGS_PATH],
+  ['/cdn-cgi/access/logout', SIGN_OUT_PATH],
 ]);
 
 function localUrl(window: Host, href: string): URL | null {
@@ -48,30 +48,59 @@ function swap(window: Host, html: string): void {
   const { document } = window;
   document.title = parsed.title;
   document.body.replaceWith(document.importNode(parsed.body, true));
+  document.querySelector<HTMLElement>('[autofocus]')?.focus();
+}
+
+function focusAfterGo(document: Document): void {
+  if (document.querySelector('[autofocus]') !== null) return;
+  document.getElementById('main')?.focus();
+}
+
+type Drawing = { wanted: URL; fresh: boolean; running: Promise<void> | null };
+
+function drawLoop(deps: RouterDeps, state: Drawing, shown: (url: URL) => void) {
+  return async (): Promise<void> => {
+    try {
+      while (!state.fresh) {
+        state.fresh = true;
+        const url = state.wanted;
+        const html = await deps.draw(url);
+        if (!state.fresh) continue;
+        swap(deps.window, html);
+        shown(url);
+        await deps.drawn(url);
+      }
+    } finally {
+      state.running = null;
+    }
+  };
 }
 
 export function createRouter(deps: RouterDeps): Router {
   const { window } = deps;
   let current = localUrl(window, window.location.href) ?? new URL('/', window.location.href);
-  let drawing = 0;
-  const show = async (url: URL): Promise<boolean> => {
-    const mine = ++drawing;
-    const html = await deps.draw(url);
-    if (mine !== drawing) return false;
-    swap(window, html);
+  const state: Drawing = { wanted: current, fresh: true, running: null };
+  const loop = drawLoop(deps, state, (url) => {
     current = url;
-    await deps.drawn(url);
-    return true;
+  });
+  const show = (url: URL): Promise<void> => {
+    state.wanted = url;
+    state.fresh = false;
+    state.running ??= loop();
+    return state.running;
   };
-  const go = async (href: string): Promise<void> => {
+  const go = async (href: string): Promise<boolean> => {
     const url = localUrl(window, href);
-    if (url === null) return;
+    if (url === null) return false;
     remember(window, url, false);
-    if (await show(url)) window.document.getElementById('main')?.focus();
+    await show(url);
+    const drawn = current === url;
+    if (drawn) focusAfterGo(window.document);
+    return drawn;
   };
   const redraw = async (): Promise<void> => {
-    remember(window, current, true);
-    await show(current);
+    remember(window, state.wanted, true);
+    await show(state.wanted);
   };
   window.addEventListener('popstate', () => {
     const url = localUrl(window, window.location.href);
@@ -91,13 +120,20 @@ function linkOf(event: MouseEvent): Element | null {
   return (link.getAttribute('target') ?? '') === '' ? link : null;
 }
 
-export function wireLinks(window: Host, router: Router, work: Work): void {
+export function wireLinks(
+  window: Host,
+  router: Router,
+  work: Work,
+  leaving: (from: URL, to: URL) => void,
+): void {
   window.document.addEventListener('click', (event) => {
     const link = linkOf(event);
     const href = link?.getAttribute('href') ?? '';
     if (link === null || href.startsWith('#')) return;
-    if (localUrl(window, href) === null) return;
+    const to = localUrl(window, href);
+    if (to === null) return;
     event.preventDefault();
+    leaving(router.url(), to);
     void work.track(router.go(href));
   });
 }

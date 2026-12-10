@@ -6,20 +6,20 @@ use tauri::{AppHandle, Manager, Runtime, Url, Webview};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::folder_commands::{FolderSlot, setting_file};
+use crate::handoff::{Browser, Endpoints, TRANSFER_SERVICE};
 use crate::http::client_builder;
-use crate::keychain::{Keychain, TokenStore};
-use crate::login::{Browser, Endpoints, TRANSFER_SERVICE};
 use crate::nav::is_local;
 use crate::origin::Platform;
 use crate::sql::Db;
+use crate::window::LOCAL;
 
 const LOGIN_WAIT: Duration = Duration::from_secs(60);
 const LABEL_LIMIT: usize = 64;
+const LOCAL_SUFFIX: &str = ".local";
 
 pub struct Shell {
     pub platform: Platform,
     pub db: Db,
-    pub tokens: Box<dyn TokenStore>,
     pub client: Client,
     pub login_client: Client,
     pub folder: FolderSlot,
@@ -33,8 +33,17 @@ pub fn replica_file(origin: &str) -> String {
     format!("{safe}.sqlite3")
 }
 
+fn without_local_suffix(name: &str) -> &str {
+    let cut = name.len().saturating_sub(LOCAL_SUFFIX.len());
+    match name.get(cut..) {
+        Some(tail) if tail.eq_ignore_ascii_case(LOCAL_SUFFIX) => &name[..cut],
+        _ => name,
+    }
+}
+
 pub fn device_label(hostname: &str) -> String {
-    let trimmed: String = hostname.trim().chars().take(LABEL_LIMIT).collect();
+    let name = without_local_suffix(hostname.trim()).trim();
+    let trimmed: String = name.chars().take(LABEL_LIMIT).collect();
     if trimmed.is_empty() {
         "this computer".to_owned()
     } else {
@@ -64,21 +73,25 @@ pub fn open_shell<R: Runtime>(app: &AppHandle<R>, platform: Platform) -> Result<
     let file = replica_file(&platform.origin());
     let db = Db::open(&replicas.join(&file))?;
     let folder = FolderSlot::load(replicas.join(setting_file(&file)));
-    let tokens = Box::new(Keychain::for_origin(&platform.origin()));
     Ok(Shell {
         platform,
         db,
-        tokens,
         client: client(None)?,
         login_client: client(Some(LOGIN_WAIT))?,
         folder,
     })
 }
 
-pub fn ensure_local<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
-    match webview.url() {
-        Ok(url) if is_local(&url) => Ok(()),
-        _ => Err("not_local".to_owned()),
+pub fn sync_host_allowed(label: &str, url: Option<&Url>) -> bool {
+    label == LOCAL && url.is_some_and(is_local)
+}
+
+pub fn ensure_sync_host<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
+    let url = webview.url().ok();
+    if sync_host_allowed(webview.label(), url.as_ref()) {
+        Ok(())
+    } else {
+        Err("not_sync_host".to_owned())
     }
 }
 

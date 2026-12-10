@@ -1,13 +1,17 @@
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Instant;
 
 use serde::Serialize;
 use tauri::{State, Webview};
+use url::Url;
 
 use crate::folder::{Folder, MARKER, choose, save_setting, saved_setting, setting_root};
-use crate::shell::{Shell, ensure_local};
+use crate::shell::{Shell, ensure_sync_host, sync_host_allowed};
 use crate::watch::{Changes, FolderWatch, QUIET, watch};
+
+const PICK_TITLE: &str = "Choose an empty folder for your pages";
 
 struct Open {
     folder: Folder,
@@ -91,12 +95,16 @@ impl FolderSlot {
             if open.is_some() {
                 return Err("in_use".to_owned());
             }
-            let root = choose(path)?;
+            let root = choose(path, std::env::home_dir().as_deref())?;
             let next = opened(root.clone())?;
             save_setting(&self.setting, Some(&root))?;
             *open = Some(next);
             Ok(root.to_string_lossy().into_owned())
         })
+    }
+
+    fn in_use(&self) -> Result<bool, String> {
+        self.with(|open| Ok(open.is_some()))
     }
 
     pub fn forget(&self) -> Result<(), String> {
@@ -122,7 +130,7 @@ pub async fn folder_current(
     webview: Webview,
     shell: State<'_, Shell>,
 ) -> Result<Option<Current>, String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.current()
 }
 
@@ -132,25 +140,25 @@ pub async fn folder_choose(
     shell: State<'_, Shell>,
     path: String,
 ) -> Result<String, String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.choose(&path)
 }
 
 #[tauri::command]
 pub async fn folder_forget(webview: Webview, shell: State<'_, Shell>) -> Result<(), String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.forget()
 }
 
 #[tauri::command]
 pub async fn folder_changes(webview: Webview, shell: State<'_, Shell>) -> Result<Changes, String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.changes()
 }
 
 #[tauri::command]
 pub async fn folder_list(webview: Webview, shell: State<'_, Shell>) -> Result<Vec<String>, String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.folder(Folder::list)
 }
 
@@ -160,7 +168,7 @@ pub async fn folder_read(
     shell: State<'_, Shell>,
     path: String,
 ) -> Result<Option<String>, String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.folder(|folder| folder.read(&path))
 }
 
@@ -171,7 +179,7 @@ pub async fn folder_write(
     path: String,
     text: String,
 ) -> Result<(), String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.folder(|folder| folder.write(&path, &text))
 }
 
@@ -181,8 +189,46 @@ pub async fn folder_remove(
     shell: State<'_, Shell>,
     path: String,
 ) -> Result<(), String> {
-    ensure_local(&webview)?;
+    ensure_sync_host(&webview)?;
     shell.folder.folder(|folder| folder.remove(&path))
+}
+
+pub async fn pick_into<D, F>(
+    slot: &FolderSlot,
+    label: &str,
+    url: Option<&Url>,
+    dialog: D,
+) -> Result<String, String>
+where
+    D: FnOnce() -> F,
+    F: Future<Output = Option<PathBuf>>,
+{
+    if !sync_host_allowed(label, url) {
+        return Err("not_sync_host".to_owned());
+    }
+    if slot.in_use()? {
+        return Err("in_use".to_owned());
+    }
+    let picked = dialog().await.ok_or_else(|| "cancelled".to_owned())?;
+    slot.choose(picked.to_str().ok_or_else(|| "not_allowed".to_owned())?)
+}
+
+#[tauri::command]
+pub async fn folder_pick(webview: Webview, shell: State<'_, Shell>) -> Result<String, String> {
+    let url = webview.url().ok();
+    let dialog = rfd::AsyncFileDialog::new()
+        .set_title(PICK_TITLE)
+        .set_parent(&webview.window());
+    pick_into(
+        &shell.folder,
+        webview.label(),
+        url.as_ref(),
+        move || async move {
+            let picked = dialog.pick_folder().await?;
+            Some(picked.path().to_path_buf())
+        },
+    )
+    .await
 }
 
 #[cfg(test)]

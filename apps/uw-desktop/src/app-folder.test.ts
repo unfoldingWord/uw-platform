@@ -142,7 +142,7 @@ describe('signing out or deleting a file in the folder', () => {
       meta: syncedMeta,
       seed: seedPages,
       folder: '/notes',
-      path: SETTINGS_PATH,
+      path: '/desktop/sign-out',
     });
     submit(world, 'form[data-command="sign_out"]');
     await world.desktop.settled();

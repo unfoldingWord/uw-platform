@@ -9,6 +9,7 @@ import {
 } from '@uw/contracts';
 import { planOf, taskValue } from './conflict.ts';
 import { postJson } from './http.ts';
+import { latestEdit } from './page-text.ts';
 import type { ReplicaStore } from './store.ts';
 
 export const KEEP_SENT = 50;
@@ -47,23 +48,76 @@ function textOf(body: Readonly<Record<string, unknown>>, field: string): string 
   return typeof value === 'string' ? value : null;
 }
 
-export async function recordCommand(
-  store: ReplicaStore,
-  recording: Recording,
-): Promise<OutboxEntry> {
-  const entry: OutboxEntry = {
+export function mayHaveReachedServer(entry: OutboxEntry): boolean {
+  return entry.attempted !== false || entry.state === 'sending';
+}
+
+function madeFrom(entry: OutboxEntry, seen: OutboxBase): boolean {
+  if (seen.kind !== 'page_edit') return false;
+  return textOf(entry.body, 'title') === seen.title && textOf(entry.body, 'bodyMd') === seen.bodyMd;
+}
+
+async function pendingEdit(store: ReplicaStore, recording: Recording): Promise<OutboxEntry | null> {
+  const pageId = textOf(recording.body, 'pageId');
+  const { base } = recording;
+  if (recording.command !== 'update_page' || recording.after !== undefined) return null;
+  if (pageId === null || base.kind !== 'page_edit') return null;
+  const latest = latestEdit(await store.listOutbox(), pageId);
+  if (latest === null || !replayable.has(latest.state) || latest.base.kind !== 'page_edit') {
+    return null;
+  }
+  return base.version <= latest.base.version && madeFrom(latest, base) ? latest : null;
+}
+
+function replacing(entry: OutboxEntry, recording: Recording): OutboxEntry {
+  const expectedVersion = new Map(Object.entries(entry.body)).get('expectedVersion') ?? null;
+  return { ...entry, body: { ...recording.body, requestId: entry.id, expectedVersion } };
+}
+
+function later(earlier: string, recordedAt: string): string {
+  const next = Math.max(Date.parse(recordedAt), Date.parse(earlier) + 1);
+  return new Date(next).toISOString();
+}
+
+function followUp(entry: OutboxEntry, recording: Recording): Recording {
+  const { base } = entry;
+  const title = textOf(entry.body, 'title');
+  const bodyMd = textOf(entry.body, 'bodyMd');
+  if (base.kind !== 'page_edit' || title === null || bodyMd === null) return recording;
+  const version = base.version + 1;
+  return {
+    ...recording,
+    body: { ...recording.body, expectedVersion: version },
+    base: { ...base, version, title, bodyMd },
+    recordedAt: later(entry.recordedAt, recording.recordedAt),
+    after: entry.id,
+  };
+}
+
+function fresh(recording: Recording): OutboxEntry {
+  return {
     id: textOf(recording.body, 'requestId') ?? '',
     ...recording,
     state: 'waiting',
     held: null,
     attempted: false,
   };
-  await store.putOutbox(entry);
-  return entry;
 }
 
-export function mayHaveReachedServer(entry: OutboxEntry): boolean {
-  return entry.attempted !== false || entry.state === 'sending';
+async function folded(store: ReplicaStore, recording: Recording): Promise<OutboxEntry> {
+  const earlier = await pendingEdit(store, recording);
+  if (earlier === null) return fresh(recording);
+  if (mayHaveReachedServer(earlier)) return fresh(followUp(earlier, recording));
+  return replacing(earlier, recording);
+}
+
+export async function recordCommand(
+  store: ReplicaStore,
+  recording: Recording,
+): Promise<OutboxEntry> {
+  const entry = await folded(store, recording);
+  await store.putOutbox(entry);
+  return entry;
 }
 
 async function pageBase(
@@ -137,11 +191,30 @@ async function attempt(deps: ReplayDeps, entry: OutboxEntry, refreshed: boolean)
   return attempt(deps, entry, true);
 }
 
+function sameBody(one: OutboxEntry, other: OutboxEntry): boolean {
+  return JSON.stringify(one.body) === JSON.stringify(other.body);
+}
+
+function laterText(sent: OutboxEntry, current: OutboxEntry): OutboxEntry {
+  const requestId = crypto.randomUUID();
+  const { endpoint, command, base, recordedAt } = current;
+  const body = { ...current.body, requestId };
+  return fresh(followUp(sent, { endpoint, command, body, base, recordedAt }));
+}
+
 async function settle(store: ReplicaStore, entry: OutboxEntry, sent: Sent): Promise<void> {
-  if (sent === 'sent') await store.putOutbox({ ...entry, state: 'sent', held: null });
-  else if (typeof sent === 'object')
-    await store.putOutbox({ ...entry, state: 'held', held: sent.held });
-  else await store.putOutbox({ ...entry, state: 'waiting' });
+  const current = (await store.getOutbox(entry.id)) ?? entry;
+  if (typeof sent === 'object') {
+    await store.putOutbox({ ...current, state: 'held', held: sent.held });
+    return;
+  }
+  const state = sent === 'sent' ? 'sent' : 'waiting';
+  if (sameBody(current, entry)) {
+    await store.putOutbox({ ...current, state, held: null });
+    return;
+  }
+  await store.putOutbox({ ...entry, state, held: null, attempted: true });
+  await store.putOutbox(laterText(entry, current));
 }
 
 async function trimFinished(store: ReplicaStore): Promise<void> {
@@ -159,10 +232,12 @@ export async function replay(deps: ReplayDeps): Promise<ReplayReport> {
   let sent = 0;
   let held = 0;
   let stopped: ReplayReport['stopped'] = null;
-  for (const entry of due) {
+  for (const listed of due) {
+    const entry = await deps.store.getOutbox(listed.id);
+    if (entry === null || !replayable.has(entry.state)) continue;
     await deps.store.putOutbox({ ...entry, state: 'sending' });
     const outcome = await attempt(deps, entry, false);
-    await settle(deps.store, (await deps.store.getOutbox(entry.id)) ?? entry, outcome);
+    await settle(deps.store, entry, outcome);
     if (outcome === 'offline' || outcome === 'signed_out' || outcome === 'stale') {
       stopped = outcome === 'signed_out' ? 'signed_out' : 'offline';
       break;

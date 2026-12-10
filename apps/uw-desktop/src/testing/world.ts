@@ -2,7 +2,7 @@ import { JSDOM } from 'jsdom';
 import type { ReplicaMeta, ReplicaStore } from '@uw/sync-client/store';
 import { startDesktop, type Desktop } from '../app.ts';
 import type { Host } from '../host.ts';
-import type { PlatformRequest, SignInState } from '../bridge.ts';
+import type { PlatformRequest, SurfaceMessage } from '../bridge.ts';
 import type { DesktopStore } from '../store/owned-files.ts';
 import { openSqliteStore } from '../store/sqlite-store.ts';
 import { parseFile } from '../folder/markdown.ts';
@@ -22,7 +22,6 @@ export type WorldOptions = {
   readonly meta?: ReplicaMeta;
   readonly seed?: (store: ReplicaStore) => Promise<void>;
   readonly answer?: (request: PlatformRequest) => FakeAnswer;
-  readonly state?: SignInState;
   readonly at?: Date;
   readonly path?: string;
   readonly theme?: string;
@@ -77,7 +76,7 @@ export async function desktopWorld(options: WorldOptions = {}): Promise<World> {
   const store = await seeded(options);
   const folder = fakeFolder(options.folder ?? null);
   for (const [path, text] of Object.entries(options.files ?? {})) folder.files.set(path, text);
-  const bridge = fakeBridge(options.answer ?? (() => 'network'), options.state, folder);
+  const bridge = fakeBridge(options.answer ?? (() => 'network'), folder);
   const clock = { at: options.at ?? new Date('2026-12-08T10:00:00.000Z') };
   const timers: Timer[] = [];
   let ids = 0;
@@ -87,6 +86,7 @@ export async function desktopWorld(options: WorldOptions = {}): Promise<World> {
     store,
     config,
     now: () => clock.at,
+    timeZone: 'UTC',
     uuid: () => `00000000-0000-4000-8000-${(++ids).toString(16).padStart(12, '0')}`,
     every: (ms, run) => timers.push({ ms, run }),
   });
@@ -118,4 +118,13 @@ export function statusText(world: World): string {
 
 export function outcomeOf(world: World, selector: string): string {
   return world.document.querySelector(`${selector} [data-outcome]`)?.textContent ?? '';
+}
+
+export async function hear(world: World, message: SurfaceMessage): Promise<void> {
+  world.bridge.emit(message);
+  await world.desktop.settled();
+}
+
+export function callsOf(world: World, command: string): readonly unknown[][] {
+  return world.bridge.calls.filter((call) => call[0] === command).map((call) => call.slice(1));
 }

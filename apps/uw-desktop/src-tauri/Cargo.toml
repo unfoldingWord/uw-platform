@@ -14,20 +14,23 @@ crate-type = ["rlib"]
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-tauri = { version = "2.13", features = [] }
+tauri = { version = "2.13", features = ["unstable"] }
 tauri-plugin-opener = "2.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.43", features = ["bundled", "limits"] }
-keyring = "4.2"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 crypto_box = { version = "0.9", features = ["std"] }
 base64 = "0.23"
 url = "2.5"
 gethostname = "1.1"
 notify = "8.2"
+rfd = { version = "0.18.0", default-features = false, features = ["gtk3"] }
 
 [profile.release]
 codegen-units = 1
 lto = true
 strip = true
+
+[features]
+e2e-windows = []

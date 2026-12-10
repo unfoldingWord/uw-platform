@@ -3,9 +3,8 @@ use std::time::Duration;
 use reqwest::{Client, ClientBuilder, Method, redirect};
 use serde::{Deserialize, Serialize};
 
-use crate::keychain::TokenStore;
+use crate::credential::{CookieSource, Credential, current};
 use crate::origin::Platform;
-use crate::token::is_live;
 
 const FIXED_ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/sync/replicas"),
@@ -28,12 +27,6 @@ pub struct PlatformRequest {
 pub struct PlatformReply {
     pub status: u16,
     pub body: String,
-}
-
-enum Credential {
-    Dev,
-    Token(String),
-    Missing,
 }
 
 fn is_command_name(name: &str) -> bool {
@@ -62,20 +55,6 @@ pub fn client_builder() -> ClientBuilder {
         .timeout(Duration::from_secs(120))
 }
 
-fn credential(
-    platform: &Platform,
-    tokens: &dyn TokenStore,
-    now: u64,
-) -> Result<Credential, String> {
-    if platform.is_dev() {
-        return Ok(Credential::Dev);
-    }
-    Ok(match tokens.read()? {
-        Some(token) if is_live(&token, now) => Credential::Token(token),
-        _ => Credential::Missing,
-    })
-}
-
 fn signed_out() -> PlatformReply {
     PlatformReply {
         status: 401,
@@ -83,15 +62,11 @@ fn signed_out() -> PlatformReply {
     }
 }
 
-fn refused_sign_in(status: u16) -> bool {
-    status == 401 || (300..400).contains(&status)
-}
-
 async fn deliver(
     client: &Client,
     platform: &Platform,
     request: &PlatformRequest,
-    token: Option<&str>,
+    cookie: Option<&str>,
 ) -> Result<PlatformReply, String> {
     let url = platform.join(&request.path)?;
     let method = Method::from_bytes(request.method.as_bytes()).map_err(|_| "not_allowed")?;
@@ -103,8 +78,8 @@ async fn deliver(
             .header("content-type", "application/json")
             .body(body.clone());
     }
-    if let Some(token) = token {
-        builder = builder.header("cf-access-token", token);
+    if let Some(cookie) = cookie {
+        builder = builder.header("cookie", cookie);
     }
     let response = builder.send().await.map_err(|_| "network".to_owned())?;
     let status = response.status().as_u16();
@@ -115,35 +90,19 @@ async fn deliver(
 pub async fn send(
     client: &Client,
     platform: &Platform,
-    tokens: &dyn TokenStore,
+    source: &impl CookieSource,
     request: &PlatformRequest,
     now: u64,
 ) -> Result<PlatformReply, String> {
     if !allowed(&request.method, &request.path) {
         return Err("not_allowed".to_owned());
     }
-    let token = match credential(platform, tokens, now)? {
-        Credential::Missing => return Ok(signed_out()),
+    let cookie = match current(platform, source, now).await {
+        Credential::Missing | Credential::Expired => return Ok(signed_out()),
         Credential::Dev => None,
-        Credential::Token(token) => Some(token),
+        Credential::Session(header) => Some(header),
     };
-    let reply = deliver(client, platform, request, token.as_deref()).await?;
-    if token.is_some() && refused_sign_in(reply.status) {
-        let _ = tokens.erase();
-    }
-    Ok(reply)
-}
-
-pub fn signed_in(
-    platform: &Platform,
-    tokens: &dyn TokenStore,
-    now: u64,
-) -> Result<&'static str, String> {
-    Ok(match credential(platform, tokens, now)? {
-        Credential::Dev => "dev",
-        Credential::Token(_) => "signed_in",
-        Credential::Missing => "signed_out",
-    })
+    deliver(client, platform, request, cookie.as_deref()).await
 }
 
 #[cfg(test)]

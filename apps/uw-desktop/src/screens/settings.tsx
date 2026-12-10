@@ -1,6 +1,6 @@
 import { HOLD_MAX_DAYS, holdAreaSchema, type ReplicaHold } from '@uw/contracts';
 import { formatInstant } from '@uw/core/dates';
-import { Button } from '@uw/ui/components/button.tsx';
+import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
 import { PlatformCommandForm } from '@uw/ui/components/command-form.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
 import { SelectField, TextAreaField } from '@uw/ui/components/field.tsx';
@@ -10,19 +10,19 @@ import { Section } from '@uw/ui/components/section.tsx';
 import { FormActions, FormShape } from '@uw/ui/shapes/form.tsx';
 import type { Shown } from '@uw/offline-ui/screens/context';
 import type { ReplicaMeta, ReplicaStore } from '@uw/sync-client/store';
-import type { SignInState } from '../bridge.ts';
+import { DesktopForm } from './desktop-form.tsx';
 import { FolderSection, type FolderFacts } from './folder-section.tsx';
-import { DESKTOP_ENDPOINT, HOLD_ENDPOINT, SETTINGS_PATH } from './paths.ts';
+import { HOLD_ENDPOINT, SETTINGS_PATH, SIGN_OUT_PATH } from './paths.ts';
 
 export type DesktopFacts = {
-  readonly signIn: SignInState;
   readonly origin: string;
   readonly folder: FolderFacts;
+  readonly files?: number;
+  readonly signInFailed?: boolean;
 };
 export type KeptCopy = { readonly store: ReplicaStore; readonly meta: ReplicaMeta };
 
 const SCOPE = 'desktop-settings';
-const unsent: ReadonlySet<string> = new Set(['waiting', 'sending', 'held']);
 const areaNames: ReadonlyMap<string, string> = new Map([
   ['60-69', '60-69 Field Programs'],
   ['70-79', '70-79 Field Programs'],
@@ -32,39 +32,25 @@ function areaName(area: string): string {
   return areaNames.get(area) ?? area;
 }
 
-const signInWords: { readonly [S in SignInState]: string } = {
-  signed_in: 'You are signed in on this computer.',
-  signed_out: 'You are not signed in. Sign in to sync this copy.',
-  dev: 'This copy syncs with a development server on this computer, so no sign-in is needed.',
-};
-
-function waitingWords(waiting: number): string {
-  if (waiting === 0) return 'Signing out erases this copy from this computer.';
-  const changes =
-    waiting === 1 ? '1 change waiting to be sent is' : `${waiting} changes waiting to be sent are`;
-  return `Signing out erases this copy from this computer. ${changes} erased too.`;
+function AccountWords(props: { readonly meta: ReplicaMeta }) {
+  const { meta } = props;
+  if (meta.signedOut) return <Note tone="held">Nobody is signed in on this copy.</Note>;
+  if (meta.person === null) {
+    return <Note>This copy has not synced yet, so it does not know who is signed in.</Note>;
+  }
+  return <Note>Signed in as {meta.person.name}.</Note>;
 }
 
-function DesktopForm(props: { readonly command: string; readonly label: string }) {
+function AccountSection(props: { readonly meta: ReplicaMeta }) {
+  const known = !props.meta.signedOut && props.meta.person !== null;
   return (
-    <PlatformCommandForm endpoint={DESKTOP_ENDPOINT} command={props.command} scope={SCOPE}>
-      <Button type="submit">{props.label}</Button>
-    </PlatformCommandForm>
-  );
-}
-
-function SignInSection(props: {
-  readonly state: SignInState;
-  readonly waiting: number;
-  readonly signedOut: boolean;
-}) {
-  const offered = props.state === 'signed_out' || props.signedOut;
-  return (
-    <Section title="Sign-in">
-      <Note>{signInWords[props.state]}</Note>
-      {offered ? <DesktopForm command="sign_in" label="Sign in" /> : null}
-      <Note tone="held">{waitingWords(props.waiting)}</Note>
-      <DesktopForm command="sign_out" label="Sign out" />
+    <Section title="Account">
+      <AccountWords meta={props.meta} />
+      {known ? (
+        <ButtonLink href={SIGN_OUT_PATH}>Sign out</ButtonLink>
+      ) : (
+        <DesktopForm command="sign_in" label="Sign in" scope={SCOPE} variant="primary" />
+      )}
     </Section>
   );
 }
@@ -72,16 +58,9 @@ function SignInSection(props: {
 function PlatformSection(props: { readonly origin: string }) {
   return (
     <Section title="Platform">
-      <Note>
-        This copy syncs with {props.origin}. For screens this app does not have, open the platform
-        in your browser.
-      </Note>
-      <PlatformCommandForm endpoint={DESKTOP_ENDPOINT} command="open_in_browser" scope={SCOPE}>
-        <input type="hidden" name="path" value="/" />
-        <Button type="submit" icon="arrow-up-right-from-square">
-          Open in your browser
-        </Button>
-      </PlatformCommandForm>
+      <Note>This copy syncs with {props.origin}.</Note>
+      <DesktopForm command="sync" label="Sync now" scope={SCOPE} />
+      <DesktopForm command="back" label="Back" scope={SCOPE} />
     </Section>
   );
 }
@@ -149,16 +128,19 @@ function HoldSection(props: { readonly meta: ReplicaMeta }) {
   );
 }
 
-export async function settingsScreen(copy: KeptCopy, facts: DesktopFacts): Promise<Shown> {
-  const outbox = await copy.store.listOutbox();
-  const waiting = outbox.filter((entry) => unsent.has(entry.state)).length;
+export function settingsScreen(copy: KeptCopy, facts: DesktopFacts): Promise<Shown> {
   const body = (
     <FormShape head={{ title: 'Settings', lede: 'How this computer keeps your offline copy.' }}>
-      <SignInSection state={facts.signIn} waiting={waiting} signedOut={copy.meta.signedOut} />
+      <AccountSection meta={copy.meta} />
       <PlatformSection origin={facts.origin} />
       <FolderSection facts={facts.folder} />
       <HoldSection meta={copy.meta} />
     </FormShape>
   );
-  return { title: 'Settings', current: SETTINGS_PATH, crumbs: [{ label: 'Settings' }], body };
+  return Promise.resolve({
+    title: 'Settings',
+    current: SETTINGS_PATH,
+    crumbs: [{ label: 'Settings' }],
+    body,
+  });
 }

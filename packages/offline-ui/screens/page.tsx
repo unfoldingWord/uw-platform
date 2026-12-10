@@ -1,6 +1,7 @@
 import { raw } from 'hono/html';
 import type { SyncPage } from '@uw/contracts';
 import { formatInstant } from '@uw/core/dates';
+import { pageNow, type PageNow } from '@uw/sync-client/page-text';
 import { ButtonLink } from '@uw/ui/components/button.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
 import { FactList } from '@uw/ui/components/kanban-card.tsx';
@@ -49,7 +50,17 @@ function EditLink(props: { readonly page: SyncPage; readonly changeable: boolean
   );
 }
 
-export async function pageDocument(context: ScreenContext, page: SyncPage) {
+function ChangeNote(props: { readonly now: PageNow }) {
+  if (props.now.held) {
+    return <Note tone="held">Your change was not sent. It waits for you in Reconnect Review.</Note>;
+  }
+  if (!props.now.waiting) return null;
+  return <Note>Your change is saved on this device. It is sent when you are back online.</Note>;
+}
+
+export async function pageDocument(context: ScreenContext, row: SyncPage) {
+  const now = await pageNow(context.store, row);
+  const page = { ...row, title: now.title, bodyMd: now.bodyMd };
   const comments = await context.store.listByIndex('page_comments_by_page', page.id);
   const changeable = changeableHere(context.held, page.jdArea);
   return (
@@ -61,6 +72,7 @@ export async function pageDocument(context: ScreenContext, page: SyncPage) {
       }}
       rail={<Facts page={page} />}
     >
+      <ChangeNote now={now} />
       <div data-page-body="">{raw(markdownHtml(page.bodyMd))}</div>
       <Comments context={context} comments={comments} />
       {changeable ? (
@@ -82,10 +94,11 @@ export async function pageScreen(
 ): Promise<Shown> {
   const page = await context.store.getRow('pages', params.get('id') ?? '');
   if (page === null) return missingScreen('This page is not on this device', offlinePaths.wiki);
+  const { title } = await pageNow(context.store, page);
   return {
-    title: page.title,
+    title,
     current: offlinePaths.wiki,
-    crumbs: [{ label: 'Pages', href: offlinePaths.wiki }, { label: page.title }],
+    crumbs: [{ label: 'Pages', href: offlinePaths.wiki }, { label: title }],
     body: await pageDocument(context, page),
   };
 }

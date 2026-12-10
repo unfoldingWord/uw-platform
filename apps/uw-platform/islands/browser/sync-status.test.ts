@@ -1,6 +1,12 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { SYNC_EVERY_MS, wireSyncStatus } from './sync-status.ts';
+import {
+  DESKTOP_SYNC_PATH,
+  SYNC_EVERY_MS,
+  desktopStatus,
+  desktopStatusDeps,
+  wireSyncStatus,
+} from './sync-status.ts';
 
 const region = (tone: string): string =>
   `<p data-sync-status role="status" aria-live="polite" hidden class="${tone}"><span data-sync-line></span><span data-sync-action></span><template data-sync-needs><a href="/offline/reconnect" class="kindle">Review them</a></template><template data-sync-sign-in><a href="/?uw-sign-in=1">Sign in again</a></template><template data-sync-sign-out><a href="/cdn-cgi/access/logout">Sign out and sign in again</a></template></p>`;
@@ -130,5 +136,98 @@ describe('OF the page asks the worker to sync', () => {
     const hidden = rig(false);
     hidden.timers.forEach((timer) => timer.run());
     expect(hidden.posted).toEqual([{ type: 'status' }]);
+  });
+});
+
+function desktopRig() {
+  const dom = new JSDOM(`<!DOCTYPE html><body>${region('bar')}${region('phone')}</body>`);
+  const went: string[] = [];
+  const view = dom.window as unknown as Window;
+  wireSyncStatus(
+    dom.window.document,
+    desktopStatusDeps(view, (href) => went.push(href)),
+    desktopStatus,
+  );
+  const send = (detail: unknown): void => {
+    dom.window.dispatchEvent(new dom.window.CustomEvent('uw-desktop-status', { detail }));
+  };
+  return { document: dom.window.document, window: dom.window, went, send };
+}
+
+const lineOf = (document: Document): string | null | undefined =>
+  regions(document)[0]?.querySelector('[data-sync-line]')?.textContent;
+
+const actionHref = (document: Document): string | null | undefined =>
+  regions(document)[0]?.querySelector('[data-sync-action] a')?.getAttribute('href');
+
+describe('OF a live page in the desktop app shows the status the app sends', () => {
+  it('a uw-desktop-status event fills the sync regions with the live words and action', () => {
+    const world = desktopRig();
+    world.send({ kind: 'waiting', at: 7, count: 3, action: 'review' });
+    for (const shown of regions(world.document)) {
+      expect(shown.hasAttribute('hidden')).toBe(false);
+      expect(shown.querySelector('[data-sync-line]')?.textContent).toBe(
+        '3 changes waiting to send',
+      );
+    }
+    expect(actionHref(world.document)).toBe('/offline/reconnect');
+    world.send({ kind: 'sign_in', at: 7, count: 0, action: 'sign_in' });
+    expect(lineOf(world.document)).toBe("Sign in again to keep this computer's copy current");
+    expect(actionHref(world.document)).toBe('/?uw-sign-in=1');
+    world.send({ kind: 'offline_live', at: 7, count: 0, action: 'none' });
+    expect(lineOf(world.document)).toBe(
+      'Offline. This page will not save until you are back online',
+    );
+    expect(actionHref(world.document)).toBeUndefined();
+  });
+
+  it('links signing out when the copy was revoked', () => {
+    const world = desktopRig();
+    world.send({ kind: 'revoked', at: 7, count: 0, action: 'none' });
+    expect(actionHref(world.document)).toBe('/cdn-cgi/access/logout');
+  });
+
+  it('hides the regions again for a status the live page does not show', () => {
+    const world = desktopRig();
+    world.send({ kind: 'waiting', at: 7, count: 1, action: 'none' });
+    world.send({ kind: 'up_to_date', at: 7, count: 0, action: 'none' });
+    expect(regions(world.document).every((p) => p.hasAttribute('hidden'))).toBe(true);
+  });
+
+  it('a forged detail is ignored', () => {
+    const world = desktopRig();
+    world.send({ kind: 'waiting', at: 7, count: 3, action: 'review', text: '<b>x</b>' });
+    world.send({ kind: 'refused', at: 7, count: 0, action: 'none' });
+    world.send({ kind: 'waiting', at: -1, count: 3, action: 'review' });
+    world.send({ type: 'sync-status', status: { kind: 'syncing' } });
+    world.send('Offline');
+    world.send(null);
+    expect(regions(world.document).every((p) => p.hasAttribute('hidden'))).toBe(true);
+  });
+});
+
+describe('OF a live page in the desktop app asks for a sync only through the app', () => {
+  it('never leaves the page on its own: going online and the timer ask for nothing', () => {
+    const world = desktopRig();
+    world.window.dispatchEvent(new world.window.Event('online'));
+    expect(world.went).toEqual([]);
+  });
+
+  it('asks the app to sync through the reserved sync path', () => {
+    const went: string[] = [];
+    const dom = new JSDOM('<!DOCTYPE html><body></body>');
+    const deps = desktopStatusDeps(dom.window as unknown as Window, (href) => went.push(href));
+    deps.post({ type: 'status' });
+    deps.post({ type: 'sync' });
+    expect(went).toEqual([DESKTOP_SYNC_PATH]);
+    expect(DESKTOP_SYNC_PATH).toBe('/desktop/sync');
+  });
+
+  it('reads a worker message as before and a desktop view only through its own reader', () => {
+    expect(desktopStatus({ type: 'sync-status', status: { kind: 'syncing' } })).toBeNull();
+    expect(desktopStatus({ kind: 'conflicts', at: 7, count: 2, action: 'review' })).toEqual({
+      line: '2 changes need review',
+      action: '[data-sync-needs]',
+    });
   });
 });

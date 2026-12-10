@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SYNC_PROTOCOL } from '@uw/contracts';
+import { idOf, page } from '@uw/sync-client/testing/rows';
 import { bodyOf, platform, pulled, registeredAs, syncedMeta } from './testing/replies.ts';
-import { click, desktopWorld, statusText } from './testing/world.ts';
+import { callsOf, click, desktopWorld, hear, statusText } from './testing/world.ts';
 
 function action(world: Awaited<ReturnType<typeof desktopWorld>>): Element | null {
   return world.document.querySelector(
@@ -21,17 +22,18 @@ describe('the desktop syncs as a desktop through the shell', () => {
       '/api/sync/replicas',
       '/api/sync/pull',
     ]);
-    expect(statusText(world)).toBe('Up to date as of 2026-12-08 09:59 UTC');
+    expect(statusText(world)).toBe('Up to date as of 9:59 AM');
   });
 
-  it('syncs again when the computer comes back online and every few minutes', async () => {
+  it('asks the shell to probe when the computer says it is online, and syncs every few minutes', async () => {
     const world = await desktopWorld({ meta: syncedMeta, answer: platform() });
     const before = world.bridge.requests.length;
     world.window.dispatchEvent(new world.window.Event('online'));
     await world.desktop.settled();
-    expect(world.bridge.requests.length).toBe(before + 1);
+    expect(callsOf(world, 'surface_probe_now')).toEqual([[]]);
+    expect(world.bridge.requests.length).toBe(before);
     await world.tick(300_000);
-    expect(world.bridge.requests.length).toBe(before + 2);
+    expect(world.bridge.requests.length).toBe(before + 1);
   });
 
   it('says it is offline with the count of changes waiting when the platform cannot be reached', async () => {
@@ -39,31 +41,78 @@ describe('the desktop syncs as a desktop through the shell', () => {
     expect(statusText(world)).toBe('Offline. Nothing waits to be sent.');
   });
 
-  it('offers to sync now while offline, so a person need not wait for the next try', async () => {
+  it('offers to try now while offline, which asks the shell to probe and syncs at once', async () => {
     const world = await desktopWorld({ meta: syncedMeta });
-    expect(action(world)?.getAttribute('data-desktop-action')).toBe('sync');
-    expect(action(world)?.textContent?.trim()).toBe('Sync now');
+    expect(action(world)?.getAttribute('data-desktop-action')).toBe('try_now');
+    expect(action(world)?.textContent?.trim()).toBe('Try now');
     world.bridge.answer = platform();
-    click(world, '[data-sync-action] [data-desktop-action="sync"]');
+    click(world, '[data-sync-action] [data-desktop-action="try_now"]');
     await world.desktop.settled();
-    expect(statusText(world)).toBe('Up to date as of 2026-12-08 09:59 UTC');
+    expect(callsOf(world, 'surface_probe_now')).toEqual([[]]);
+    expect(statusText(world)).toBe('Up to date as of 9:59 AM');
+  });
+});
+
+describe('a sync that did not finish', () => {
+  it('tries again within the 30 seconds the live status promises while offline', async () => {
+    const world = await desktopWorld({ meta: syncedMeta });
+    expect(world.bridge.views.at(-1)).toMatchObject({ kind: 'sync_failed', count: 30 });
+    const before = world.bridge.requests.length;
+    await world.tick(20_000);
+    expect(world.bridge.requests.length).toBe(before);
+    await world.tick(10_000);
+    expect(world.bridge.requests.length).toBe(before + 1);
+  });
+
+  it('keeps the page as drawn when a retry ends as the last one did', async () => {
+    const world = await desktopWorld({
+      meta: syncedMeta,
+      path: `/pages/${idOf(1)}`,
+      seed: async (store) => store.putRows('pages', [page(1)]),
+    });
+    world.document.body.setAttribute('data-kept', 'yes');
+    const before = world.bridge.requests.length;
+    await world.tick(30_000);
+    expect(world.bridge.requests.length).toBe(before + 1);
+    expect(world.document.body.getAttribute('data-kept')).toBe('yes');
+  });
+
+  it('redraws when the sync itself purges an area whose hold ended', async () => {
+    const holds = [{ area: '60-69' as const, until: '2026-12-08T12:00:00.000Z' }];
+    const world = await desktopWorld({
+      meta: { ...syncedMeta, held: ['10-19', '60-69'], holds },
+      path: `/pages/${idOf(1)}`,
+      seed: async (store) => store.putRows('pages', [page(1, { jdArea: '60-69' })]),
+    });
+    expect(world.document.querySelector('h1')?.textContent?.trim()).toBe('Page 1');
+    world.clock.at = new Date('2026-12-08T13:00:00.000Z');
+    await hear(world, { kind: 'sync' });
+    expect(world.document.querySelector('h1')?.textContent?.trim()).not.toBe('Page 1');
   });
 });
 
 describe('the status line says why sync stopped and offers the way on', () => {
-  it('asks for a sign-in with a button that runs the sign-in and syncs again', async () => {
+  it('asks for a sign-in with a button that shows the sign-in of the live platform', async () => {
     const world = await desktopWorld({
       meta: syncedMeta,
-      state: 'signed_out',
       answer: () => ({ status: 401, json: null }),
     });
     expect(statusText(world)).toBe('Sign in again to sync this copy.');
     expect(action(world)?.textContent?.trim()).toBe('Sign in again');
-    world.bridge.answer = platform();
     click(world, '[data-sync-action] [data-desktop-action="sign_in"]');
     await world.desktop.settled();
-    expect(world.bridge.calls).toEqual(['sign_in']);
-    expect(statusText(world)).toBe('Up to date as of 2026-12-08 09:59 UTC');
+    expect(callsOf(world, 'surface_show_live')).toEqual([['/?uw-sign-in=1']]);
+  });
+
+  it('syncs within seconds once the person has signed in on the live page', async () => {
+    const world = await desktopWorld({
+      meta: syncedMeta,
+      answer: () => ({ status: 401, json: null }),
+    });
+    world.bridge.answer = platform();
+    await world.tick(10_000);
+    expect(statusText(world)).toBe('Up to date as of 9:59 AM');
+    expect(world.bridge.views.at(-1)).toMatchObject({ kind: 'up_to_date' });
   });
 
   it('says the app needs an update when the platform speaks another protocol', async () => {
@@ -83,13 +132,13 @@ describe('the status line says why sync stopped and offers the way on', () => {
 });
 
 describe('the status line for a copy that cannot be shown or kept', () => {
-  it('says a revoked copy was removed and offers to sign out', async () => {
+  it('says a revoked copy was removed and links to the sign-out screen', async () => {
     const world = await desktopWorld({
       meta: syncedMeta,
       answer: platform({ status: 200, json: { status: 'revoked', protocol: SYNC_PROTOCOL } }),
     });
     expect(statusText(world)).toContain('This copy was removed from this device.');
-    expect(action(world)?.getAttribute('data-desktop-action')).toBe('sign_out');
+    expect(action(world)?.getAttribute('href')).toBe('/desktop/sign-out');
     expect(action(world)?.textContent?.trim()).toBe('Sign out and sign in again');
   });
 

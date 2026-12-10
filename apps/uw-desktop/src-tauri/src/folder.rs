@@ -8,6 +8,8 @@ const SENSITIVE: [&str; 2] = ["60-69", "70-79"];
 const NAME_LIMIT: usize = 200;
 const FILE_LIMIT: u64 = 2_000_000;
 const REFUSED_CHARS: [char; 9] = ['/', '\\', ':', '<', '>', '"', '|', '?', '*'];
+const SYSTEM_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
+const SYSTEM_PREFIX: &str = "._";
 
 fn not_allowed() -> String {
     "not_allowed".to_owned()
@@ -59,8 +61,64 @@ fn is_link(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
 }
 
-pub fn choose(path: &str) -> Result<PathBuf, String> {
-    let given = Path::new(path);
+fn is_system_file(name: &str) -> bool {
+    name.starts_with(SYSTEM_PREFIX)
+        || SYSTEM_FILES
+            .iter()
+            .any(|known| known.eq_ignore_ascii_case(name))
+}
+
+fn system_files_only(dir: &Path) -> Option<Vec<PathBuf>> {
+    fs::read_dir(dir)
+        .ok()?
+        .map(|entry| {
+            let entry = entry.ok()?;
+            let name = entry.file_name();
+            let plain = entry.file_type().ok()?.is_file();
+            (plain && is_system_file(&name.to_string_lossy())).then(|| entry.path())
+        })
+        .collect()
+}
+
+fn remove_area_dir(dir: &Path) {
+    for file in system_files_only(dir).unwrap_or_default() {
+        let _ = fs::remove_file(file);
+    }
+    let _ = fs::remove_dir(dir);
+}
+
+pub fn unix_separator(c: char) -> bool {
+    c == '/'
+}
+
+pub fn windows_separator(c: char) -> bool {
+    c == '/' || c == '\\'
+}
+
+pub fn expand_on(path: &str, home: Option<&Path>, separator: fn(char) -> bool) -> PathBuf {
+    let (Some(rest), Some(home)) = (path.strip_prefix('~'), home) else {
+        return PathBuf::from(path);
+    };
+    let mut chars = rest.chars();
+    match chars.next() {
+        None => home.to_path_buf(),
+        Some(first) if separator(first) => home.join(chars.as_str()),
+        Some(_) => PathBuf::from(path),
+    }
+}
+
+pub fn expand(path: &str, home: Option<&Path>) -> PathBuf {
+    let separator = if cfg!(windows) {
+        windows_separator
+    } else {
+        unix_separator
+    };
+    expand_on(path, home, separator)
+}
+
+pub fn choose(path: &str, home: Option<&Path>) -> Result<PathBuf, String> {
+    let expanded = expand(path, home);
+    let given = expanded.as_path();
     if !given.is_absolute() {
         return Err("not_absolute".to_owned());
     }
@@ -71,10 +129,8 @@ pub fn choose(path: &str) -> Result<PathBuf, String> {
         return Err("not_a_folder".to_owned());
     }
     if !root.join(MARKER).is_file() {
-        let mut entries = fs::read_dir(&root).map_err(|_| "not_a_folder".to_owned())?;
-        if entries.next().is_some() {
-            return Err("not_empty".to_owned());
-        }
+        fs::read_dir(&root).map_err(|_| "not_a_folder".to_owned())?;
+        system_files_only(&root).ok_or_else(|| "not_empty".to_owned())?;
     }
     fs::write(root.join(MARKER), MARKER_TEXT).map_err(|_| "write_failed".to_owned())?;
     Ok(root)
@@ -181,7 +237,7 @@ impl Folder {
         match fs::remove_file(&file) {
             Err(error) if error.kind() != ErrorKind::NotFound => Err("write_failed".to_owned()),
             _ => {
-                let _ = fs::remove_dir(&dir);
+                remove_area_dir(&dir);
                 Ok(())
             }
         }

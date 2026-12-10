@@ -1,6 +1,6 @@
 import type { ReplicaStore } from '@uw/sync-client/store';
 import { reasonText } from '@uw/ui/components/text.ts';
-import { savedLocally, submitOffline } from '@uw/offline-ui/offline-submit';
+import { savedLocally, submitOffline, type Done } from '@uw/offline-ui/offline-submit';
 import type { Outcome } from './hold-request.ts';
 import type { Host, Work } from './host.ts';
 import { fieldsOf, goBusy, setOutcome, settle } from './form-state.ts';
@@ -18,9 +18,10 @@ export type FormDeps = {
   readonly redraw: () => Promise<void>;
   readonly repaint: () => Promise<void>;
   readonly go: (href: string) => Promise<void>;
+  readonly hold: (work: () => Promise<void>) => Promise<void>;
 };
 
-const UNWIRED = 'This does not work in the desktop app. Open the platform in your browser for it.';
+const UNWIRED = "This does not work in this computer's copy. It works on the live platform.";
 const formSelector = 'form[data-offline-command], form[data-command][data-endpoint]';
 
 async function offlineOutcome(form: Element, deps: FormDeps): Promise<Outcome> {
@@ -29,9 +30,12 @@ async function offlineOutcome(form: Element, deps: FormDeps): Promise<Outcome> {
     endpoint: form.getAttribute('data-endpoint') ?? '',
     fields: fieldsOf(form),
   };
-  const done = await submitOffline(submit, deps.store, deps).catch(() => null);
-  if (savedLocally(done)) await deps.saved(form.getAttribute('data-go'));
-  return { text: done ?? reasonText('malformed_command') };
+  const result: { done: Done } = { done: null };
+  await deps.hold(async () => {
+    result.done = await submitOffline(submit, deps.store, deps).catch(() => null);
+  });
+  if (savedLocally(result.done)) await deps.saved(form.getAttribute('data-go'));
+  return { text: result.done ?? reasonText('malformed_command') };
 }
 
 function actionOutcome(form: Element, deps: FormDeps): Promise<Outcome> {

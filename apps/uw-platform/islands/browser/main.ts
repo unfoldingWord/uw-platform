@@ -21,9 +21,10 @@ import { createRefresher } from './refresh.ts';
 import { wireReveal } from './reveal.ts';
 import { wireTaskChecklist } from './task-checklist.ts';
 import { wireTaskFiles } from './task-files.ts';
-import { registerWorker } from './register.ts';
+import { inApp, registerWorker } from './register.ts';
 import { wireOfflineForms } from './offline-forms.ts';
-import { wireSyncStatus } from './sync-status.ts';
+import { wireDesktopGuard } from './desktop-guard.ts';
+import { desktopStatus, desktopStatusDeps, wireSyncStatus } from './sync-status.ts';
 import { openIdbStore } from '@uw/sync-client/idb-store';
 import type { ReplicaStore } from '@uw/sync-client/store';
 
@@ -51,8 +52,15 @@ function toWorker(message: { readonly type: 'sync' | 'status' }): void {
   navigator.serviceWorker?.controller?.postMessage(message);
 }
 
+function wireDesktop(page: Document): void {
+  void registerWorker(navigator, true);
+  wireDesktopGuard(window);
+  wireSyncStatus(page, desktopStatusDeps(window, go), desktopStatus);
+}
+
 function wireWorker(page: Document): void {
-  void registerWorker(navigator);
+  if (inApp(globalThis)) return wireDesktop(page);
+  void registerWorker(navigator, false);
   let opened: Promise<ReplicaStore> | null = null;
   wireOfflineForms(page, {
     store: () => (opened ??= openIdbStore(window.indexedDB)),

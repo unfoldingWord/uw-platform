@@ -1,3 +1,4 @@
+import { pageNow, type PageNow } from '@uw/sync-client/page-text';
 import type { RowOf } from '@uw/sync-client/store';
 import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
 import { OfflineCommandForm } from '@uw/ui/components/command-form.tsx';
@@ -11,11 +12,11 @@ import type { ScreenContext, Shown } from './context.ts';
 import { missingScreen } from './page.tsx';
 import { offlinePaths, PAGES_ENDPOINT, pageEditPath, pagePath } from './paths.ts';
 
-function pageEditBody(page: RowOf<'pages'>) {
+function pageEditBody(page: RowOf<'pages'>, now: PageNow) {
   return (
     <FormShape
       head={{
-        title: `Edit ${page.title}`,
+        title: `Edit ${now.title}`,
         lede: 'Saved on this device and sent when you are back online.',
       }}
     >
@@ -27,16 +28,12 @@ function pageEditBody(page: RowOf<'pages'>) {
         go={pagePath(page.id)}
       >
         <input type="hidden" name="pageId" value={page.id} />
-        <input
-          type="hidden"
-          name="base"
-          value={JSON.stringify({ version: page.version, title: page.title, bodyMd: page.bodyMd })}
-        />
+        <input type="hidden" name="base" value={JSON.stringify(now.base)} />
         <TextField
           name="title"
           label="Title"
           scope={page.id}
-          value={page.title}
+          value={now.title}
           maxLength={200}
           required
         />
@@ -44,7 +41,7 @@ function pageEditBody(page: RowOf<'pages'>) {
           name="bodyMd"
           label="Body"
           scope={page.id}
-          value={page.bodyMd}
+          value={now.bodyMd}
           maxLength={1_000_000}
           rows={20}
         />
@@ -76,11 +73,13 @@ export async function pageEditScreen(
 ): Promise<Shown> {
   const page = await context.store.getRow('pages', params.get('id') ?? '');
   if (page === null) return missingScreen('This page is not on this device', offlinePaths.wiki);
-  const body = changeableHere(context.held, page.jdArea) ? pageEditBody(page) : platformEdit();
+  const now = await pageNow(context.store, page);
+  const changeable = changeableHere(context.held, page.jdArea);
+  const body = changeable ? pageEditBody(page, now) : platformEdit();
   const crumbs = [
     { label: 'Pages', href: offlinePaths.wiki },
-    { label: page.title, href: pagePath(page.id) },
+    { label: now.title, href: pagePath(page.id) },
     { label: 'Edit' },
   ];
-  return { title: `Edit ${page.title}`, current: pageEditPath(page.id), crumbs, body };
+  return { title: `Edit ${now.title}`, current: pageEditPath(page.id), crumbs, body };
 }

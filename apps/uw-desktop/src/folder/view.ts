@@ -6,6 +6,7 @@ import {
   type SyncPage,
 } from '@uw/contracts';
 import { heldAreas } from '@uw/offline-ui/offline-eligible';
+import { sentVersion } from '@uw/sync-client/page-text';
 import { byRecordedAt, type ReplicaStore } from '@uw/sync-client/store';
 import type { FileView } from './markdown.ts';
 
@@ -65,18 +66,16 @@ function rowFile(row: SyncPage, entry: OutboxEntry | null): PageFile {
   return { ...row, area: row.jdArea, entry: entry !== null && isUnsent(entry) ? entry : null };
 }
 
-function overlays(row: SyncPage, entry: OutboxEntry): boolean {
-  if (isUnsent(entry)) return true;
-  return (
-    entry.state === 'sent' && entry.base.kind === 'page_edit' && entry.base.version === row.version
-  );
+function versionShown(row: SyncPage, entry: OutboxEntry): number | null {
+  if (!isUnsent(entry)) return sentVersion(entry, row);
+  return entry.base.kind === 'page_edit' ? entry.base.version : row.version;
 }
 
 function pageFile(row: SyncPage, entry: OutboxEntry | undefined): PageFile {
-  if (entry === undefined || !overlays(row, entry)) return rowFile(row, entry ?? null);
+  const version = entry === undefined ? null : versionShown(row, entry);
+  if (entry === undefined || version === null) return rowFile(row, entry ?? null);
   const body = updatePageCommandSchema.safeParse(entry.body);
   if (!body.success) return rowFile(row, entry);
-  const version = entry.base.kind === 'page_edit' ? entry.base.version : row.version;
   const { title, bodyMd } = body.data;
   return { ...rowFile(row, entry), version, title, bodyMd };
 }

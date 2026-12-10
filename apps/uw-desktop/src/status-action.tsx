@@ -1,10 +1,12 @@
 import { jsx, type Child } from 'hono/jsx';
 import type { SyncStatus } from '@uw/sync-client/status';
-import { Button } from '@uw/ui/components/button.tsx';
+import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
 import { HumanActionLink } from '@uw/ui/components/human-action.tsx';
 import { RECONNECT_REVIEW_PATH } from '@uw/ui/components/sync-status.tsx';
+import { statusActionLabel } from '@uw/offline-ui/status-words';
+import { SIGN_OUT_PATH } from './screens/paths.ts';
 
-type DesktopAction = 'sign_in' | 'sign_out' | 'sync';
+type DesktopAction = 'sign_in' | 'sync' | 'try_now' | 'go_live';
 
 function ActionButton(props: { readonly action: DesktopAction; readonly label: string }) {
   return (
@@ -27,9 +29,16 @@ const actions: ReadonlyMap<SyncStatus['kind'], () => Child> = new Map([
     ),
   ],
   ['sign_in', () => <ActionButton action="sign_in" label="Sign in again" />],
-  ['revoked', () => <ActionButton action="sign_out" label="Sign out and sign in again" />],
+  [
+    'revoked',
+    () => (
+      <ButtonLink href={SIGN_OUT_PATH} size="sm">
+        Sign out and sign in again
+      </ButtonLink>
+    ),
+  ],
   ['check_owner', () => <ActionButton action="sync" label="Sync now" />],
-  ['offline', () => <ActionButton action="sync" label="Sync now" />],
+  ['offline', () => <ActionButton action="try_now" label="Try now" />],
 ]);
 
 function StatusAction(props: { readonly status: SyncStatus }) {
@@ -38,4 +47,9 @@ function StatusAction(props: { readonly status: SyncStatus }) {
 
 export async function statusActionHtml(status: SyncStatus): Promise<string> {
   return jsx(StatusAction, { status }).toString();
+}
+
+export async function goLiveHtml(): Promise<string> {
+  const label = statusActionLabel('go_live') ?? '';
+  return jsx(ActionButton, { action: 'go_live', label }).toString();
 }

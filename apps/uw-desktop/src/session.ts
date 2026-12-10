@@ -3,9 +3,16 @@ import { emptyMeta, type ReplicaStore } from '@uw/sync-client/store';
 import type { SyncLoop } from '@uw/offline-ui/sync-loop';
 import type { Bridge } from './bridge.ts';
 import { requestHold, type Outcome } from './hold-request.ts';
-import { DESKTOP_ENDPOINT, HOLD_ENDPOINT } from './screens/paths.ts';
+import {
+  DESKTOP_ENDPOINT,
+  HOLD_ENDPOINT,
+  LIVE_SIGN_IN_PATH,
+  desktopScreens,
+} from './screens/paths.ts';
 
 export type Action = (fields: ReadonlyMap<string, string>) => Promise<Outcome>;
+
+export type SessionMemory = { quietUntil: number; signInFailed: boolean };
 
 export type SessionDeps = {
   readonly bridge: Bridge;
@@ -13,29 +20,24 @@ export type SessionDeps = {
   readonly loop: SyncLoop;
   readonly fetch: typeof fetch;
   readonly uuid: () => string;
+  readonly now: () => Date;
+  readonly memory: SessionMemory;
+  readonly here: () => URL;
 };
 
-const signInRefusals: ReadonlyMap<string, string> = new Map([
-  ['no_access_app', 'The platform did not offer a sign-in. Try again later.'],
-  ['browser', 'Your browser could not be opened for the sign-in.'],
-  ['transfer_failed', 'The sign-in did not finish. Try again.'],
-  ['unreadable_token', 'The sign-in could not be read. Try again.'],
-  ['keychain', 'This computer did not let the app keep your sign-in.'],
-]);
+const SIGN_OUT_QUIET_MS = 60_000;
 
 const SIGNED_OUT = 'Signed out. This copy was erased from this computer.';
-const KEPT_SIGN_IN =
-  'This copy was erased, but this computer did not let the app forget your sign-in. It does not sync again until you sign in.';
+const NOT_SIGNED_OUT =
+  'This copy was erased, but the app could not sign you out of the platform. Sign out on the platform page.';
+const SIGN_IN = 'Sign in on the page that opens. This copy syncs once you are signed in.';
+const NO_SIGN_IN = 'The sign-in page could not be opened. Try again.';
 const OFFLINE = 'This needs a connection. Try again when you are back online.';
 const syncWords: ReadonlyMap<SyncReport['outcome'], string> = new Map([
   ['synced', 'Synced.'],
   ['offline', OFFLINE],
   ['signed_out', 'Sign in again to sync this copy.'],
 ]);
-
-function refusalOf(reason: unknown): string {
-  return signInRefusals.get(String(reason)) ?? 'The sign-in did not finish. Try again.';
-}
 
 async function confirmOwner(store: ReplicaStore): Promise<void> {
   const meta = await store.getMeta();
@@ -47,9 +49,13 @@ async function confirmOwner(store: ReplicaStore): Promise<void> {
   });
 }
 
-export async function untilSignIn(store: ReplicaStore): Promise<SyncReport | null> {
+export async function untilSignIn(
+  store: ReplicaStore,
+  memory: SessionMemory,
+  now: Date,
+): Promise<SyncReport | null> {
+  if (now.getTime() >= memory.quietUntil) return null;
   const meta = await store.getMeta();
-  if (meta === null || !meta.signedOut || meta.replicaId !== null) return null;
   return {
     outcome: 'signed_out',
     reason: null,
@@ -58,34 +64,34 @@ export async function untilSignIn(store: ReplicaStore): Promise<SyncReport | nul
     sent: 0,
     held: 0,
     waiting: 0,
-    syncedAt: meta.lastSyncedAt,
+    syncedAt: meta?.lastSyncedAt ?? null,
   };
 }
 
+function settled(work: Promise<void>): Promise<boolean> {
+  return work.then(
+    () => true,
+    () => false,
+  );
+}
+
 async function signIn(deps: SessionDeps): Promise<Outcome> {
-  let state: string;
-  try {
-    state = await deps.bridge.signIn();
-  } catch (reason) {
-    return { text: refusalOf(reason) };
-  }
   await deps.loop.hold(() => confirmOwner(deps.store));
-  await deps.loop.run();
-  const text = state === 'dev' ? 'No sign-in is needed for a development server.' : 'Signed in.';
-  return { text, redraw: true };
+  deps.memory.quietUntil = 0;
+  deps.memory.signInFailed = false;
+  const shown = await settled(deps.bridge.surface.showLive(LIVE_SIGN_IN_PATH));
+  return { text: shown ? SIGN_IN : NO_SIGN_IN, redraw: true };
 }
 
 async function signOut(deps: SessionDeps): Promise<Outcome> {
-  let forgot = true;
+  const result = { finished: false };
   await deps.loop.hold(async () => {
-    forgot = await deps.bridge.signOut().then(
-      () => true,
-      () => false,
-    );
     await deps.store.erase();
     await deps.store.putMeta({ ...emptyMeta, signedOut: true });
+    deps.memory.quietUntil = deps.now().getTime() + SIGN_OUT_QUIET_MS;
+    result.finished = await settled(deps.bridge.surface.signOutFinish());
   });
-  return { text: forgot ? SIGNED_OUT : KEPT_SIGN_IN, redraw: true };
+  return { text: result.finished ? SIGNED_OUT : NOT_SIGNED_OUT, redraw: true };
 }
 
 async function syncNow(deps: SessionDeps): Promise<Outcome> {
@@ -94,12 +100,21 @@ async function syncNow(deps: SessionDeps): Promise<Outcome> {
   return { text, redraw: true };
 }
 
-async function openInBrowser(deps: SessionDeps, path: string): Promise<Outcome> {
-  const opened = await deps.bridge.openInBrowser(path).then(
-    () => true,
-    () => false,
-  );
-  return { text: opened ? 'Opened in your browser.' : 'Your browser could not be opened.' };
+async function tryNow(deps: SessionDeps): Promise<Outcome> {
+  await settled(deps.bridge.surface.probeNow());
+  return syncNow(deps);
+}
+
+async function back(deps: SessionDeps): Promise<Outcome> {
+  const gone = await settled(deps.bridge.surface.back());
+  return { text: gone ? '' : 'This screen could not go back. Use the menu to leave it.' };
+}
+
+async function goLive(deps: SessionDeps): Promise<Outcome> {
+  const url = deps.here();
+  const path = desktopScreens.has(url.pathname) ? '/' : `${url.pathname}${url.search}`;
+  const shown = await settled(deps.bridge.surface.showLive(path));
+  return { text: shown ? '' : 'The live page could not be opened. Try again.' };
 }
 
 export function desktopActions(deps: SessionDeps): ReadonlyMap<string, Action> {
@@ -107,10 +122,9 @@ export function desktopActions(deps: SessionDeps): ReadonlyMap<string, Action> {
     [`${DESKTOP_ENDPOINT}/sign_in`, () => signIn(deps)],
     [`${DESKTOP_ENDPOINT}/sign_out`, () => signOut(deps)],
     [`${DESKTOP_ENDPOINT}/sync`, () => syncNow(deps)],
-    [
-      `${DESKTOP_ENDPOINT}/open_in_browser`,
-      (fields) => openInBrowser(deps, fields.get('path') ?? '/'),
-    ],
+    [`${DESKTOP_ENDPOINT}/try_now`, () => tryNow(deps)],
+    [`${DESKTOP_ENDPOINT}/back`, () => back(deps)],
+    [`${DESKTOP_ENDPOINT}/go_live`, () => goLive(deps)],
     [`${HOLD_ENDPOINT}/request_replica_hold`, (fields) => requestHold(fields, deps)],
   ]);
 }

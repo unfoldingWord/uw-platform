@@ -4,10 +4,14 @@ use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE};
 use crypto_box::aead::{Aead, AeadCore, OsRng};
 use crypto_box::{PublicKey, SalsaBox, SecretKey};
+use tauri::webview::Cookie;
+use tauri::webview::cookie::SameSite;
 use url::Url;
 
-use super::{Browser, Endpoints, sign_in};
-use crate::testing::{Answer, MemoryTokens, MockServer, Seen, block_on, jwt, test_client};
+use super::{Browser, Endpoints, Jar, TRANSFER_SERVICE, access_cookie, hand_off, transfer};
+use crate::origin::Platform;
+use crate::shell::endpoints as shell_endpoints;
+use crate::testing::{Answer, MockServer, Seen, block_on, jwt, test_client};
 
 const NOW: u64 = 1_800_000_000;
 const AUD: &str = "aud-123";
@@ -84,12 +88,56 @@ fn access_like(transfer: Transfer, status_when_waiting: u16) -> impl Fn(&Seen) -
     }
 }
 
-fn run(server: &MockServer, browser: &FakeBrowser, tokens: &MemoryTokens) -> Result<(), String> {
-    let endpoints = Endpoints {
+#[derive(Default)]
+struct FakeJar {
+    kept: Mutex<Vec<Cookie<'static>>>,
+    refuses: bool,
+}
+
+impl Jar for FakeJar {
+    fn set(&self, cookie: Cookie<'static>) -> Result<(), String> {
+        if self.refuses {
+            return Err("keychain".to_owned());
+        }
+        self.kept.lock().expect("kept").push(cookie);
+        Ok(())
+    }
+}
+
+impl FakeJar {
+    fn kept(&self) -> Vec<Cookie<'static>> {
+        self.kept.lock().expect("kept").clone()
+    }
+}
+
+fn endpoints(server: &MockServer) -> Endpoints {
+    Endpoints {
         app: server.origin.clone(),
         transfer: server.origin.clone(),
-    };
-    block_on(sign_in(&test_client(), &endpoints, browser, tokens, NOW))
+    }
+}
+
+fn run(server: &MockServer, browser: &FakeBrowser) -> Result<String, String> {
+    block_on(transfer(&test_client(), &endpoints(server), browser, NOW))
+}
+
+fn platform() -> Url {
+    Url::parse("https://example.org/").expect("platform")
+}
+
+fn split_endpoints(server: &MockServer) -> Endpoints {
+    let mut transfer = server.origin.clone();
+    transfer.set_host(Some("localhost")).expect("transfer host");
+    Endpoints {
+        app: server.origin.clone(),
+        transfer,
+    }
+}
+
+fn run_hand_off(server: &MockServer, browser: &FakeBrowser, jar: &FakeJar) -> Result<(), String> {
+    let client = test_client();
+    let endpoints = split_endpoints(server);
+    block_on(hand_off(&client, &endpoints, browser, jar, NOW))
 }
 
 fn browser(transfer: &Transfer, reply: &str) -> FakeBrowser {
@@ -101,14 +149,12 @@ fn browser(transfer: &Transfer, reply: &str) -> FakeBrowser {
 }
 
 #[test]
-fn signs_in_through_the_system_browser_and_keeps_the_app_token_in_the_keychain() {
+fn transfers_the_app_token_through_the_system_browser_and_keeps_it_nowhere() {
     let transfer = Transfer::default();
     let server = MockServer::start(access_like(transfer.clone(), 404));
     let token = jwt(NOW + 86_400);
     let reply = format!(r#"{{"app_token":"{token}","org_token":"org"}}"#);
-    let tokens = MemoryTokens::default();
-    run(&server, &browser(&transfer, &reply), &tokens).expect("signed in");
-    assert_eq!(tokens.current(), Some(token));
+    assert_eq!(run(&server, &browser(&transfer, &reply)), Ok(token));
     let opened = transfer.opened.lock().expect("opened")[0].clone();
     assert_eq!(opened.path(), "/cdn-cgi/access/cli");
     assert_eq!(query(&opened, "aud").as_deref(), Some(AUD));
@@ -137,41 +183,31 @@ fn accepts_a_transfer_that_carries_the_bare_token() {
     let transfer = Transfer::default();
     let server = MockServer::start(access_like(transfer.clone(), 404));
     let token = jwt(NOW + 86_400);
-    let tokens = MemoryTokens::default();
-    run(&server, &browser(&transfer, &token), &tokens).expect("signed in");
-    assert_eq!(tokens.current(), Some(token));
+    assert_eq!(run(&server, &browser(&transfer, &token)), Ok(token));
 }
 
 #[test]
-fn refuses_a_token_that_has_already_expired_and_keeps_nothing() {
+fn refuses_a_token_that_has_already_expired() {
     let transfer = Transfer::default();
     let server = MockServer::start(access_like(transfer.clone(), 404));
-    let tokens = MemoryTokens::default();
-    let outcome = run(&server, &browser(&transfer, &jwt(NOW - 10)), &tokens);
+    let outcome = run(&server, &browser(&transfer, &jwt(NOW - 10)));
     assert_eq!(outcome, Err("unreadable_token".to_owned()));
-    assert_eq!(tokens.current(), None);
 }
 
 #[test]
 fn refuses_a_transfer_sealed_for_another_key() {
     let transfer = Transfer::default();
     let server = MockServer::start(access_like(transfer.clone(), 404));
-    let tokens = MemoryTokens::default();
     let mut fake = browser(&transfer, &jwt(NOW + 86_400));
     fake.wrong_key = true;
-    assert_eq!(
-        run(&server, &fake, &tokens),
-        Err("unreadable_token".to_owned())
-    );
-    assert_eq!(tokens.current(), None);
+    assert_eq!(run(&server, &fake), Err("unreadable_token".to_owned()));
 }
 
 #[test]
 fn gives_up_after_ten_polls_that_find_no_token() {
     let transfer = Transfer::default();
     let server = MockServer::start(access_like(Transfer::default(), 404));
-    let tokens = MemoryTokens::default();
-    let outcome = run(&server, &browser(&transfer, "unused"), &tokens);
+    let outcome = run(&server, &browser(&transfer, "unused"));
     assert_eq!(outcome, Err("transfer_failed".to_owned()));
     let polls = server
         .seen()
@@ -185,11 +221,7 @@ fn gives_up_after_ten_polls_that_find_no_token() {
 fn stops_at_the_first_server_error_from_the_transfer_service() {
     let transfer = Transfer::default();
     let server = MockServer::start(access_like(Transfer::default(), 502));
-    let outcome = run(
-        &server,
-        &browser(&transfer, "unused"),
-        &MemoryTokens::default(),
-    );
+    let outcome = run(&server, &browser(&transfer, "unused"));
     assert_eq!(outcome, Err("transfer_failed".to_owned()));
     let polls = server
         .seen()
@@ -203,11 +235,73 @@ fn stops_at_the_first_server_error_from_the_transfer_service() {
 fn opens_no_browser_when_the_platform_is_not_behind_access() {
     let transfer = Transfer::default();
     let server = MockServer::start(|_| Answer::new(200, "ok"));
-    let outcome = run(
-        &server,
-        &browser(&transfer, "unused"),
-        &MemoryTokens::default(),
-    );
+    let outcome = run(&server, &browser(&transfer, "unused"));
     assert_eq!(outcome, Err("no_access_app".to_owned()));
     assert!(transfer.opened.lock().expect("opened").is_empty());
+}
+
+#[test]
+fn hands_off_the_transferred_token_as_the_access_cookie_of_the_access_app_host() {
+    let transfer = Transfer::default();
+    let server = MockServer::start(access_like(transfer.clone(), 404));
+    let token = jwt(NOW + 86_400);
+    let jar = FakeJar::default();
+    run_hand_off(&server, &browser(&transfer, &token), &jar).expect("handed off");
+    let kept = jar.kept();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].name(), "CF_Authorization");
+    assert_eq!(kept[0].value(), token);
+    assert_eq!(kept[0].domain(), Some("127.0.0.1"));
+    assert_ne!(kept[0].domain(), Some("localhost"));
+}
+
+#[test]
+fn a_failed_transfer_sets_no_cookie() {
+    let transfer = Transfer::default();
+    let server = MockServer::start(access_like(transfer.clone(), 404));
+    let jar = FakeJar::default();
+    let outcome = run_hand_off(&server, &browser(&transfer, &jwt(NOW - 10)), &jar);
+    assert_eq!(outcome, Err("unreadable_token".to_owned()));
+    assert!(jar.kept().is_empty());
+}
+
+#[test]
+fn a_cookie_the_webview_refuses_fails_the_hand_off_with_its_reason() {
+    let transfer = Transfer::default();
+    let server = MockServer::start(access_like(transfer.clone(), 404));
+    let jar = FakeJar {
+        refuses: true,
+        ..FakeJar::default()
+    };
+    let outcome = run_hand_off(&server, &browser(&transfer, &jwt(NOW + 86_400)), &jar);
+    assert_eq!(outcome, Err("keychain".to_owned()));
+}
+
+#[test]
+fn the_access_cookie_is_secure_http_only_lax_for_the_whole_platform_host() {
+    let cookie = access_cookie(&platform(), "a.b.c").expect("cookie");
+    assert_eq!(cookie.name(), "CF_Authorization");
+    assert_eq!(cookie.value(), "a.b.c");
+    assert_eq!(cookie.domain(), Some("example.org"));
+    assert_eq!(cookie.path(), Some("/"));
+    assert_eq!(cookie.secure(), Some(true));
+    assert_eq!(cookie.http_only(), Some(true));
+    assert_eq!(cookie.same_site(), Some(SameSite::Lax));
+}
+
+#[test]
+fn refuses_a_token_that_would_break_the_cookie() {
+    for bad in ["", "a b", "a;b", "a\nb", "a,b"] {
+        assert!(access_cookie(&platform(), bad).is_none(), "{bad:?}");
+    }
+}
+
+#[test]
+fn the_shell_points_the_hand_off_at_the_platform_and_the_transfer_service_apart() {
+    let platform = Platform::parse("https://platform.example.org").expect("platform");
+    let endpoints = shell_endpoints(&platform).expect("endpoints");
+    assert_eq!(&endpoints.app, platform.base());
+    assert_eq!(endpoints.transfer.as_str(), TRANSFER_SERVICE);
+    let cookie = access_cookie(&endpoints.app, "a.b.c").expect("cookie");
+    assert_eq!(cookie.domain(), Some("platform.example.org"));
 }

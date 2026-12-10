@@ -45,8 +45,39 @@ describe('offline forms on the desktop', () => {
   });
 });
 
+describe('an offline save while a sync is sending', () => {
+  it('waits for the sync to finish before it records the change', async () => {
+    const world = await desktopWorld({
+      meta: syncedMeta,
+      path: '/offline/new-page',
+      seed: async (store) => store.putRows('jd_categories', [category('11')]),
+    });
+    let release = (): void => undefined;
+    const sending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = world.bridge.platformFetch;
+    Object.assign(world.bridge, {
+      platformFetch: async (request: Parameters<typeof answer>[0]) => {
+        await sending;
+        return answer(request);
+      },
+    });
+    world.bridge.emit({ kind: 'sync' });
+    const title = world.document.querySelector<HTMLInputElement>(`${newPage} input[name="title"]`);
+    if (title === null) throw new Error('no title field');
+    title.value = 'Field notes';
+    submit(world, newPage);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await world.store.listOutbox()).toEqual([]);
+    release();
+    await world.desktop.settled();
+    expect((await world.store.listOutbox()).map((entry) => entry.command)).toEqual(['create_page']);
+  });
+});
+
 describe('forms that are not offline commands', () => {
-  it('keeps the search of the top bar inside the window and offers it in the browser', async () => {
+  it('keeps the search of the top bar inside the window', async () => {
     const world = await desktopWorld({ meta: syncedMeta, path: '/wiki' });
     const form = world.document.querySelector<HTMLFormElement>('form[role="search"]');
     const query = form?.querySelector<HTMLInputElement>('input[name="q"]');
@@ -59,11 +90,8 @@ describe('forms that are not offline commands', () => {
     await world.desktop.settled();
     expect(event.defaultPrevented).toBe(true);
     expect(world.window.location.pathname).toBe('/search');
-    expect(world.document.querySelector('h1')?.textContent?.trim()).toBe('Needs The Full Platform');
-    const path = world.document.querySelector(
-      'form[data-command="open_in_browser"] input[name="path"]',
-    );
-    expect(path?.getAttribute('value')).toBe('/search?q=field+guide');
+    expect(world.window.location.search).toBe('?q=field+guide');
+    expect(world.document.querySelector('h1')?.textContent?.trim()).toBe('Needs A Connection');
   });
 
   it('never lets an unknown form leave the window', async () => {
@@ -84,7 +112,7 @@ describe('a page in a sensitive area this computer holds', () => {
   const holds = [{ area: '60-69' as const, until: '2026-12-20T23:59:59.000Z' }];
   const meta = { ...syncedMeta, held: ['10-19' as const, '60-69' as const], holds };
 
-  it('offers no offline edit and sends its edit link to the browser', async () => {
+  it('offers no offline edit and says its edit needs a connection', async () => {
     const world = await desktopWorld({
       meta,
       path: `/pages/${idOf(1)}`,
@@ -97,11 +125,7 @@ describe('a page in a sensitive area this computer holds', () => {
     const edit = world.document.querySelector(`a[href="/pages/${idOf(1)}/edit"]`);
     expect(edit?.textContent).toContain('Edit on the full platform');
     await world.desktop.router.go(`/pages/${idOf(1)}/edit`);
-    expect(world.document.querySelector('h1')?.textContent?.trim()).toBe('Needs The Full Platform');
+    expect(world.document.querySelector('h1')?.textContent?.trim()).toBe('Needs A Connection');
     expect(world.document.querySelector('form[data-offline-command]')).toBeNull();
-    const path = world.document.querySelector(
-      'form[data-command="open_in_browser"] input[name="path"]',
-    );
-    expect(path?.getAttribute('value')).toBe(`/pages/${idOf(1)}/edit`);
   });
 });

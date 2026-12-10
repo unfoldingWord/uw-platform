@@ -17,6 +17,7 @@ import {
 import type { AppEnv } from '../deps.ts';
 import { readJson } from '../http/commands.ts';
 import { refuse, reply } from '../http/outcomes.ts';
+import { desktopScreen } from '../views/screens/desktop.tsx';
 import { declineHold, grantHold, requestHold, revokeHold } from './hold-commands.ts';
 import { pull } from './pull.ts';
 import { listReplicas, registerReplica, revokeOne, type SyncCaller } from './register.ts';
@@ -115,5 +116,11 @@ export function syncRoutes(): Hono<AppEnv> {
     '/commands/revoke_replica_hold',
     commandRoute(revokeReplicaHoldCommandSchema, revokeHold),
   );
+  return routes;
+}
+
+export function syncScreenRoutes(): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
+  routes.get('/desktop', desktopScreen);
   return routes;
 }

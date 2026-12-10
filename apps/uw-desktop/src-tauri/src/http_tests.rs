@@ -1,6 +1,10 @@
+use std::future::Future;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use super::{PlatformRequest, allowed, send};
+use crate::credential::CookieSource;
 use crate::origin::Platform;
-use crate::testing::{Answer, MemoryTokens, MockServer, block_on, jwt, test_client};
+use crate::testing::{Answer, MockServer, block_on, jwt, test_client};
 
 const NOW: u64 = 1_800_000_000;
 
@@ -9,6 +13,43 @@ fn post(path: &str) -> PlatformRequest {
         method: "POST".to_owned(),
         path: path.to_owned(),
         body: Some(r#"{"protocol":1}"#.to_owned()),
+    }
+}
+
+struct Jar {
+    cookies: Vec<(String, String)>,
+    reads: AtomicUsize,
+}
+
+impl Jar {
+    fn holding(pairs: &[(&str, &str)]) -> Self {
+        Self {
+            cookies: pairs
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect(),
+            reads: AtomicUsize::new(0),
+        }
+    }
+
+    fn empty() -> Self {
+        Self::holding(&[])
+    }
+
+    fn session(token: &str) -> Self {
+        Self::holding(&[("CF_Authorization", token)])
+    }
+
+    fn reads(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
+    }
+}
+
+impl CookieSource for Jar {
+    fn cookies(&self) -> impl Future<Output = Vec<(String, String)>> + Send {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        let cookies = self.cookies.clone();
+        async move { cookies }
     }
 }
 
@@ -50,15 +91,15 @@ fn allows_only_the_sync_and_offline_command_paths() {
 }
 
 #[test]
-fn sends_the_keychain_token_as_cf_access_token_with_json_headers() {
+fn sends_the_live_session_cookie_with_json_headers() {
     let server = MockServer::start(|_| Answer::new(200, r#"{"outcome":"ok"}"#));
     let token = jwt(NOW + 3_600);
-    let tokens = MemoryTokens::holding(&token);
+    let jar = Jar::holding(&[("theme", "dark"), ("CF_Authorization", &token)]);
     let platform = signed_in_platform(&server);
     let reply = block_on(send(
         &test_client(),
         &platform,
-        &tokens,
+        &jar,
         &post("/api/sync/pull"),
         NOW,
     ))
@@ -72,7 +113,9 @@ fn sends_the_keychain_token_as_cf_access_token_with_json_headers() {
         (seen.method.as_str(), seen.target.as_str()),
         ("POST", "/api/sync/pull")
     );
-    assert_eq!(seen.header("cf-access-token"), Some(token.as_str()));
+    let cookie = format!("CF_Authorization={token}");
+    assert_eq!(seen.header("cookie"), Some(cookie.as_str()));
+    assert_eq!(seen.header("cf-access-token"), None);
     assert_eq!(seen.header("content-type"), Some("application/json"));
     assert_eq!(seen.header("accept"), Some("application/json"));
     assert_eq!(seen.header("sec-fetch-site"), None);
@@ -80,13 +123,31 @@ fn sends_the_keychain_token_as_cf_access_token_with_json_headers() {
 }
 
 #[test]
-fn answers_a_synthetic_401_without_the_network_when_no_token_is_held() {
+fn sends_the_binding_cookie_beside_the_session_when_access_set_one() {
+    let server = MockServer::start(|_| Answer::new(200, "{}"));
+    let token = jwt(NOW + 3_600);
+    let jar = Jar::holding(&[("CF_Binding", "b1"), ("CF_Authorization", &token)]);
+    let platform = signed_in_platform(&server);
+    block_on(send(
+        &test_client(),
+        &platform,
+        &jar,
+        &post("/api/sync/pull"),
+        NOW,
+    ))
+    .expect("answered");
+    let cookie = format!("CF_Authorization={token}; CF_Binding=b1");
+    assert_eq!(server.seen()[0].header("cookie"), Some(cookie.as_str()));
+}
+
+#[test]
+fn answers_a_synthetic_401_without_the_network_when_the_window_holds_no_session() {
     let server = MockServer::start(|_| Answer::new(200, "{}"));
     let platform = signed_in_platform(&server);
     let reply = block_on(send(
         &test_client(),
         &platform,
-        &MemoryTokens::default(),
+        &Jar::empty(),
         &post("/api/sync/pull"),
         NOW,
     ))
@@ -96,14 +157,13 @@ fn answers_a_synthetic_401_without_the_network_when_no_token_is_held() {
 }
 
 #[test]
-fn answers_a_synthetic_401_when_the_token_has_expired() {
+fn answers_a_synthetic_401_when_the_session_has_expired() {
     let server = MockServer::start(|_| Answer::new(200, "{}"));
-    let tokens = MemoryTokens::holding(&jwt(NOW - 1));
     let platform = signed_in_platform(&server);
     let reply = block_on(send(
         &test_client(),
         &platform,
-        &tokens,
+        &Jar::session(&jwt(NOW - 1)),
         &post("/api/sync/pull"),
         NOW,
     ))
@@ -113,62 +173,60 @@ fn answers_a_synthetic_401_when_the_token_has_expired() {
 }
 
 #[test]
-fn does_not_follow_a_redirect_and_forgets_a_token_the_edge_refused() {
+fn passes_a_redirect_through_without_following_it() {
     let server = MockServer::start(|_| {
         Answer::new(302, "").with("location", "https://team.cloudflareaccess.com/login")
     });
-    let tokens = MemoryTokens::holding(&jwt(NOW + 3_600));
+    let jar = Jar::session(&jwt(NOW + 3_600));
     let platform = signed_in_platform(&server);
     let reply = block_on(send(
         &test_client(),
         &platform,
-        &tokens,
+        &jar,
         &post("/api/sync/pull"),
         NOW,
     ))
     .expect("answered");
     assert_eq!(reply.status, 302);
     assert_eq!(server.seen().len(), 1);
-    assert_eq!(tokens.current(), None);
 }
 
 #[test]
-fn forgets_a_token_the_platform_answered_401() {
+fn passes_a_401_through_unchanged() {
     let server = MockServer::start(|_| Answer::new(401, ""));
-    let tokens = MemoryTokens::holding(&jwt(NOW + 3_600));
+    let jar = Jar::session(&jwt(NOW + 3_600));
     let platform = signed_in_platform(&server);
     let reply = block_on(send(
         &test_client(),
         &platform,
-        &tokens,
+        &jar,
         &post("/api/sync/pull"),
         NOW,
     ))
     .expect("answered");
     assert_eq!(reply.status, 401);
-    assert_eq!(tokens.current(), None);
 }
 
 #[test]
-fn keeps_the_token_when_the_platform_refuses_for_another_reason() {
+fn passes_any_other_refusal_through_unchanged() {
     let server = MockServer::start(|_| Answer::new(403, r#"{"reason":"pending_approval"}"#));
-    let token = jwt(NOW + 3_600);
-    let tokens = MemoryTokens::holding(&token);
     let platform = signed_in_platform(&server);
     let reply = block_on(send(
         &test_client(),
         &platform,
-        &tokens,
+        &Jar::session(&jwt(NOW + 3_600)),
         &post("/api/sync/pull"),
         NOW,
     ))
     .expect("answered");
-    assert_eq!(reply.status, 403);
-    assert_eq!(tokens.current(), Some(token));
+    assert_eq!(
+        (reply.status, reply.body.as_str()),
+        (403, r#"{"reason":"pending_approval"}"#)
+    );
 }
 
 #[test]
-fn sends_no_token_in_dev_mode_on_a_loopback_origin() {
+fn sends_no_cookie_and_reads_no_jar_in_dev_mode_on_a_loopback_origin() {
     let server = MockServer::start(|_| Answer::new(200, "[]"));
     let platform = crate::origin::Platform::parse(server.origin.as_str()).expect("loopback");
     let request = PlatformRequest {
@@ -176,34 +234,25 @@ fn sends_no_token_in_dev_mode_on_a_loopback_origin() {
         path: "/api/sync/replicas".to_owned(),
         body: None,
     };
-    let reply = block_on(send(
-        &test_client(),
-        &platform,
-        &MemoryTokens::default(),
-        &request,
-        NOW,
-    ))
-    .expect("answered");
+    let jar = Jar::session(&jwt(NOW + 3_600));
+    let reply = block_on(send(&test_client(), &platform, &jar, &request, NOW)).expect("answered");
     assert_eq!(reply.status, 200);
     let seen = &server.seen()[0];
     assert_eq!(seen.method, "GET");
+    assert_eq!(seen.header("cookie"), None);
     assert_eq!(seen.header("cf-access-token"), None);
+    assert_eq!(jar.reads(), 0);
 }
 
 #[test]
-fn refuses_a_path_off_the_allowlist_without_the_network() {
+fn refuses_a_path_off_the_allowlist_without_the_network_or_the_jar() {
     let server = MockServer::start(|_| Answer::new(200, "{}"));
-    let tokens = MemoryTokens::holding(&jwt(NOW + 3_600));
+    let jar = Jar::session(&jwt(NOW + 3_600));
     let platform = signed_in_platform(&server);
-    let outcome = block_on(send(
-        &test_client(),
-        &platform,
-        &tokens,
-        &post("/api/me"),
-        NOW,
-    ));
+    let outcome = block_on(send(&test_client(), &platform, &jar, &post("/api/me"), NOW));
     assert_eq!(outcome, Err("not_allowed".to_owned()));
     assert!(server.seen().is_empty());
+    assert_eq!(jar.reads(), 0);
 }
 
 #[test]
@@ -212,45 +261,9 @@ fn reports_network_when_the_platform_cannot_be_reached() {
     let outcome = block_on(send(
         &test_client(),
         &platform,
-        &MemoryTokens::default(),
+        &Jar::empty(),
         &post("/api/sync/pull"),
         NOW,
     ));
     assert_eq!(outcome, Err("network".to_owned()));
-}
-
-struct StuckTokens {
-    token: String,
-}
-
-impl crate::keychain::TokenStore for StuckTokens {
-    fn read(&self) -> Result<Option<String>, String> {
-        Ok(Some(self.token.clone()))
-    }
-
-    fn write(&self, _token: &str) -> Result<(), String> {
-        Err("keychain".to_owned())
-    }
-
-    fn erase(&self) -> Result<(), String> {
-        Err("keychain".to_owned())
-    }
-}
-
-#[test]
-fn still_answers_401_when_the_keychain_cannot_forget_the_token() {
-    let server = MockServer::start(|_| Answer::new(401, ""));
-    let tokens = StuckTokens {
-        token: jwt(NOW + 3_600),
-    };
-    let platform = signed_in_platform(&server);
-    let reply = block_on(send(
-        &test_client(),
-        &platform,
-        &tokens,
-        &post("/api/sync/pull"),
-        NOW,
-    ))
-    .expect("the 401 reply, not a keychain error");
-    assert_eq!(reply.status, 401);
 }

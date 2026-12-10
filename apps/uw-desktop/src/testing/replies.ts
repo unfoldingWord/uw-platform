@@ -15,8 +15,8 @@ export const syncedMeta: ReplicaMeta = {
   lastSyncedAt: '2026-12-08T09:00:00.000Z',
 };
 
-export function registeredAs(protocol: number): FakeAnswer {
-  return { status: 200, json: { ...registration, protocol } };
+export function registeredAs(protocol: number, change: Record<string, unknown> = {}): FakeAnswer {
+  return { status: 200, json: { ...registration, protocol, ...change } };
 }
 
 const registration = {

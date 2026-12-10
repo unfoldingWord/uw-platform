@@ -1,6 +1,35 @@
-use super::{Current, FolderSlot, setting_file};
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+
+use url::Url;
+
+use super::{Current, FolderSlot, pick_into, setting_file};
 use crate::folder::MARKER;
 use crate::temp_dir::TempDir;
+use crate::testing::block_on;
+
+fn bundled() -> Url {
+    Url::parse(if cfg!(windows) {
+        "http://tauri.localhost/index.html"
+    } else {
+        "tauri://localhost/index.html"
+    })
+    .expect("bundled page")
+}
+
+fn picking(
+    slot: &FolderSlot,
+    label: &str,
+    url: Option<&Url>,
+    answer: Option<&Path>,
+) -> (Result<String, String>, bool) {
+    let asked = Cell::new(false);
+    let picked = block_on(pick_into(slot, label, url, || {
+        asked.set(true);
+        std::future::ready(answer.map(Path::to_path_buf))
+    }));
+    (picked, asked.get())
+}
 
 #[test]
 fn keeps_the_folder_setting_beside_the_replica_file() {
@@ -87,4 +116,57 @@ fn refuses_to_delete_in_a_folder_unplugged_while_open() {
     slot.folder(|folder| folder.remove("10-19/a.md"))
         .expect("removed");
     assert!(!root.path().join("10-19").join("a.md").exists());
+}
+
+#[test]
+fn opens_no_folder_dialog_for_a_webview_that_is_not_the_sync_host() {
+    let data = TempDir::new();
+    let root = TempDir::new();
+    let slot = FolderSlot::load(data.path().join("origin.folder"));
+    let remote = Url::parse("https://example.org/").expect("remote");
+    for (label, url) in [
+        ("live", Some(bundled())),
+        ("local", Some(remote)),
+        ("local", None),
+    ] {
+        let (picked, asked) = picking(&slot, label, url.as_ref(), Some(root.path()));
+        assert_eq!(picked.err().as_deref(), Some("not_sync_host"), "{label}");
+        assert!(!asked, "{label}");
+    }
+    assert_eq!(slot.current().expect("read"), None);
+}
+
+#[test]
+fn uses_the_folder_the_person_picked() {
+    let data = TempDir::new();
+    let root = TempDir::new();
+    let slot = FolderSlot::load(data.path().join("origin.folder"));
+    let (picked, asked) = picking(&slot, "local", Some(&bundled()), Some(root.path()));
+    let path = root.path().to_str().expect("utf-8");
+    assert!(asked);
+    assert_eq!(picked.as_deref(), Ok(path));
+    assert_eq!(slot.current().expect("read"), Some(Current::at(path, true)));
+}
+
+#[test]
+fn changes_nothing_when_the_person_closes_the_dialog() {
+    let data = TempDir::new();
+    let slot = FolderSlot::load(data.path().join("origin.folder"));
+    let (picked, asked) = picking(&slot, "local", Some(&bundled()), None);
+    assert!(asked);
+    assert_eq!(picked.err().as_deref(), Some("cancelled"));
+    assert_eq!(slot.current().expect("read"), None);
+}
+
+#[test]
+fn opens_no_dialog_while_a_folder_is_in_use() {
+    let data = TempDir::new();
+    let root = TempDir::new();
+    let other: PathBuf = TempDir::new().path().to_path_buf();
+    let slot = FolderSlot::load(data.path().join("origin.folder"));
+    slot.choose(root.path().to_str().expect("utf-8"))
+        .expect("chosen");
+    let (picked, asked) = picking(&slot, "local", Some(&bundled()), Some(&other));
+    assert_eq!(picked.err().as_deref(), Some("in_use"));
+    assert!(!asked);
 }

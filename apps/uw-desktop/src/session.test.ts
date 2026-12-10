@@ -32,6 +32,9 @@ async function syncWords(outcome: SyncReport['outcome']): Promise<string> {
     loop: loopAnswering({ ...base, outcome }),
     fetch: async () => new Response(null),
     uuid: () => '00000000-0000-4000-8000-000000000001',
+    now: () => new Date('2026-12-08T10:00:00.000Z'),
+    memory: { quietUntil: 0, signInFailed: false },
+    here: () => new URL('http://tauri.localhost/'),
   });
   const sync = actions.get('/desktop/sync');
   if (sync === undefined) throw new Error('no sync action');

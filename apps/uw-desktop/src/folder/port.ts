@@ -13,6 +13,7 @@ export type FolderBridge = FolderPort & {
   readonly current: () => Promise<string | null>;
   readonly saved: () => Promise<string | null>;
   readonly choose: (path: string) => Promise<string>;
+  readonly pick: () => Promise<string>;
   readonly forget: () => Promise<void>;
   readonly changes: () => Promise<FolderChanges>;
 };
@@ -43,6 +44,7 @@ export function tauriFolder(invoke: Invoke): FolderBridge {
     },
     saved: async () => (await folderState())?.path ?? null,
     choose: async (path) => z.string().parse(await invoke('folder_choose', { path })),
+    pick: async () => z.string().parse(await invoke('folder_pick', {})),
     forget: () => done('folder_forget'),
     changes: async () => changesSchema.parse(await invoke('folder_changes', {})),
   };
