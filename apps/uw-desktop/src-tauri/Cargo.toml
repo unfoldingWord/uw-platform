@@ -24,7 +24,7 @@ crypto_box = { version = "0.9", features = ["std"] }
 base64 = "0.23"
 url = "2.5"
 gethostname = "1.1"
-notify = "8.2"
+notify = "9.0"
 rfd = { version = "0.18.0", default-features = false, features = ["gtk3"] }
 
 [profile.release]
