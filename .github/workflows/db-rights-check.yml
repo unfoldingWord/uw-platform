@@ -28,9 +28,9 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/ohio"
           RUNNER_TEMP="${RUNNER_TEMP}/ohio" bash .github/scripts/db-tunnel.sh
-      - name: Which server is staging writing to
+      - name: Which server is production writing to
         env:
-          STAGING: ${{ secrets.DATABASE_URL_STAGING }}
+          STAGING: ${{ secrets.DATABASE_URL_PRODUCTION }}
           PGOPTIONS: -c default_transaction_read_only=on
           PGCONNECT_TIMEOUT: '15'
         run: |
