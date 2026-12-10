@@ -4,7 +4,8 @@ import { fieldOf, type ReplicaStore } from './store.ts';
 
 export type Plan =
   | { readonly kind: 'send'; readonly body: Readonly<Record<string, unknown>> }
-  | { readonly kind: 'hold'; readonly held: OutboxHeld };
+  | { readonly kind: 'hold'; readonly held: OutboxHeld }
+  | { readonly kind: 'wait' };
 
 type PageBase = Extract<OutboxBase, { kind: 'page_edit' }>;
 type TaskBase = Extract<OutboxBase, { kind: 'task_property' }>;
@@ -92,7 +93,14 @@ async function assumed(store: ReplicaStore, entry: OutboxEntry): Promise<OutboxE
   return { ...entry, base: before, body: { ...entry.body, expectedVersion: before.version } };
 }
 
+async function refusedBefore(store: ReplicaStore, entry: OutboxEntry): Promise<boolean> {
+  if (entry.after === undefined) return false;
+  const earlier = await store.getOutbox(entry.after);
+  return earlier?.state === 'held' && earlier.held?.reason !== 'conflict';
+}
+
 export async function planOf(store: ReplicaStore, recorded: OutboxEntry): Promise<Plan> {
+  if (await refusedBefore(store, recorded)) return { kind: 'wait' };
   const entry = await assumed(store, recorded);
   const base = entry.base;
   if (base.kind === 'page_edit') {

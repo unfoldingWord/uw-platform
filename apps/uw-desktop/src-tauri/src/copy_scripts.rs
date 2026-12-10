@@ -28,3 +28,7 @@ pub const DIRTY_WATCH_SCRIPT: &str = r"(() => {
 })()";
 
 pub const DIRTY_UNWATCH_SCRIPT: &str = "window.uwDirtyWatch && window.uwDirtyWatch.stop()";
+
+pub const COVER_SCRIPT: &str = "document.documentElement.setAttribute('inert', ''), document.documentElement.setAttribute('aria-hidden', 'true')";
+
+pub const UNCOVER_SCRIPT: &str = "document.documentElement.removeAttribute('inert'), document.documentElement.removeAttribute('aria-hidden')";

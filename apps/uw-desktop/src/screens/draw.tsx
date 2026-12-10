@@ -2,11 +2,18 @@ import { jsx } from 'hono/jsx';
 import { Shell } from '@uw/ui/components/shell.tsx';
 import type { OfflineConfig } from '@uw/offline-ui/offline-config';
 import { changeableHere } from '@uw/offline-ui/offline-eligible';
-import { contextOf, type ScreenContext, type Shown } from '@uw/offline-ui/screens/context';
-import { offlineFrame } from '@uw/offline-ui/screens/frame';
+import {
+  contextOf,
+  type OfflineDeps,
+  type ScreenContext,
+  type Shown,
+} from '@uw/offline-ui/screens/context';
+import { offlineFrame, statusRole } from '@uw/offline-ui/screens/frame';
 import { matchScreen, offlineScreens } from '@uw/offline-ui/screens/registry';
 import { renderOffline } from '@uw/offline-ui/screens/render';
+import type { SyncStatus } from '@uw/sync-client/status';
 import { emptyMeta, type ReplicaStore } from '@uw/sync-client/store';
+import { DesktopForm } from './desktop-form.tsx';
 import { desktopNav, SETTINGS_PATH, SIGN_OUT_PATH, SIGNING_IN_PATH } from './paths.ts';
 import { settingsScreen, type DesktopFacts, type KeptCopy } from './settings.tsx';
 import { signOutScreen } from './sign-out.tsx';
@@ -17,6 +24,8 @@ export type DrawDeps = {
   readonly now: Date;
   readonly config: OfflineConfig;
   readonly facts: () => Promise<DesktopFacts>;
+  readonly status?: SyncStatus;
+  readonly timeZone?: string;
 };
 
 type DesktopScreen = (
@@ -42,7 +51,7 @@ const desktopScreens: ReadonlyMap<string, DesktopScreen> = new Map<string, Deskt
 async function desktopPage(context: ScreenContext, shown: Shown): Promise<string> {
   const html = await jsx(Shell, {
     title: shown.title,
-    frame: offlineFrame(context.meta, context.config, desktopNav),
+    frame: offlineFrame(context.meta, context.config, await statusRole(context), desktopNav),
     current: shown.current,
     crumbs: shown.crumbs,
     stylesheet: context.config.appCssPath,
@@ -67,10 +76,22 @@ async function ownScreen(url: URL, store: ReplicaStore): Promise<DesktopScreen |
   return sensitive ? needsConnection : null;
 }
 
+function offlineOf(deps: DrawDeps): OfflineDeps {
+  return {
+    store: deps.store,
+    now: deps.now,
+    config: deps.config,
+    ...(deps.status === undefined ? {} : { status: deps.status }),
+    ...(deps.timeZone === undefined ? {} : { timeZone: deps.timeZone }),
+  };
+}
+
+const back = <DesktopForm command="back" label="Back" scope="desktop-back" />;
+
 export async function drawDesktop(url: URL, deps: DrawDeps): Promise<string> {
-  const offline = { store: deps.store, now: deps.now, config: deps.config };
+  const offline = offlineOf(deps);
   const own = await ownScreen(url, deps.store);
-  if (own === null) return renderOffline(url, { ...offline, nav: desktopNav });
+  if (own === null) return renderOffline(url, { ...offline, nav: desktopNav, back });
   const context = await contextOf(offline);
   const meta = (await deps.store.getMeta()) ?? emptyMeta;
   return desktopPage(context, await own({ store: deps.store, meta }, await deps.facts(), context));

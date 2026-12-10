@@ -38,7 +38,7 @@ export type ReplayReport = {
   readonly stopped: 'offline' | 'signed_out' | null;
 };
 
-type Sent = 'sent' | 'stale' | 'offline' | 'signed_out' | { readonly held: OutboxHeld };
+type Sent = 'sent' | 'stale' | 'waits' | 'offline' | 'signed_out' | { readonly held: OutboxHeld };
 
 const replayable: ReadonlySet<string> = new Set(['waiting', 'sending']);
 const finished = ['sent', 'discarded'] as const;
@@ -183,6 +183,7 @@ async function sendOnce(deps: ReplayDeps, entry: OutboxEntry, body: unknown): Pr
 async function attempt(deps: ReplayDeps, entry: OutboxEntry, refreshed: boolean): Promise<Sent> {
   const plan = await planOf(deps.store, entry);
   if (plan.kind === 'hold') return { held: plan.held };
+  if (plan.kind === 'wait') return 'waits';
   await deps.store.putOutbox({ ...entry, state: 'sending', attempted: true });
   const sent = await sendOnce(deps, entry, plan.body);
   if (sent !== 'stale') return sent;
@@ -243,7 +244,7 @@ export async function replay(deps: ReplayDeps): Promise<ReplayReport> {
       break;
     }
     if (outcome === 'sent') sent += 1;
-    else held += 1;
+    else if (outcome !== 'waits') held += 1;
   }
   await trimFinished(deps.store);
   return { sent, held, waiting: due.length - sent - held, stopped };

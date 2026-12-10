@@ -96,6 +96,7 @@ export const replicaMetaSchema = z.strictObject({
   revoked: z.boolean().default(false),
   checkOwner: z.boolean().default(false),
   holds: z.array(replicaHoldSchema).max(2).default([]),
+  partial: z.boolean().default(false),
 });
 
 export type ReplicaMeta = z.infer<typeof replicaMetaSchema>;
@@ -112,6 +113,7 @@ export const emptyMeta: ReplicaMeta = {
   revoked: false,
   checkOwner: false,
   holds: [],
+  partial: false,
 };
 
 export const ownerSchema = z.uuid();

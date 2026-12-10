@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { OutboxEntry } from '@uw/contracts';
 import { memoryStore } from './memory-store.ts';
-import { recordCommand, replay, resolvePageConflict } from './outbox.ts';
+import { discardEntry, recordCommand, replay, resolvePageConflict } from './outbox.ts';
 import type { ReplicaStore } from './store.ts';
 import { idOf, page } from './testing/rows.ts';
-import { accepted, fakeServer, type Route } from './testing/server.ts';
+import { accepted, fakeServer, refused, type Route } from './testing/server.ts';
 
 const pageId = idOf(1);
 const editId = idOf(0x2001);
@@ -160,5 +160,45 @@ describe('an edit queued on top of an earlier edit of the same page', () => {
       expectedVersion: 4,
       bodyMd: 'Both',
     });
+  });
+});
+
+describe('an edit queued on top of an earlier edit the server refused', () => {
+  const refusing =
+    (reason: string): Route =>
+    (_path, body) => {
+      const requestId = String(new Map(Object.entries(body as object)).get('requestId'));
+      return requestId === editId ? refused(reason, 422) : accepted(requestId);
+    };
+
+  async function refusedFirst(reason: string) {
+    const store = memoryStore();
+    await store.putRows('pages', [base]);
+    await store.putOutbox({ ...edit('Plan', 'Mine'), attempted: true });
+    await store.putOutbox(later('Mine and later'));
+    const first = await replayed(store, refusing(reason));
+    const again = await replayed(store, acceptAll);
+    const state = (await store.getOutbox(laterId))?.state;
+    return { report: first.report, sent: [...first.calls, ...again.calls], state };
+  }
+
+  it('waits unsent while the earlier edit is held for a refusal other than a conflict', async () => {
+    for (const reason of ['invalid_frontmatter', 'not_permitted']) {
+      const { report, sent, state } = await refusedFirst(reason);
+      expect(sent.map((call) => call.body)).toMatchObject([{ requestId: editId }]);
+      expect(state).toBe('waiting');
+      expect(report).toMatchObject({ sent: 0, held: 1, waiting: 1 });
+    }
+  });
+
+  it('is sent against the earlier edit’s base once that edit is discarded', async () => {
+    const store = memoryStore();
+    await store.putRows('pages', [base]);
+    const held = { state: 'held' as const, held: { reason: 'invalid_frontmatter' } };
+    await store.putOutbox({ ...edit('Plan', 'Mine'), ...held, attempted: true });
+    await store.putOutbox(later('Mine and later'));
+    await discardEntry(store, editId);
+    const { calls } = await replayed(store, acceptAll);
+    expect(calls[0]?.body).toMatchObject({ requestId: laterId, expectedVersion: 3 });
   });
 });

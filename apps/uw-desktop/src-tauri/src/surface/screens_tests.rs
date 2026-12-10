@@ -1,11 +1,13 @@
-use super::super::testing::{LATER, NOW, at, draw, launched_live, on_copy, shows_live};
+use super::super::testing::{
+    LATER, NOW, at, back_to_fresh_live, draw, launched_live, on_copy, shows_live,
+};
 use crate::menu::MenuAction;
 use crate::nav::ReservedPath;
 use crate::probe::Reach;
 use crate::surface::{Effect, Event, HistoryStep, LocalEvent, Shown};
 
 #[test]
-fn settings_draws_locally_never_returns_by_itself_and_back_needs_no_reload() {
+fn settings_draws_locally_never_returns_by_itself_and_back_reloads_the_live_page_it_covered() {
     let mut surface = launched_live();
     assert_eq!(
         surface.step(Event::Reserved(ReservedPath::Settings), LATER),
@@ -20,7 +22,7 @@ fn settings_draws_locally_never_returns_by_itself_and_back_needs_no_reload() {
         surface.step(Event::Probe(Reach::Up), LATER + 60),
         [Effect::ScheduleProbe(60)]
     );
-    assert_eq!(surface.step(Event::Back, LATER + 61), shows_live());
+    assert_eq!(surface.step(Event::Back, LATER + 61), back_to_fresh_live());
     assert_eq!(surface.live_url(), &at("/pages/a"));
 }
 
@@ -31,6 +33,16 @@ fn review_draws_the_reconnect_screen_locally() {
         surface.step(Event::Reserved(ReservedPath::Review), LATER),
         [draw("/offline/reconnect")]
     );
+}
+
+#[test]
+fn back_from_reconnect_review_reloads_the_live_page_so_a_saved_version_shows() {
+    let mut surface = launched_live();
+    surface.step(Event::Reserved(ReservedPath::Review), LATER);
+    surface.step(Event::LocalReady("/offline/reconnect".to_owned()), LATER);
+    assert_eq!(surface.step(Event::Back, LATER), back_to_fresh_live());
+    assert_eq!(surface.shown(), Some(Shown::Live));
+    assert_eq!(surface.live_url(), &at("/pages/a"));
 }
 
 #[test]
@@ -52,7 +64,7 @@ fn sign_out_draws_the_confirm_screen_and_keep_working_goes_back() {
     );
     surface.step(Event::LocalReady("/desktop/sign-out".to_owned()), LATER);
     assert_eq!(surface.shown(), Some(Shown::Local));
-    assert_eq!(surface.step(Event::Back, LATER), shows_live());
+    assert_eq!(surface.step(Event::Back, LATER), back_to_fresh_live());
 }
 
 #[test]
@@ -206,5 +218,15 @@ fn an_offline_path_from_a_live_link_draws_locally_and_never_returns_by_itself() 
         surface.step(Event::Probe(Reach::Up), LATER + 60),
         [Effect::ScheduleProbe(60)]
     );
-    assert_eq!(surface.step(Event::Back, LATER + 61), shows_live());
+    assert_eq!(surface.step(Event::Back, LATER + 61), back_to_fresh_live());
+}
+
+#[test]
+fn back_reaches_the_live_page_after_the_copy_moved_to_sign_out_and_back() {
+    let mut surface = launched_live();
+    surface.step(Event::Reserved(ReservedPath::Review), LATER);
+    surface.step(Event::LocalReady("/offline/reconnect".to_owned()), LATER);
+    surface.step(Event::LocalReady("/desktop/sign-out".to_owned()), LATER);
+    surface.step(Event::LocalReady("/offline/reconnect".to_owned()), LATER);
+    assert_eq!(surface.step(Event::Back, LATER), back_to_fresh_live());
 }

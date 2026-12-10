@@ -124,7 +124,7 @@ export function wireLinks(
   window: Host,
   router: Router,
   work: Work,
-  leaving: (from: URL, to: URL) => void,
+  following: (from: URL, to: URL) => boolean,
 ): void {
   window.document.addEventListener('click', (event) => {
     const link = linkOf(event);
@@ -133,7 +133,6 @@ export function wireLinks(
     const to = localUrl(window, href);
     if (to === null) return;
     event.preventDefault();
-    leaving(router.url(), to);
-    void work.track(router.go(href));
+    if (following(router.url(), to)) void work.track(router.go(href));
   });
 }

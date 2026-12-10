@@ -6,7 +6,7 @@ import { RECONNECT_REVIEW_PATH } from '@uw/ui/components/sync-status.tsx';
 import { statusActionLabel } from '@uw/offline-ui/status-words';
 import { SIGN_OUT_PATH } from './screens/paths.ts';
 
-type DesktopAction = 'sign_in' | 'sync' | 'try_now' | 'go_live';
+type DesktopAction = 'sign_in' | 'sync' | 'try_now' | 'go_live' | 'keep_editing' | 'discard_leave';
 
 function ActionButton(props: { readonly action: DesktopAction; readonly label: string }) {
   return (
@@ -52,4 +52,16 @@ export async function statusActionHtml(status: SyncStatus): Promise<string> {
 export async function goLiveHtml(): Promise<string> {
   const label = statusActionLabel('go_live') ?? '';
   return jsx(ActionButton, { action: 'go_live', label }).toString();
+}
+
+export async function askBeforeLeavingHtml(discard: string): Promise<string> {
+  const keep = await jsx(ActionButton, {
+    action: 'keep_editing',
+    label: 'Keep editing',
+  }).toString();
+  const go = await jsx(ActionButton, {
+    action: 'discard_leave',
+    label: discard,
+  }).toString();
+  return `${keep} ${go}`;
 }

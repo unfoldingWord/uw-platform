@@ -1,6 +1,6 @@
 import { diffWords } from 'diff';
 import type { OutboxEntry } from '@uw/contracts';
-import { formatInstant } from '@uw/core/dates';
+import { formatLocalInstant } from '@uw/core/dates';
 import { Button } from '@uw/ui/components/button.tsx';
 import { OfflineCommandForm } from '@uw/ui/components/command-form.tsx';
 import { TextAreaField, TextField } from '@uw/ui/components/field.tsx';
@@ -132,10 +132,15 @@ function inState(outbox: readonly OutboxEntry[], states: readonly string[]): Out
 export async function reconnectScreen(context: ScreenContext): Promise<Shown> {
   const outbox = await context.store.listOutbox();
   const held = inState(outbox, ['held']);
-  const recorded = (entry: OutboxEntry) => `Recorded ${formatInstant(new Date(entry.recordedAt))}`;
+  const recorded = (entry: OutboxEntry) =>
+    `Recorded ${formatLocalInstant(new Date(entry.recordedAt), context.clock)}`;
   const body = (
     <ListShape
-      head={{ title: 'Reconnect Review', lede: 'What was sent for you, and what waits for you.' }}
+      head={{
+        title: 'Reconnect Review',
+        lede: 'What was sent for you, and what waits for you.',
+        actions: context.back,
+      }}
     >
       <Section title="Waiting on you">
         {held.length === 0 ? <Note tone="held">Nothing waits on you.</Note> : null}

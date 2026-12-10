@@ -73,11 +73,15 @@ impl FolderSlot {
         work(&mut open)
     }
 
-    fn folder<T>(&self, work: impl FnOnce(&Folder) -> Result<T, String>) -> Result<T, String> {
+    fn open<T>(&self, work: impl FnOnce(&Open) -> Result<T, String>) -> Result<T, String> {
         self.with(|open| match open {
-            Some(open) => work(&open.folder),
+            Some(open) => work(open),
             None => Err("no_folder".to_owned()),
         })
+    }
+
+    fn folder<T>(&self, work: impl FnOnce(&Folder) -> Result<T, String>) -> Result<T, String> {
+        self.open(|open| work(&open.folder))
     }
 
     pub fn current(&self) -> Result<Option<Current>, String> {
@@ -111,6 +115,22 @@ impl FolderSlot {
         self.with(|open| {
             save_setting(&self.setting, None)?;
             *open = None;
+            Ok(())
+        })
+    }
+
+    pub fn write(&self, relative: &str, text: &str) -> Result<(), String> {
+        self.open(|open| {
+            open.folder.write(relative, text)?;
+            open.watch.wrote(relative, text);
+            Ok(())
+        })
+    }
+
+    pub fn remove(&self, relative: &str) -> Result<(), String> {
+        self.open(|open| {
+            open.folder.remove(relative)?;
+            open.watch.removed(relative);
             Ok(())
         })
     }
@@ -180,7 +200,7 @@ pub async fn folder_write(
     text: String,
 ) -> Result<(), String> {
     ensure_sync_host(&webview)?;
-    shell.folder.folder(|folder| folder.write(&path, &text))
+    shell.folder.write(&path, &text)
 }
 
 #[tauri::command]
@@ -190,7 +210,7 @@ pub async fn folder_remove(
     path: String,
 ) -> Result<(), String> {
     ensure_sync_host(&webview)?;
-    shell.folder.folder(|folder| folder.remove(&path))
+    shell.folder.remove(&path)
 }
 
 pub async fn pick_into<D, F>(

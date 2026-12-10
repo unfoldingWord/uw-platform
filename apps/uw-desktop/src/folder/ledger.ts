@@ -1,5 +1,6 @@
 import type { FolderLedger, OwnedFile } from '../store/owned-files.ts';
 import { parseFile } from './markdown.ts';
+import { inFolder } from './parked.ts';
 import type { FolderPort } from './port.ts';
 import { areaOfPath } from './view.ts';
 
@@ -12,7 +13,7 @@ export type LedgerPort = FolderPort & {
 };
 
 export async function ownedFiles(ledger: FolderLedger): Promise<Owned> {
-  return new Map((await ledger.listOwned()).map((file) => [file.path, file]));
+  return new Map((await inFolder(ledger)).map((file) => [file.path, file]));
 }
 
 function ownedOf(path: string, text: string): OwnedFile {

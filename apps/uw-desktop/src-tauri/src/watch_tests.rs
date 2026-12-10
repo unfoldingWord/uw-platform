@@ -111,3 +111,55 @@ fn does_not_report_a_page_file_that_was_only_read() {
     }
     assert!(settled_within(&watched, Duration::from_secs(2)).is_empty());
 }
+
+const LONG_AFTER: Duration = Duration::from_secs(60);
+
+fn late_event(watched: &super::FolderWatch, relative: &str) {
+    watched.heard(&[relative]);
+}
+
+fn settled_long_after(watched: &super::FolderWatch) -> Vec<String> {
+    watched.changes(Instant::now() + LONG_AFTER).settled
+}
+
+#[test]
+fn does_not_report_a_late_event_for_a_file_whose_content_is_unchanged() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.path().join("10-19")).expect("made");
+    fs::write(dir.path().join("10-19").join("a.md"), "page").expect("written");
+    let watched = watch(dir.path(), QUIET).expect("watching");
+    late_event(&watched, "10-19/a.md");
+    assert!(settled_long_after(&watched).is_empty());
+}
+
+#[test]
+fn does_not_report_the_apps_own_write_or_removal_when_its_event_comes_late() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.path().join("10-19")).expect("made");
+    fs::write(dir.path().join("10-19").join("gone.md"), "old").expect("written");
+    let watched = watch(dir.path(), QUIET).expect("watching");
+    fs::write(dir.path().join("10-19").join("a.md"), "mine").expect("written");
+    watched.wrote("10-19/a.md", "mine");
+    fs::remove_file(dir.path().join("10-19").join("gone.md")).expect("removed");
+    watched.removed("10-19/gone.md");
+    late_event(&watched, "10-19/a.md");
+    late_event(&watched, "10-19/gone.md");
+    assert!(settled_long_after(&watched).is_empty());
+}
+
+#[test]
+fn reports_a_file_once_for_each_change_from_the_content_last_known() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.path().join("10-19")).expect("made");
+    let file = dir.path().join("10-19").join("a.md");
+    fs::write(&file, "page").expect("written");
+    let watched = watch(dir.path(), QUIET).expect("watching");
+    fs::write(&file, "edited").expect("written");
+    late_event(&watched, "10-19/a.md");
+    assert_eq!(settled_long_after(&watched), vec!["10-19/a.md"]);
+    late_event(&watched, "10-19/a.md");
+    assert!(settled_long_after(&watched).is_empty());
+    fs::remove_file(&file).expect("removed");
+    late_event(&watched, "10-19/a.md");
+    assert_eq!(settled_long_after(&watched), vec!["10-19/a.md"]);
+}

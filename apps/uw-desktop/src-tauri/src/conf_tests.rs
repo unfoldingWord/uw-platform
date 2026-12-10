@@ -111,11 +111,10 @@ fn handles_exactly_the_built_commands() {
 
 #[test]
 fn keeps_the_commands_the_copy_screens_call_today_beside_the_window_commands() {
+    for gone in ["sign_in", "sign_in_state", "open_in_browser", "sign_out"] {
+        assert!(!build_commands().contains(gone), "{gone}");
+    }
     for wanted in [
-        "sign_in",
-        "sign_in_state",
-        "open_in_browser",
-        "sign_out",
         "surface_show_live",
         "surface_back",
         "surface_dirty",

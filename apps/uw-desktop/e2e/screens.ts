@@ -19,19 +19,26 @@ function present(driver: Driver, selector: string): Promise<boolean> {
   return driver.run<boolean>('return document.querySelector(arguments[0]) !== null;', selector);
 }
 
-export async function go(driver: Driver, href: string): Promise<void> {
-  const link = `a[href="${href}"]`;
-  if (await present(driver, link)) await driver.click(link);
-  else {
-    await driver.run(
-      "history.pushState(null, '', arguments[0]); dispatchEvent(new PopStateEvent('popstate'));",
-      href,
-    );
-  }
+async function arrived(driver: Driver, href: string): Promise<void> {
   await until(
     async () => ((await driver.run<string>('return location.pathname;')) === href ? true : null),
     `the screen ${href}`,
   );
+}
+
+export async function within(driver: Driver, href: string): Promise<void> {
+  await driver.run(
+    "history.pushState(null, '', arguments[0]); dispatchEvent(new PopStateEvent('popstate'));",
+    href,
+  );
+  await arrived(driver, href);
+}
+
+export async function go(driver: Driver, href: string): Promise<void> {
+  const link = `a[href="${href}"]`;
+  if (!(await present(driver, link))) return within(driver, href);
+  await driver.click(link);
+  await arrived(driver, href);
 }
 
 export async function fill(driver: Driver, selector: string, value: string): Promise<void> {
@@ -45,9 +52,14 @@ export async function fill(driver: Driver, selector: string, value: string): Pro
   );
 }
 
-export async function shownText(driver: Driver, href: string, wanted: (text: string) => boolean) {
+export async function shownText(
+  driver: Driver,
+  href: string,
+  wanted: (text: string) => boolean,
+  move = go,
+) {
   return until(async () => {
-    await go(driver, href);
+    await move(driver, href);
     const text = await mainText(driver);
     return wanted(text) ? text : null;
   }, `the screen ${href} to show what is expected`);

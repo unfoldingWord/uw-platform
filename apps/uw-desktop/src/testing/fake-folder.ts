@@ -6,6 +6,8 @@ export type FakeFolder = FolderBridge & {
   readonly settled: Set<string>;
   readonly waiting: Set<string>;
   readonly unreadable: Set<string>;
+  readonly elsewhere: Map<string, Map<string, string>>;
+  shown: string | null;
   chosen: string | null;
   pickable: string | null;
   refusal: string | null;
@@ -25,12 +27,28 @@ function drained(folder: FakeFolder): FolderChanges {
   return changes;
 }
 
+function switchTo(folder: FakeFolder, path: string): void {
+  const before = folder.shown;
+  folder.shown = path;
+  if (before === null || before === path) return;
+  folder.elsewhere.set(before, new Map(folder.files));
+  folder.files.clear();
+  for (const [name, text] of folder.elsewhere.get(path) ?? []) folder.files.set(name, text);
+}
+
 function chosenAt(folder: FakeFolder, path: string): string {
   if (folder.refusal !== null) throw folder.refusal;
   if (!path.startsWith('/')) throw 'not_absolute';
+  switchTo(folder, path);
   folder.chosen = path;
   folder.away = false;
   return path;
+}
+
+function edited(folder: FakeFolder, path: string, text: string | null): void {
+  if (text === null) folder.files.delete(path);
+  else folder.files.set(path, text);
+  folder.settled.add(path);
 }
 
 export function fakeFolder(chosen: string | null = null): FakeFolder {
@@ -40,16 +58,14 @@ export function fakeFolder(chosen: string | null = null): FakeFolder {
     settled: new Set(),
     waiting: new Set(),
     unreadable: new Set(),
+    elsewhere: new Map(),
+    shown: chosen,
     chosen,
     pickable: null,
     refusal: null,
     away: false,
     broken: false,
-    edit: (path, text) => {
-      if (text === null) folder.files.delete(path);
-      else folder.files.set(path, text);
-      folder.settled.add(path);
-    },
+    edit: (path, text) => edited(folder, path, text),
     list: async () => {
       guard(folder);
       return [...folder.files.keys()].sort();

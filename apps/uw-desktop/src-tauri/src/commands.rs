@@ -1,9 +1,7 @@
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime, State, Webview};
-use tauri_plugin_opener::OpenerExt;
 
-use crate::access_session::{hand_off, sign_in_word};
-use crate::credential::{LiveCookies, current};
+use crate::credential::LiveCookies;
 use crate::driver::Msg;
 use crate::host::Inbox;
 use crate::http::{PlatformReply, PlatformRequest, send};
@@ -152,57 +150,4 @@ pub async fn status_publish(
 #[tauri::command]
 pub async fn sign_out_finish(webview: Webview, inbox: State<'_, Inbox>) -> Result<(), String> {
     feed(&webview, &inbox, Msg::Event(Event::SignOutDone))
-}
-
-#[tauri::command]
-pub async fn sign_in(
-    webview: Webview,
-    app: AppHandle,
-    shell: State<'_, Shell>,
-) -> Result<&'static str, String> {
-    ensure_sync_host(&webview)?;
-    if shell.platform.is_dev() {
-        return Ok("dev");
-    }
-    let live = live_webview(&app)?;
-    hand_off(app, &shell.login_client, &shell.platform, &live).await?;
-    Ok("signed_in")
-}
-
-#[tauri::command]
-pub async fn sign_in_state(
-    webview: Webview,
-    app: AppHandle,
-    shell: State<'_, Shell>,
-) -> Result<&'static str, String> {
-    ensure_sync_host(&webview)?;
-    let cookies = LiveCookies::new(live_webview(&app)?, &shell.platform);
-    Ok(sign_in_word(
-        &current(&shell.platform, &cookies, now()).await,
-    ))
-}
-
-#[tauri::command]
-pub async fn sign_out(
-    webview: Webview,
-    app: AppHandle,
-    shell: State<'_, Shell>,
-) -> Result<(), String> {
-    ensure_sync_host(&webview)?;
-    LiveCookies::new(live_webview(&app)?, &shell.platform).forget();
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn open_in_browser(
-    webview: Webview,
-    shell: State<'_, Shell>,
-    path: String,
-) -> Result<(), String> {
-    ensure_sync_host(&webview)?;
-    let url = shell.platform.join(&path)?;
-    webview
-        .opener()
-        .open_url(url.as_str(), None::<&str>)
-        .map_err(|_| "browser".to_owned())
 }

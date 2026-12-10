@@ -3,10 +3,10 @@ import { ButtonLink } from '@uw/ui/components/button.tsx';
 import { ListRow, RowList } from '@uw/ui/components/list-row.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
-import { reasonText } from '@uw/ui/components/text.ts';
 import { RECONNECT_REVIEW_PATH } from '@uw/ui/components/sync-status.tsx';
 import { FormActions, FormShape } from '@uw/ui/shapes/form.tsx';
 import type { Shown } from '@uw/offline-ui/screens/context';
+import { entryTitle } from '@uw/offline-ui/screens/entry-words';
 import { DesktopForm } from './desktop-form.tsx';
 import { SIGN_OUT_PATH } from './paths.ts';
 import type { DesktopFacts, KeptCopy } from './settings.tsx';
@@ -38,7 +38,7 @@ function Unsent(props: { readonly entries: readonly OutboxEntry[] }) {
       <Note tone="held">{lost(props.entries.length)}</Note>
       <RowList label="Changes not sent">
         {props.entries.map((entry) => (
-          <ListRow title={reasonText(entry.command)} meta={stateWords(entry)} />
+          <ListRow title={entryTitle(entry)} meta={stateWords(entry)} />
         ))}
       </RowList>
       <FormActions>

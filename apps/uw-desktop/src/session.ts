@@ -3,12 +3,7 @@ import { emptyMeta, type ReplicaStore } from '@uw/sync-client/store';
 import type { SyncLoop } from '@uw/offline-ui/sync-loop';
 import type { Bridge } from './bridge.ts';
 import { requestHold, type Outcome } from './hold-request.ts';
-import {
-  DESKTOP_ENDPOINT,
-  HOLD_ENDPOINT,
-  LIVE_SIGN_IN_PATH,
-  desktopScreens,
-} from './screens/paths.ts';
+import { DESKTOP_ENDPOINT, HOLD_ENDPOINT, LIVE_SIGN_IN_PATH } from './screens/paths.ts';
 
 export type Action = (fields: ReadonlyMap<string, string>) => Promise<Outcome>;
 
@@ -22,8 +17,14 @@ export type SessionDeps = {
   readonly uuid: () => string;
   readonly now: () => Date;
   readonly memory: SessionMemory;
-  readonly here: () => URL;
 };
+
+export function settled(work: Promise<void>): Promise<boolean> {
+  return work.then(
+    () => true,
+    () => false,
+  );
+}
 
 const SIGN_OUT_QUIET_MS = 60_000;
 
@@ -68,13 +69,6 @@ export async function untilSignIn(
   };
 }
 
-function settled(work: Promise<void>): Promise<boolean> {
-  return work.then(
-    () => true,
-    () => false,
-  );
-}
-
 async function signIn(deps: SessionDeps): Promise<Outcome> {
   await deps.loop.hold(() => confirmOwner(deps.store));
   deps.memory.quietUntil = 0;
@@ -105,26 +99,12 @@ async function tryNow(deps: SessionDeps): Promise<Outcome> {
   return syncNow(deps);
 }
 
-async function back(deps: SessionDeps): Promise<Outcome> {
-  const gone = await settled(deps.bridge.surface.back());
-  return { text: gone ? '' : 'This screen could not go back. Use the menu to leave it.' };
-}
-
-async function goLive(deps: SessionDeps): Promise<Outcome> {
-  const url = deps.here();
-  const path = desktopScreens.has(url.pathname) ? '/' : `${url.pathname}${url.search}`;
-  const shown = await settled(deps.bridge.surface.showLive(path));
-  return { text: shown ? '' : 'The live page could not be opened. Try again.' };
-}
-
 export function desktopActions(deps: SessionDeps): ReadonlyMap<string, Action> {
   return new Map<string, Action>([
     [`${DESKTOP_ENDPOINT}/sign_in`, () => signIn(deps)],
     [`${DESKTOP_ENDPOINT}/sign_out`, () => signOut(deps)],
     [`${DESKTOP_ENDPOINT}/sync`, () => syncNow(deps)],
     [`${DESKTOP_ENDPOINT}/try_now`, () => tryNow(deps)],
-    [`${DESKTOP_ENDPOINT}/back`, () => back(deps)],
-    [`${DESKTOP_ENDPOINT}/go_live`, () => goLive(deps)],
     [`${HOLD_ENDPOINT}/request_replica_hold`, (fields) => requestHold(fields, deps)],
   ]);
 }

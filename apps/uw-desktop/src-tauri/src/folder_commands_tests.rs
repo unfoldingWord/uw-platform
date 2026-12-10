@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use url::Url;
 
@@ -169,4 +170,31 @@ fn opens_no_dialog_while_a_folder_is_in_use() {
     let (picked, asked) = picking(&slot, "local", Some(&bundled()), Some(&other));
     assert_eq!(picked.err().as_deref(), Some("in_use"));
     assert!(!asked);
+}
+
+fn settled_long_after_late_events(slot: &FolderSlot, relatives: &[&str]) -> Vec<String> {
+    slot.with(|open| {
+        let open = open.as_ref().ok_or_else(|| "no_folder".to_owned())?;
+        open.watch.heard(relatives);
+        Ok(open
+            .watch
+            .changes(Instant::now() + Duration::from_secs(60))
+            .settled)
+    })
+    .expect("drained")
+}
+
+#[test]
+fn does_not_take_its_own_writes_and_removals_for_edits_when_their_events_come_late() {
+    let data = TempDir::new();
+    let root = TempDir::new();
+    let slot = FolderSlot::load(data.path().join("origin.folder"));
+    slot.choose(root.path().to_str().expect("utf-8"))
+        .expect("chosen");
+    slot.write("10-19/a.md", "first").expect("written");
+    slot.write("10-19/gone.md", "old").expect("written");
+    slot.remove("10-19/gone.md").expect("removed");
+    slot.write("10-19/a.md", "second").expect("written");
+    let late = settled_long_after_late_events(&slot, &["10-19/a.md", "10-19/gone.md"]);
+    assert!(late.is_empty(), "{late:?}");
 }

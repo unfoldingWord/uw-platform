@@ -1,6 +1,8 @@
 use url::Url;
 
-use crate::copy_scripts::{DIRTY_UNWATCH_SCRIPT, DIRTY_WATCH_SCRIPT, SYNC_SCRIPT};
+use crate::copy_scripts::{
+    COVER_SCRIPT, DIRTY_UNWATCH_SCRIPT, DIRTY_WATCH_SCRIPT, SYNC_SCRIPT, UNCOVER_SCRIPT,
+};
 use crate::desktop_state::DesktopState;
 use crate::menu::MenuAction;
 use crate::probe::Reach;
@@ -36,6 +38,7 @@ pub struct Driver<H: Hands> {
     state: DesktopState,
     status: Option<StatusView>,
     listening: bool,
+    covered: bool,
     held: Vec<LocalEvent>,
     hands: H,
 }
@@ -47,6 +50,7 @@ impl<H: Hands> Driver<H> {
             state,
             status: None,
             listening: false,
+            covered: false,
             held: Vec::new(),
             hands,
         }
@@ -92,6 +96,9 @@ impl<H: Hands> Driver<H> {
         if !self.listening {
             self.hands.eval(Shown::Local, DIRTY_WATCH_SCRIPT);
         }
+        if self.covered {
+            self.hands.eval(Shown::Local, COVER_SCRIPT);
+        }
         self.step(Event::LocalReady(path), now_ms);
     }
 
@@ -134,6 +141,17 @@ impl<H: Hands> Driver<H> {
         }
     }
 
+    fn show(&mut self, shown: Shown) {
+        self.hands.show(shown);
+        self.covered = shown == Shown::Live;
+        let script = if self.covered {
+            COVER_SCRIPT
+        } else {
+            UNCOVER_SCRIPT
+        };
+        self.hands.eval(Shown::Local, script);
+    }
+
     fn save_path(&mut self, path: &str) {
         self.state.set_last_path(path);
         self.hands.save_state(&self.state);
@@ -146,8 +164,8 @@ impl<H: Hands> Driver<H> {
 
     fn run(&mut self, effect: Effect, now_ms: u64) {
         match effect {
-            Effect::ShowLive => self.hands.show(Shown::Live),
-            Effect::ShowLocal => self.hands.show(Shown::Local),
+            Effect::ShowLive => self.show(Shown::Live),
+            Effect::ShowLocal => self.show(Shown::Local),
             Effect::NavigateLive(url) => self.hands.navigate_live(&url),
             Effect::EmitLocal(event) => self.emit(event),
             Effect::EvalStatus { offline } => self.eval_status(offline, now_ms),

@@ -1,5 +1,5 @@
 import { HOLD_MAX_DAYS, holdAreaSchema, type ReplicaHold } from '@uw/contracts';
-import { formatInstant } from '@uw/core/dates';
+import { formatLocalInstant, type LocalClock } from '@uw/core/dates';
 import { Button, ButtonLink } from '@uw/ui/components/button.tsx';
 import { PlatformCommandForm } from '@uw/ui/components/command-form.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
@@ -8,7 +8,7 @@ import { ListRow, RowList } from '@uw/ui/components/list-row.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { Section } from '@uw/ui/components/section.tsx';
 import { FormActions, FormShape } from '@uw/ui/shapes/form.tsx';
-import type { Shown } from '@uw/offline-ui/screens/context';
+import type { ScreenContext, Shown } from '@uw/offline-ui/screens/context';
 import type { ReplicaMeta, ReplicaStore } from '@uw/sync-client/store';
 import { DesktopForm } from './desktop-form.tsx';
 import { FolderSection, type FolderFacts } from './folder-section.tsx';
@@ -65,7 +65,7 @@ function PlatformSection(props: { readonly origin: string }) {
   );
 }
 
-function Holds(props: { readonly holds: readonly ReplicaHold[] }) {
+function Holds(props: { readonly holds: readonly ReplicaHold[]; readonly clock: LocalClock }) {
   if (props.holds.length === 0) {
     return <Note tone="held">This computer holds no sensitive area.</Note>;
   }
@@ -74,7 +74,7 @@ function Holds(props: { readonly holds: readonly ReplicaHold[] }) {
       {props.holds.map((hold) => (
         <ListRow
           title={areaName(hold.area)}
-          meta={`Held until ${formatInstant(new Date(hold.until))}`}
+          meta={`Held until ${formatLocalInstant(new Date(hold.until), props.clock)}`}
         />
       ))}
     </RowList>
@@ -106,7 +106,7 @@ function HoldRequest() {
   );
 }
 
-function HoldSection(props: { readonly meta: ReplicaMeta }) {
+function HoldSection(props: { readonly meta: ReplicaMeta; readonly clock: LocalClock }) {
   const { meta } = props;
   return (
     <Section title="Sensitive areas">
@@ -115,7 +115,7 @@ function HoldSection(props: { readonly meta: ReplicaMeta }) {
         {HOLD_MAX_DAYS} days. The admin decides on the access screen of the platform, and the area
         arrives with the next sync after they agree.
       </Note>
-      <Holds holds={meta.holds} />
+      <Holds holds={meta.holds} clock={props.clock} />
       {meta.replicaId === null ? (
         <EmptyState
           title="Sync this copy once"
@@ -128,13 +128,17 @@ function HoldSection(props: { readonly meta: ReplicaMeta }) {
   );
 }
 
-export function settingsScreen(copy: KeptCopy, facts: DesktopFacts): Promise<Shown> {
+export function settingsScreen(
+  copy: KeptCopy,
+  facts: DesktopFacts,
+  context: ScreenContext,
+): Promise<Shown> {
   const body = (
     <FormShape head={{ title: 'Settings', lede: 'How this computer keeps your offline copy.' }}>
       <AccountSection meta={copy.meta} />
       <PlatformSection origin={facts.origin} />
       <FolderSection facts={facts.folder} />
-      <HoldSection meta={copy.meta} />
+      <HoldSection meta={copy.meta} clock={context.clock} />
     </FormShape>
   );
   return Promise.resolve({

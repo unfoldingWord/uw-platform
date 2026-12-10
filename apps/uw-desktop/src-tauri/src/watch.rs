@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+use std::fs;
+use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -7,7 +9,7 @@ use notify::event::{AccessKind, AccessMode};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 
-use crate::folder::relative_of;
+use crate::folder::{Folder, relative_of};
 
 pub const QUIET: Duration = Duration::from_secs(1);
 
@@ -51,18 +53,80 @@ impl Debouncer {
 }
 
 type Shared = Arc<Mutex<Debouncer>>;
+type Known = BTreeMap<String, u64>;
+
+fn fingerprint(bytes: &[u8]) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    hasher.write(bytes);
+    hasher.finish()
+}
+
+fn on_disk(root: &Path, relative: &str) -> Option<u64> {
+    fs::read(root.join(relative))
+        .ok()
+        .map(|bytes| fingerprint(&bytes))
+}
+
+fn snapshot(root: &Path) -> Known {
+    Folder::new(root.to_path_buf())
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|relative| on_disk(root, &relative).map(|print| (relative, print)))
+        .collect()
+}
+
+fn remember(known: &mut Known, relative: &str, print: Option<u64>) {
+    match print {
+        Some(print) => known.insert(relative.to_owned(), print),
+        None => known.remove(relative),
+    };
+}
 
 pub struct FolderWatch {
     _watcher: RecommendedWatcher,
     pending: Shared,
+    root: PathBuf,
+    known: Mutex<Known>,
 }
 
 impl FolderWatch {
     pub fn changes(&self, now: Instant) -> Changes {
-        self.pending
+        let mut changes = self
+            .pending
             .lock()
             .map(|mut pending| pending.drain(now))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if let Ok(mut known) = self.known.lock() {
+            changes.settled.retain(|relative| {
+                let print = on_disk(&self.root, relative);
+                let changed = known.get(relative).copied() != print;
+                remember(&mut known, relative, print);
+                changed
+            });
+        }
+        changes
+    }
+
+    pub fn wrote(&self, relative: &str, text: &str) {
+        if let Ok(mut known) = self.known.lock() {
+            remember(&mut known, relative, Some(fingerprint(text.as_bytes())));
+        }
+    }
+
+    pub fn removed(&self, relative: &str) {
+        if let Ok(mut known) = self.known.lock() {
+            remember(&mut known, relative, None);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn heard(&self, relatives: &[&str]) {
+        let paths: Vec<PathBuf> = relatives
+            .iter()
+            .map(|relative| self.root.join(relative))
+            .collect();
+        record(&self.pending, &self.root, &paths);
     }
 }
 
@@ -91,6 +155,7 @@ pub fn watch(root: &Path, quiet: Duration) -> Result<FolderWatch, String> {
     let pending: Shared = Arc::new(Mutex::new(Debouncer::new(quiet)));
     let sink = Arc::clone(&pending);
     let base = root.to_path_buf();
+    let known = Mutex::new(snapshot(root));
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
         if let Ok(event) = result
             && !only_read(&event.kind)
@@ -105,6 +170,8 @@ pub fn watch(root: &Path, quiet: Duration) -> Result<FolderWatch, String> {
     Ok(FolderWatch {
         _watcher: watcher,
         pending,
+        root: root.to_path_buf(),
+        known,
     })
 }
 

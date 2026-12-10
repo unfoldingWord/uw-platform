@@ -24,6 +24,7 @@ import { wireTaskFiles } from './task-files.ts';
 import { inApp, registerWorker } from './register.ts';
 import { wireOfflineForms } from './offline-forms.ts';
 import { wireDesktopGuard } from './desktop-guard.ts';
+import { wireFreshOnRestore } from './restored-page.ts';
 import { desktopStatus, desktopStatusDeps, wireSyncStatus } from './sync-status.ts';
 import { openIdbStore } from '@uw/sync-client/idb-store';
 import type { ReplicaStore } from '@uw/sync-client/store';
@@ -59,6 +60,7 @@ function wireDesktop(page: Document): void {
 }
 
 function wireWorker(page: Document): void {
+  wireFreshOnRestore(window, () => window.location.reload());
   if (inApp(globalThis)) return wireDesktop(page);
   void registerWorker(navigator, false);
   let opened: Promise<ReplicaStore> | null = null;

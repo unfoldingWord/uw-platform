@@ -2,7 +2,6 @@ use reqwest::Client;
 use tauri::webview::Cookie;
 use tauri::{AppHandle, Runtime, Webview};
 
-use crate::credential::Credential;
 use crate::handoff::{self, Jar};
 use crate::origin::Platform;
 use crate::shell::{SystemBrowser, endpoints};
@@ -20,14 +19,6 @@ impl<R: Runtime> Jar for LiveJar<'_, R> {
     }
 }
 
-pub fn sign_in_word(credential: &Credential) -> &'static str {
-    match credential {
-        Credential::Dev => "dev",
-        Credential::Session(_) => "signed_in",
-        Credential::Missing | Credential::Expired => "signed_out",
-    }
-}
-
 pub async fn hand_off<R: Runtime>(
     app: AppHandle<R>,
     client: &Client,
@@ -39,7 +30,3 @@ pub async fn hand_off<R: Runtime>(
     let endpoints = endpoints(platform)?;
     handoff::hand_off(client, &endpoints, &browser, &jar, now()).await
 }
-
-#[cfg(test)]
-#[path = "access_session_tests.rs"]
-mod tests;

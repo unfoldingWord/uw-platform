@@ -7,6 +7,7 @@ import { importFolder } from './import.ts';
 import { isTombstone } from './ledger.ts';
 import type { DesktopStore } from '../store/owned-files.ts';
 import { mirrorFolder } from './mirror.ts';
+import { inFolder, LEFT_AWAY, park, unpark } from './parked.ts';
 import type { FolderBridge } from './port.ts';
 import type { Serial } from './serial.ts';
 
@@ -91,8 +92,12 @@ async function chosen(deps: FolderDeps): Promise<boolean> {
   return (await deps.folder.current().catch(() => null)) !== null;
 }
 
-async function leaveBehind(deps: FolderDeps): Promise<void> {
-  const owned = await deps.store.listOwned();
+async function leaveBehind(deps: FolderDeps, before: string | null): Promise<void> {
+  if (before !== null) {
+    if (await park(deps.store, before)) remember(deps.notes, LEFT_AWAY);
+    return;
+  }
+  const owned = await inFolder(deps.store);
   await deps.store.dropOwned(owned.map((file) => file.path));
   if (owned.some(isTombstone)) remember(deps.notes, UNDELETED);
 }
@@ -110,7 +115,10 @@ async function adopt(
   } catch (reason) {
     return { text: refusals.get(String(reason)) ?? 'That folder could not be used.' };
   }
-  if (folder !== before) await leaveBehind(deps);
+  if (folder !== before) {
+    await leaveBehind(deps, before);
+    await unpark(deps.store, folder);
+  }
   await start();
   return { text: `Your pages are kept as markdown files in ${folder}.`, redraw: true };
 }
@@ -125,7 +133,7 @@ async function forget(deps: FolderDeps): Promise<Outcome> {
         (note) => remember(deps.notes, note),
       );
       await deps.folder.forget();
-      await deps.store.dropOwned((await deps.store.listOwned()).map((file) => file.path));
+      await deps.store.dropOwned((await inFolder(deps.store)).map((file) => file.path));
     }),
   );
   return { text: FORGOTTEN, redraw: true };
@@ -140,6 +148,10 @@ async function mirrored(
   const busy = skipped(state, waiting);
   const notes = await mirrorFolder(deps.store, deps.folder, busy, complete, state.kept);
   for (const note of notes) remember(deps.notes, note);
+}
+
+async function pulledWhole(deps: FolderDeps): Promise<boolean> {
+  return (await deps.store.getMeta())?.partial !== true;
 }
 
 async function started(deps: FolderDeps, state: State): Promise<void> {
@@ -168,7 +180,7 @@ export function createFolder(deps: FolderDeps): FolderControl {
       if (!(await chosen(deps))) return 0;
       const { settled, waiting } = await deps.folder.changes();
       const queued = await imported(deps, state, [...state.kept, ...state.unpulled, ...settled]);
-      await mirrored(deps, state, waiting, complete);
+      await mirrored(deps, state, waiting, complete && (await pulledWhole(deps)));
       return queued;
     });
   return {

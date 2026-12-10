@@ -14,6 +14,7 @@
     "./status-words": "./status-words.ts",
     "./sync-loop": "./sync-loop.ts",
     "./screens/context": "./screens/context.ts",
+    "./screens/entry-words": "./screens/entry-words.ts",
     "./screens/frame": "./screens/frame.ts",
     "./screens/home": "./screens/home.tsx",
     "./screens/paths": "./screens/paths.ts",

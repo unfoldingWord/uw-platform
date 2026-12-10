@@ -3,7 +3,9 @@ use std::cell::RefCell;
 use url::Url;
 
 use super::{Driver, Hands, Msg};
-use crate::copy_scripts::{DIRTY_UNWATCH_SCRIPT, DIRTY_WATCH_SCRIPT, SYNC_SCRIPT};
+use crate::copy_scripts::{
+    COVER_SCRIPT, DIRTY_UNWATCH_SCRIPT, DIRTY_WATCH_SCRIPT, SYNC_SCRIPT, UNCOVER_SCRIPT,
+};
 use crate::desktop_state::DesktopState;
 use crate::menu::MenuAction;
 use crate::nav::ReservedPath;
@@ -144,6 +146,7 @@ fn shows_live_once_it_drew_and_sends_it_the_status_the_copy_published() {
         taken(&driver),
         vec![
             Call::Show(Shown::Live),
+            Call::Eval(Shown::Local, COVER_SCRIPT.to_owned()),
             Call::Status(status_script(&waiting_view())),
             Call::Schedule(60),
         ]
@@ -159,7 +162,11 @@ fn sends_no_status_to_the_live_page_before_the_copy_published_one() {
     feed(&mut driver, Event::LiveFinished(page("/pages/a")));
     assert_eq!(
         taken(&driver),
-        vec![Call::Show(Shown::Live), Call::Schedule(60)]
+        vec![
+            Call::Show(Shown::Live),
+            Call::Eval(Shown::Local, COVER_SCRIPT.to_owned()),
+            Call::Schedule(60),
+        ]
     );
 }
 
@@ -217,6 +224,7 @@ fn shows_the_copy_once_its_page_loaded_and_watches_its_fields_for_unsaved_text()
         vec![
             Call::Eval(Shown::Local, DIRTY_WATCH_SCRIPT.to_owned()),
             Call::Show(Shown::Local),
+            Call::Eval(Shown::Local, UNCOVER_SCRIPT.to_owned()),
             Call::Schedule(2),
         ]
     );
@@ -269,7 +277,7 @@ fn opens_the_copy_page_again_once_a_reloaded_copy_stopped_listening() {
 }
 
 #[test]
-fn leaves_a_desktop_screen_with_the_back_menu() {
+fn leaves_a_desktop_screen_with_the_back_menu_and_reloads_the_live_page() {
     let mut driver = launched_live();
     feed(&mut driver, Event::Reserved(ReservedPath::Settings));
     feed(
@@ -280,7 +288,12 @@ fn leaves_a_desktop_screen_with_the_back_menu() {
     feed(&mut driver, Event::Menu(MenuAction::Back));
     assert_eq!(
         taken(&driver),
-        vec![Call::Show(Shown::Live), Call::Schedule(60)]
+        vec![
+            Call::Show(Shown::Live),
+            Call::Eval(Shown::Local, COVER_SCRIPT.to_owned()),
+            Call::Schedule(60),
+            Call::Eval(Shown::Live, "location.reload()".to_owned()),
+        ]
     );
 }
 
@@ -294,7 +307,11 @@ fn shows_the_copy_only_after_it_drew_the_page() {
     feed(&mut driver, Event::LocalReady("/pages/a".to_owned()));
     assert_eq!(
         taken(&driver),
-        vec![Call::Show(Shown::Local), Call::Schedule(2)]
+        vec![
+            Call::Show(Shown::Local),
+            Call::Eval(Shown::Local, UNCOVER_SCRIPT.to_owned()),
+            Call::Schedule(2),
+        ]
     );
 }
 
@@ -331,6 +348,7 @@ fn forgets_the_session_and_allows_the_logout_page_once_after_sign_out() {
             Call::Save("/".to_owned(), true),
             Call::Navigate(format!("{ORIGIN}/cdn-cgi/access/logout")),
             Call::Show(Shown::Live),
+            Call::Eval(Shown::Local, COVER_SCRIPT.to_owned()),
         ]
     );
 }
@@ -342,5 +360,33 @@ fn moves_back_in_the_shown_page_with_a_fixed_script() {
     assert_eq!(
         taken(&driver),
         vec![Call::Eval(Shown::Live, "history.back()".to_owned())]
+    );
+}
+
+#[test]
+fn covers_a_copy_page_that_loads_again_behind_the_live_page() {
+    let mut driver = launched_live();
+    driver.handle(Msg::LocalLoading, NOW_MS);
+    driver.handle(Msg::LocalLoaded("/pages/a".to_owned()), NOW_MS);
+    let calls = taken(&driver);
+    assert!(
+        calls.contains(&Call::Eval(Shown::Local, COVER_SCRIPT.to_owned())),
+        "{calls:?}"
+    );
+}
+
+#[test]
+fn leaves_a_copy_page_that_loads_while_shown_uncovered() {
+    let mut driver = driver();
+    feed(&mut driver, Event::Launch);
+    feed(&mut driver, Event::Probe(Reach::Down));
+    driver.handle(Msg::LocalLoaded("/pages/a".to_owned()), NOW_MS);
+    taken(&driver);
+    driver.handle(Msg::LocalLoading, NOW_MS);
+    driver.handle(Msg::LocalLoaded("/pages/a".to_owned()), NOW_MS);
+    let calls = taken(&driver);
+    assert!(
+        !calls.contains(&Call::Eval(Shown::Local, COVER_SCRIPT.to_owned())),
+        "{calls:?}"
     );
 }

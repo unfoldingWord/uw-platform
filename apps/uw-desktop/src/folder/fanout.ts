@@ -6,6 +6,7 @@ import {
   type FolderLedger,
   type OwnedFile,
 } from '../store/owned-files.ts';
+import { inFolder } from './parked.ts';
 import type { FolderBridge } from './port.ts';
 import { unserialized, type Serial } from './serial.ts';
 
@@ -45,7 +46,7 @@ async function keepForLater(folder: FolderBridge, ledger: FolderLedger, files: O
 }
 
 async function removeWhich(folder: FolderBridge, ledger: FolderLedger, which: Which) {
-  const files = (await ledger.listOwned()).filter(which);
+  const files = (await inFolder(ledger)).filter(which);
   if (files.length === 0) return true;
   if ((await folder.current()) === null) return keepForLater(folder, ledger, files);
   return removeEach(folder, ledger, files);

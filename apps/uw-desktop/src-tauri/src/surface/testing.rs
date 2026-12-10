@@ -1,6 +1,6 @@
 use url::Url;
 
-use super::{Effect, Event, LocalEvent, Shown, Surface};
+use super::{Effect, Event, HistoryStep, LocalEvent, Shown, Surface};
 use crate::origin::Platform;
 use crate::probe::Reach;
 
@@ -25,6 +25,12 @@ pub fn shows_live() -> Vec<Effect> {
         Effect::EvalStatus { offline: false },
         Effect::ScheduleProbe(60),
     ]
+}
+
+pub fn back_to_fresh_live() -> Vec<Effect> {
+    let mut effects = shows_live();
+    effects.push(Effect::History(Shown::Live, HistoryStep::Reload));
+    effects
 }
 
 pub fn launching(path: &str) -> Surface {

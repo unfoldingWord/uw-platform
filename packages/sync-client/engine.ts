@@ -173,18 +173,25 @@ async function restart(deps: SyncDeps, run: Run): Promise<Stop | null> {
   return register(deps, run);
 }
 
+async function markPartial(deps: SyncDeps, run: Run, partial: boolean): Promise<null> {
+  if (run.meta.partial === partial) return null;
+  run.meta = { ...run.meta, partial };
+  await deps.store.putMeta(run.meta);
+  return null;
+}
+
 async function pullAll(deps: SyncDeps, run: Run, until: number): Promise<Stop | null> {
   while (run.rounds < until) {
     const round = await pullRound(deps, run);
     if ('outcome' in round) return round;
-    if (round.kind === 'done') return null;
+    if (round.kind === 'done') return markPartial(deps, run, false);
     if (round.kind === 'revoked') return markRevoked(deps, run);
     if (round.kind === 'restart') {
       const stopped = await restart(deps, run);
       if (stopped !== null) return stopped;
     }
   }
-  return null;
+  return markPartial(deps, run, true);
 }
 
 async function startRun(deps: SyncDeps): Promise<Run> {

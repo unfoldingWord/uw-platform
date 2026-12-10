@@ -8,6 +8,7 @@ import { createSyncLoop, type LoopState, type SyncLoop } from '@uw/offline-ui/sy
 import type { Bridge } from './bridge.ts';
 import { watchDirty, type DirtyWatch } from './dirty.ts';
 import { wireForms } from './forms.ts';
+import { askFirst, focusAfterPaint, goLiveActions, stopAsking, type Leave } from './go-live.ts';
 import { createWork, type Host, type Work } from './host.ts';
 import { liveView } from './live-status.ts';
 import { bridgeFetch } from './platform-fetch.ts';
@@ -19,8 +20,9 @@ import { drawDesktop } from './screens/draw.tsx';
 import type { DesktopFacts } from './screens/settings.tsx';
 import { desktopScreens, SIGNING_IN_PATH } from './screens/paths.ts';
 import { sealCopy, type Sealed } from './seal.ts';
-import { desktopActions, untilSignIn, type SessionMemory } from './session.ts';
-import { paintStatus } from './status.ts';
+import { desktopActions, settled, untilSignIn, type SessionMemory } from './session.ts';
+import { markRole, paintStatus } from './status.ts';
+import { statusLine } from '@uw/offline-ui/status-words';
 import type { DesktopStore } from './store/owned-files.ts';
 import { wireSurface } from './surface.ts';
 import { applyTheme, markTheme, wireTheme } from './theme.ts';
@@ -30,6 +32,7 @@ const DUE_CHECK_MS = 5_000;
 const SEAL_EVERY_MS = 60_000;
 const FOLDER_EVERY_MS = 1_000;
 const unsentStates: ReadonlySet<string> = new Set(['waiting', 'sending']);
+const reachedOutcomes: ReadonlySet<string> = new Set(['synced', 'revoked', 'update_needed']);
 const retryAfter: ReadonlyMap<string, number> = new Map([
   ['offline', 30_000],
   ['signed_out', 10_000],
@@ -61,8 +64,11 @@ type Parts = {
     outcome: string | null;
     stale: boolean;
   };
-  readonly reach: { back: boolean };
+  readonly reach: { back: boolean; online: boolean };
+  readonly leave: Leave;
+  readonly drawn: { role: string };
   readonly moves: { at: string | null; asked: number };
+  readonly trail: string[];
   loop: SyncLoop;
   router: Router;
   folder: FolderControl;
@@ -98,8 +104,19 @@ async function publishLive(parts: Parts, status: SyncStatus): Promise<void> {
 
 async function repaint(parts: Parts): Promise<void> {
   const status = await statusOf(parts);
-  const back = parts.reach.back && parts.dirty.dirty();
-  await paintStatus(parts.deps.window.document, status, clockOf(parts.deps), back);
+  const { reach, leave, dirty } = parts;
+  const { document } = parts.deps.window;
+  const unsaved = dirty.dirty();
+  const offered = reach.online || reach.back;
+  if (!unsaved || (leave.asking === 'live' && !offered)) stopAsking(leave);
+  await paintStatus(document, {
+    status,
+    clock: clockOf(parts.deps),
+    online: offered,
+    back: reach.back && unsaved,
+    asking: leave.asking,
+  });
+  focusAfterPaint(document, leave, dirty);
   await publishLive(parts, status);
 }
 
@@ -114,10 +131,20 @@ function runSoon(parts: Parts, queued: number): void {
   if (queued > 0) void parts.work.track(parts.loop.run());
 }
 
+function reachedPlatform(report: SyncReport): boolean {
+  if (report.outcome === 'refused') return report.reason !== 'internal_error';
+  return reachedOutcomes.has(report.outcome);
+}
+
+function lostPlatform(report: SyncReport): boolean {
+  return report.outcome === 'offline' || (report.outcome === 'refused' && !reachedPlatform(report));
+}
+
 function settledReport(parts: Parts, state: LoopState): void {
   if (state.syncing || state.report === null) return;
   parts.sync.triedAt = parts.deps.now().getTime();
-  if (state.report.outcome === 'offline') parts.reach.back = false;
+  parts.reach.online = reachedPlatform(state.report);
+  if (lostPlatform(state.report)) parts.reach.back = false;
   void parts.work.track(quietly(parts.deps.bridge.surface.report(state.report.outcome)));
 }
 
@@ -167,15 +194,21 @@ function routerOf(parts: Parts): Router {
     work: parts.work,
     draw: async (url) => {
       await sealNow(parts);
+      const status = await statusOf(parts);
+      parts.drawn.role = statusLine(status, clockOf(deps));
       return drawDesktop(url, {
         store: deps.store,
         now: deps.now(),
         config: deps.config,
         facts: () => factsOf(parts),
+        status,
+        ...(deps.timeZone === undefined ? {} : { timeZone: deps.timeZone }),
       });
     },
     drawn: async (url) => {
       markTheme(deps.window);
+      markRole(deps.window.document, parts.drawn.role);
+      stopAsking(parts.leave);
       parts.dirty.check();
       reportMove(parts, url);
       await repaint(parts);
@@ -244,14 +277,40 @@ async function tick(parts: Parts): Promise<void> {
   syncIfDue(parts);
 }
 
-function leaving(parts: Parts) {
-  return (from: URL, to: URL): void => {
+function pathOf(url: URL): string {
+  return `${url.pathname}${url.search}`;
+}
+
+function leaveFor(parts: Parts, path: string): () => Promise<boolean> {
+  return async () => {
+    const shown = await settled(parts.deps.bridge.surface.showLive(path));
+    await parts.router.go(path);
+    return shown;
+  };
+}
+
+function following(parts: Parts) {
+  return (from: URL, to: URL): boolean => {
     const fromScreen = desktopScreens.has(from.pathname);
     const toPlatform = !desktopScreens.has(to.pathname) && !to.pathname.startsWith('/offline/');
-    if (!fromScreen || !toPlatform) return;
-    const path = `${to.pathname}${to.search}`;
-    void parts.work.track(quietly(parts.deps.bridge.surface.showLive(path)));
+    if (!fromScreen || !toPlatform) {
+      if (pathOf(from) !== pathOf(to)) parts.trail.push(pathOf(from));
+      return true;
+    }
+    if (parts.dirty.dirty()) {
+      askFirst(parts.leave, 'leave', leaveFor(parts, pathOf(to)));
+      void parts.work.track(repaint(parts));
+      return false;
+    }
+    void parts.work.track(quietly(parts.deps.bridge.surface.showLive(pathOf(to))));
+    return true;
   };
+}
+
+async function stepBack(parts: Parts): Promise<boolean> {
+  const previous = parts.trail.pop();
+  if (previous !== undefined) return parts.router.go(previous);
+  return settled(parts.deps.bridge.surface.back());
 }
 
 function wireFormsOf(parts: Parts): void {
@@ -260,7 +319,15 @@ function wireFormsOf(parts: Parts): void {
     ...deps,
     work,
     actions: new Map([
-      ...desktopActions({ ...deps, ...parts, loop: parts.loop, here: () => parts.router.url() }),
+      ...desktopActions({ ...deps, ...parts, loop: parts.loop }),
+      ...goLiveActions({
+        surface: deps.bridge.surface,
+        document: deps.window.document,
+        here: () => parts.router.url(),
+        dirty: parts.dirty,
+        leave: parts.leave,
+        back: () => stepBack(parts),
+      }),
       ...parts.folder.actions(),
     ]),
     saved: async (go) => {
@@ -278,7 +345,7 @@ function wireFormsOf(parts: Parts): void {
 
 function wireAll(parts: Parts): void {
   const { deps, work } = parts;
-  wireLinks(deps.window, parts.router, work, leaving(parts));
+  wireLinks(deps.window, parts.router, work, following(parts));
   wireTheme(deps.window);
   wireFormsOf(parts);
   deps.window.addEventListener(
@@ -304,15 +371,19 @@ function listen(parts: Parts): Promise<void> {
     work: parts.work,
     draw: async (path) => {
       parts.reach.back = false;
+      parts.reach.online = false;
+      parts.trail.length = 0;
       parts.moves.asked += 1;
       try {
         return await parts.router.go(path);
       } finally {
         parts.moves.asked -= 1;
+        syncAtOnce(parts);
       }
     },
     reachable: () => {
       parts.reach.back = true;
+      parts.reach.online = true;
     },
     sync: () => syncAtOnce(parts),
     tick: () => tick(parts),
@@ -336,7 +407,7 @@ function folderOf(parts: Parts, notes: string[], serial: ReturnType<typeof creat
 function dirtyOf(parts: Parts): DirtyWatch {
   const report = (dirty: boolean): void => {
     void parts.work.track(quietly(parts.deps.bridge.surface.dirty(dirty)));
-    if (parts.reach.back) void parts.work.track(repaint(parts));
+    void parts.work.track(repaint(parts));
   };
   return watchDirty(parts.deps.window.document, report);
 }
@@ -361,8 +432,11 @@ export async function startDesktop(given: DesktopDeps): Promise<Desktop> {
       outcome: null,
       stale: false,
     },
-    reach: { back: false },
+    reach: { back: false, online: false },
+    leave: { asking: null, focus: null, pending: null },
+    drawn: { role: '' },
     moves: { at: null, asked: 0 },
+    trail: [],
   } as unknown as Parts;
   parts.loop = await loopOf(parts);
   parts.folder = folderOf(parts, notes, serial);

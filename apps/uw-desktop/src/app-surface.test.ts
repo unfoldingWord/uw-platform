@@ -17,6 +17,14 @@ function type(world: World, selector: string, value: string): void {
   field.dispatchEvent(new world.window.Event('input', { bubbles: true }));
 }
 
+async function goLiveDiscarding(world: World): Promise<void> {
+  click(world, '[data-sync-action] [data-desktop-action="go_live"]');
+  await world.desktop.settled();
+  expect(callsOf(world, 'surface_show_live')).toEqual([]);
+  click(world, '[data-sync-action] [data-desktop-action="discard_leave"]');
+  await world.desktop.settled();
+}
+
 describe('the copy and the shell agree on what is drawn', () => {
   it('tells the shell it listens once its first screen is drawn', async () => {
     const world = await desktopWorld({ meta: syncedMeta });
@@ -224,8 +232,7 @@ describe('the platform answering while the copy holds unsaved input', () => {
     const action = world.document.querySelector('[data-sync-action] [data-desktop-action]');
     expect(action?.getAttribute('data-desktop-action')).toBe('go_live');
     expect(action?.textContent?.trim()).toBe('Go to the live page');
-    click(world, '[data-sync-action] [data-desktop-action="go_live"]');
-    await world.desktop.settled();
+    await goLiveDiscarding(world);
     expect(callsOf(world, 'surface_show_live')).toEqual([['/']]);
   });
 
@@ -239,8 +246,7 @@ describe('the platform answering while the copy holds unsaved input', () => {
     type(world, 'form textarea', 'New words');
     world.bridge.answer = platform();
     await hear(world, { kind: 'reachable' });
-    click(world, '[data-sync-action] [data-desktop-action="go_live"]');
-    await world.desktop.settled();
+    await goLiveDiscarding(world);
     expect(callsOf(world, 'surface_show_live')).toEqual([[path]]);
   });
 

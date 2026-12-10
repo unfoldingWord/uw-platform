@@ -1,6 +1,6 @@
 import { raw } from 'hono/html';
 import type { SyncPage } from '@uw/contracts';
-import { formatInstant } from '@uw/core/dates';
+import { formatLocalInstant } from '@uw/core/dates';
 import { pageNow, type PageNow } from '@uw/sync-client/page-text';
 import { ButtonLink } from '@uw/ui/components/button.tsx';
 import { EmptyState } from '@uw/ui/components/empty-state.tsx';
@@ -23,13 +23,13 @@ export function missingScreen(title: string, current: string): Shown {
   return { title: 'Not On This Device', current, crumbs: [{ label: 'Not On This Device' }], body };
 }
 
-function Facts(props: { readonly page: SyncPage }) {
-  const { page } = props;
+function Facts(props: { readonly page: SyncPage; readonly context: ScreenContext }) {
+  const { page, context } = props;
   const facts = [
     { label: 'Area', value: page.jdArea },
     { label: 'Status', value: reasonText(page.status) },
     { label: 'Version', value: String(page.version) },
-    { label: 'Updated', value: formatInstant(new Date(page.updatedAt)) },
+    { label: 'Updated', value: formatLocalInstant(new Date(page.updatedAt), context.clock) },
   ];
   return <FactList facts={facts} roomy />;
 }
@@ -70,7 +70,7 @@ export async function pageDocument(context: ScreenContext, row: SyncPage) {
         eyebrow: page.jdArea,
         actions: <EditLink page={page} changeable={changeable} />,
       }}
-      rail={<Facts page={page} />}
+      rail={<Facts page={page} context={context} />}
     >
       <ChangeNote now={now} />
       <div data-page-body="">{raw(markdownHtml(page.bodyMd))}</div>

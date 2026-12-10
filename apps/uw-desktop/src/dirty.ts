@@ -1,4 +1,8 @@
-export type DirtyWatch = { readonly check: () => void; readonly dirty: () => boolean };
+export type DirtyWatch = {
+  readonly check: () => void;
+  readonly dirty: () => boolean;
+  readonly changed: () => readonly Element[];
+};
 
 type Field = Element & {
   readonly type?: string;
@@ -27,14 +31,15 @@ function changed(field: Field): boolean {
 
 export function watchDirty(document: Document, report: (dirty: boolean) => void): DirtyWatch {
   let last = false;
+  const changedFields = (): Field[] =>
+    [...document.querySelectorAll<Field>(fieldSelector)].filter(changed);
   const check = (): void => {
-    const fields = [...document.querySelectorAll<Field>(fieldSelector)];
-    const dirty = fields.some(changed);
+    const dirty = changedFields().length > 0;
     if (dirty === last) return;
     last = dirty;
     report(dirty);
   };
   document.addEventListener('input', check, true);
   document.addEventListener('change', check, true);
-  return { check, dirty: () => last };
+  return { check, dirty: () => last, changed: changedFields };
 }

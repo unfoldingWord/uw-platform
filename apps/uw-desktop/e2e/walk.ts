@@ -21,7 +21,7 @@ import {
   signOut,
   type Leg,
 } from './live.ts';
-import { between, fill, go, heading, shownText, statusLine } from './screens.ts';
+import { between, fill, go, heading, shownText, statusLine, within } from './screens.ts';
 import { until } from './stack.ts';
 import { findSurfaces, on } from './surfaces.ts';
 import type { Driver } from './webdriver.ts';
@@ -70,7 +70,7 @@ async function firstSync(walk: Walk): Promise<void> {
 
 async function chooseFolder(walk: Walk, pages: Pages): Promise<void> {
   const driver = walk.driver;
-  await go(driver, '/desktop/settings');
+  await within(driver, '/desktop/settings');
   await driver.type(FOLDER_FIELD, walk.folder);
   await driver.click(`form:has(${FOLDER_FIELD}) button[type="submit"]`);
   const file = filePath(walk.folder, pages.file);
@@ -80,9 +80,12 @@ async function chooseFolder(walk: Walk, pages: Pages): Promise<void> {
 
 async function readPage(walk: Walk, pages: Pages): Promise<void> {
   const driver = walk.driver;
-  await shownText(driver, '/wiki', (text) => text.includes(pages.read.title));
-  const text = await shownText(driver, `/pages/${pages.read.id}`, (seen) =>
-    seen.includes('Beta line.'),
+  await shownText(driver, '/wiki', (text) => text.includes(pages.read.title), within);
+  const text = await shownText(
+    driver,
+    `/pages/${pages.read.id}`,
+    (seen) => seen.includes('Beta line.'),
+    within,
   );
   assert.equal(await heading(driver), pages.read.title);
   assert.ok(text.includes('Alpha line.'));
@@ -130,7 +133,10 @@ async function offlineEdits(walk: Walk, pages: Pages): Promise<void> {
     const waiting = between(text, 'Waiting to send', 'Sent recently');
     return titles.every((title) => waiting.includes(title));
   });
-  assert.match(await statusLine(driver), /^Offline/);
+  await until(
+    async () => (/^Offline/.test(await statusLine(driver)) ? true : null),
+    'the Offline line on Reconnect Review',
+  );
   await shownText(driver, `/pages/${pages.read.id}`, (text) => text.includes('Gamma line'));
   log('edited offline in the app and in the folder, then moved to a page in the copy');
 }

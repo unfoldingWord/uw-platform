@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { memoryStore } from '@uw/sync-client/memory-store';
 import { emptyMeta, type ReplicaMeta } from '@uw/sync-client/store';
-import { personId, replicaId } from '@uw/sync-client/testing/rows';
+import type { OutboxEntry } from '@uw/contracts';
+import { entry, idOf, personId, replicaId } from '@uw/sync-client/testing/rows';
 import { documentOf, offlineScreenProblems } from '@uw/offline-ui/testing/checks';
 import { drawDesktop } from './draw.tsx';
 import type { DesktopFacts } from './settings.tsx';
-import { SETTINGS_PATH } from './paths.ts';
+import { SETTINGS_PATH, SIGN_OUT_PATH } from './paths.ts';
 
 const now = new Date('2026-12-08T10:00:00.000Z');
 const config = {
@@ -28,14 +29,21 @@ const facts: DesktopFacts = {
   folder: { path: null, notes: [] },
 };
 
-async function drawn(path: string, meta: ReplicaMeta | null = synced, given = facts) {
+async function drawn(
+  path: string,
+  meta: ReplicaMeta | null = synced,
+  given = facts,
+  outbox: readonly OutboxEntry[] = [],
+) {
   const store = memoryStore();
   if (meta !== null) await store.putMeta(meta);
+  for (const kept of outbox) await store.putOutbox(kept);
   const html = await drawDesktop(new URL(`tauri://localhost${path}`), {
     store,
     now,
     config,
     facts: async () => given,
+    timeZone: 'UTC',
   });
   return { html, document: documentOf(html) };
 }
@@ -141,7 +149,22 @@ describe('the settings screen for the folder and sensitive areas', () => {
     const holds = [{ area: '60-69' as const, until: '2027-01-31T23:59:59.000Z' }];
     const { document } = await drawn(SETTINGS_PATH, { ...synced, holds });
     expect(text(document)).toContain('60-69 Field Programs');
-    expect(text(document)).toContain('Held until 2027-01-31 23:59 UTC');
+    expect(text(document)).toContain('Held until 2027-01-31 11:59 PM');
+  });
+});
+
+describe('the sign-out screen', () => {
+  it('names the page of an unsent edit as Reconnect Review does', async () => {
+    const edit = entry(1, {
+      command: 'update_page',
+      body: { command: 'update_page', requestId: idOf(0x1001), title: 'Trip report' },
+      state: 'held',
+      held: { reason: 'conflict' },
+    });
+    const { document } = await drawn(SIGN_OUT_PATH, synced, facts, [edit]);
+    const row = document.querySelector('[aria-label="Changes not sent"] li');
+    expect((row?.textContent ?? '').replace(/\s+/g, ' ')).toContain('Edit to Trip report');
+    expect(text(document)).not.toContain('Update page');
   });
 });
 

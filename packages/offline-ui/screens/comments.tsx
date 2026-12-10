@@ -1,4 +1,4 @@
-import { formatInstant } from '@uw/core/dates';
+import { formatLocalInstant } from '@uw/core/dates';
 import { Button } from '@uw/ui/components/button.tsx';
 import { OfflineCommandForm } from '@uw/ui/components/command-form.tsx';
 import { CommentItem, CommentList } from '@uw/ui/components/comment-list.tsx';
@@ -29,7 +29,7 @@ export function Comments(props: {
             <CommentItem
               id={comment.id}
               who={authorName(props.context, comment.author)}
-              when={formatInstant(new Date(comment.createdAt))}
+              when={formatLocalInstant(new Date(comment.createdAt), props.context.clock)}
             >
               <p class="m-0 text-sm whitespace-pre-wrap text-text">{comment.bodyMd}</p>
             </CommentItem>

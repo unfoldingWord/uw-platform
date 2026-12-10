@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { domId } from '@uw/ui/components/text.ts';
 import { JSDOM } from 'jsdom';
 import { filePath, type Seed } from './platform.ts';
-import { go, mainText, statusLine } from './screens.ts';
+import { mainText, statusLine, within } from './screens.ts';
 import { ORIGIN, until } from './stack.ts';
 import { on, oneWindow, pathOf, untilShown, type Surfaces } from './surfaces.ts';
 import type { Driver } from './webdriver.ts';
@@ -154,8 +154,11 @@ export async function openReview(leg: Leg): Promise<void> {
 }
 
 async function logOut(driver: Driver): Promise<void> {
-  await driver.click(ACCOUNT);
-  await driver.click(LOG_OUT);
+  await until(async () => {
+    await driver.click(ACCOUNT);
+    await driver.click(LOG_OUT);
+    return true;
+  }, 'the Log Out link in the account menu');
 }
 
 export async function signOut(leg: Leg, file: Seed, pages: readonly Seed[]): Promise<void> {
@@ -164,9 +167,17 @@ export async function signOut(leg: Leg, file: Seed, pages: readonly Seed[]): Pro
   await localAt(leg, '/desktop/sign-out', 'the sign-out screen from the copy');
   await untilMain(leg.driver, (text) => text.includes('will be lost'), 'the unsent work listed');
   await leg.driver.click(submitOf('back', 'desktop-sign-out'));
-  await untilShown(leg.driver, leg.surfaces, 'live', 'the live page after Keep working');
+  await localAt(leg, '/offline/reconnect', 'Reconnect Review again after Keep working');
   assert.ok(existsSync(kept), 'Keep working erases nothing');
-  log('Log Out asks first, and Keep working erases nothing');
+  log('Log Out asks first, and Keep working goes back to Reconnect Review');
+  await leg.driver.click(submitOf('back', 'desktop-back'));
+  await untilShown(
+    leg.driver,
+    leg.surfaces,
+    'live',
+    'the live page after Back on Reconnect Review',
+  );
+  log('Back on Reconnect Review shows the live page again');
   await logOut(leg.driver);
   await localAt(leg, '/desktop/sign-out', 'the sign-out screen from the live page');
   await leg.driver.click(submitOf('sign_out', 'desktop-sign-out'));
@@ -178,12 +189,12 @@ export async function signOut(leg: Leg, file: Seed, pages: readonly Seed[]): Pro
 
 async function copyErased(leg: Leg, pages: readonly Seed[]): Promise<void> {
   await on(leg.driver, leg.surfaces, 'local');
-  await go(leg.driver, '/wiki');
+  await within(leg.driver, '/wiki');
   await untilMain(
     leg.driver,
     (text) => text.includes(COPY_WIKI) && pages.every((page) => !text.includes(page.title)),
     'the copy without any page',
   );
-  await go(leg.driver, '/offline/reconnect');
+  await within(leg.driver, '/offline/reconnect');
   await untilMain(leg.driver, (text) => !text.includes('Edit to '), 'no waiting work in the copy');
 }

@@ -42,8 +42,14 @@ impl Surface {
         }
         match self.back.take() {
             Some(BackTo::Copy(path)) => self.draw(path, Why::Copy),
-            Some(BackTo::Live) | None => self.show_live(),
+            Some(BackTo::Live) | None => self.back_to_live(),
         }
+    }
+
+    fn back_to_live(&mut self) -> Vec<Effect> {
+        let mut effects = self.show_live();
+        effects.push(Effect::History(Shown::Live, HistoryStep::Reload));
+        effects
     }
 
     pub(super) fn menu(&mut self, action: MenuAction) -> Vec<Effect> {

@@ -114,7 +114,9 @@ describe('one sync', () => {
     });
     expect(report).toMatchObject({ outcome: 'synced', rounds: 2, erased: false });
   });
+});
 
+describe('one sync that stops before the server has sent everything', () => {
   it(`stops after ${MAX_ROUNDS} rounds when the server always has more`, async () => {
     const store = memoryStore();
     await store.putMeta(ready);
@@ -123,6 +125,18 @@ describe('one sync', () => {
     const report = await run(store, fetch);
     expect(calls).toHaveLength(MAX_ROUNDS);
     expect(report.rounds).toBe(MAX_ROUNDS);
+    expect(await store.getMeta()).toMatchObject({
+      cursor: cursorAt(MAX_ROUNDS + 5),
+      partial: true,
+    });
+  });
+
+  it('marks the copy whole again once a later sync pulls to the end', async () => {
+    const store = memoryStore();
+    await store.putMeta({ ...ready, partial: true });
+    const { fetch } = server([pulled(6, { more: true }), pulled(7)]);
+    await run(store, fetch);
+    expect(await store.getMeta()).toMatchObject({ cursor: cursorAt(7), partial: false });
   });
 });
 
