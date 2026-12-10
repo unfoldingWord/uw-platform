@@ -22,6 +22,7 @@ import { idParam } from '../parts/params.ts';
 import { agentsPath, newAgentPath, personaPath, queuePath } from '../parts/paths.ts';
 import { Routines } from '../parts/routines.tsx';
 import { StandingPermissions } from '../parts/standing-permissions.tsx';
+import { Timers } from '../parts/timers.tsx';
 import { Note } from '@uw/ui/components/note.tsx';
 import { waitingCount } from '../parts/waiting-count.ts';
 import { workflowCrumbs, workflowTabs } from '../parts/workflow-tabs.ts';
@@ -74,7 +75,7 @@ function AgentList(props: { readonly view: AgentsView }) {
     <Section title="Agents on this workflow" sub="Open an agent to see what it may do">
       {rows.length === 0 ? (
         <EmptyState
-          title="No agents on this workflow yet."
+          title="No agents on this workflow yet"
           text="An admin of the area adds one from a template agent."
         />
       ) : (
@@ -218,6 +219,7 @@ export async function agentsScreen(c: Context<AppEnv>): Promise<Response> {
   const viewer = await permissionViewer(c, screen, view);
   const routines = await routineData(c, screen, view.harness);
   const notice = routineNotice(c.req.query('routine'));
+  const timers = await screen.kernel.timers.forHarness(screen.caller, harnessId);
   return renderScreen(
     c,
     spec,
@@ -237,6 +239,7 @@ export async function agentsScreen(c: Context<AppEnv>): Promise<Response> {
       {notice === null ? null : <Note>{notice}</Note>}
       <AgentList view={view} />
       <StandingPermissions view={view} viewer={viewer} />
+      <Timers view={view} timers={timers.status === 'accepted' ? timers.value : []} />
       <Routines view={view} viewer={routines.viewer} routines={routines.rows} at={screen.at} />
       <Reach view={view} />
     </ListShape>,

@@ -49,6 +49,8 @@ const actions = {
   enqueue_epic: 'write',
   change_template: 'admin',
   set_workflow_budget: 'admin',
+  set_timer: 'admin',
+  clear_timer: 'admin',
 } as const;
 
 describe('WB-1 the command registry', () => {

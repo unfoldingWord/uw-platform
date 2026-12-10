@@ -77,8 +77,9 @@ async function templatesAreChoices(db: Database): Promise<void> {
     'software',
     'bml',
     'check-only',
+    'timed',
   ]);
-  expect(radios.map((radio) => radio.hasAttribute('checked'))).toEqual([true, false, false]);
+  expect(radios.map((radio) => radio.hasAttribute('checked'))).toEqual([true, false, false, false]);
   const texts = radios.map((radio) => radio.closest('label')?.textContent ?? '');
   expect(texts[0]).toContain('Software delivery');
   expect(texts[0]).toContain('8 stages');

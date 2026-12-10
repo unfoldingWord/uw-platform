@@ -142,6 +142,9 @@ export function SelectField(props: {
   );
 }
 
+const fileButton =
+  'file:mr-3 file:h-size-4 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-line file:bg-surface file:px-2 file:text-xs file:font-semibold file:text-text hover:file:border-accent hover:file:text-accent-text';
+
 export function FileField(props: {
   readonly name: string;
   readonly label: string;
@@ -159,7 +162,7 @@ export function FileField(props: {
         name={props.name}
         accept={props.accept}
         aria-describedby={hintId}
-        class={`${control} py-2 text-sm`}
+        class={`${control} py-2 text-sm ${fileButton}`}
       />
       <Hint id={hintId} text={props.hint} />
     </Labelled>

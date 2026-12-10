@@ -77,6 +77,7 @@ export type { TemplateStage } from './templates/types.ts';
 export { software } from './templates/software.ts';
 export { bml } from './templates/bml.ts';
 export { checkOnly } from './templates/check-only.ts';
+export { timed } from './templates/timed.ts';
 export {
   correlatorPersona,
   personaPageDraft,

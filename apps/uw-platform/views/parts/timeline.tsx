@@ -36,16 +36,30 @@ export function kindParam(value: string | undefined): EventKind | null {
   return eventKinds.find((kind) => kind === value) ?? null;
 }
 
-const dots: Readonly<Record<Exclude<EventKind, 'gate'>, string>> = {
+const dots: Readonly<Record<EventKind, string>> = {
+  gate: 'bg-accent-text',
   run: 'bg-accent',
   comment: 'bg-ok',
   lease: 'bg-text-3',
-  other: 'bg-line-strong',
+  other: 'border border-text-3 bg-surface',
 };
 
-function Dot(props: { readonly kind: EventKind }) {
-  if (props.kind === 'gate') return <HumanDot />;
-  const tone = new Map(Object.entries(dots)).get(props.kind) ?? 'bg-line-strong';
+const personDecides = new Set([
+  'gate_waiting',
+  'gate_approved',
+  'gate_rejected',
+  'gate_overridden',
+  'gate_taken_over',
+]);
+
+export function dotOf(name: string): string {
+  if (personDecides.has(name)) return 'human';
+  return new Map(Object.entries(dots)).get(kindOf(name)) ?? dots.other;
+}
+
+function Dot(props: { readonly name: string }) {
+  const tone = dotOf(props.name);
+  if (tone === 'human') return <HumanDot />;
   return <span aria-hidden="true" class={`mt-1 size-size-1 shrink-0 rounded-full ${tone}`}></span>;
 }
 
@@ -97,7 +111,7 @@ export function Timeline(props: {
                 plans={props.plans}
                 personaPages={props.personaPages}
                 holding={props.holding}
-                dot={<Dot kind={kindOf(event.name)} />}
+                dot={<Dot name={event.name} />}
               />
             ))}
           </ol>

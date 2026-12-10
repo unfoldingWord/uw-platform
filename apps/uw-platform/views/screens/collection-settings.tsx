@@ -362,7 +362,7 @@ function Templates(props: { readonly reply: CollectionReply }) {
   return (
     <Section title="Row templates" sub="A new row can start from one; a view names its default">
       {props.reply.templates.length === 0 ? (
-        <EmptyState title="No template yet." />
+        <EmptyState title="No template yet" />
       ) : (
         <RowList label="Row templates">
           {props.reply.templates.map((t) => (

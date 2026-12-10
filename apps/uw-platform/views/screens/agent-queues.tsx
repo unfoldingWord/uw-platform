@@ -107,8 +107,8 @@ function WorkflowMeta(props: { readonly card: QueueCard; readonly at: Date }) {
     <span class="mt-1 flex flex-col gap-2">
       <span class="flex flex-wrap items-center gap-x-2">
         <span class="font-mono text-xs text-accent-text">{card.harness.jdArea}</span>
-        <span>{card.harness.repository ?? 'No repository'}</span>
-        <span>{`· ${oldestText(card, props.at)}`}</span>
+        <span>{`${card.harness.repository ?? 'No repository'} ·`}</span>
+        <span>{oldestText(card, props.at)}</span>
       </span>
       <PhaseBar phases={card.phases} />
       <PhaseCounts phases={card.phases} />

@@ -14,6 +14,6 @@
   },
   "origin_tls": {
     "sslmode": "verify-full",
-    "ca_certificate": "aws-rds-us-west-2"
+    "ca_certificate": "aws-rds-us-east-2"
   }
 }

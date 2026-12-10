@@ -132,8 +132,8 @@ async function approvedFromRow(world: GateWorld): Promise<void> {
   expect(await decisionRows(world.db, { ...world.item, itemId: at.itemId })).toBe(1);
   const after = await documentOf(world, world.rowanEmail, waitingPath(at.harnessId));
   expect(rowTitles(after)).toEqual([]);
-  expect(after.querySelector('main [role="note"]')?.textContent).toBe(
-    'Nothing in this workflow is waiting for you to decide.',
+  expect(after.querySelector('main [data-empty-state] p')?.textContent).toBe(
+    'Nothing in this workflow is waiting for you to decide',
   );
   expect(waitingTab(after)?.getAttribute('aria-label')).toBeNull();
 }
@@ -148,8 +148,8 @@ async function sentBackWithReason(world: GateWorld): Promise<void> {
 async function viewerCannotDecide(world: GateWorld): Promise<void> {
   const viewer = await documentOf(world, world.viewerEmail, waitingPath(world.item.harnessId));
   expect(rowButtons(viewer)).toEqual([]);
-  expect(viewer.querySelector('main [role="note"]')?.textContent).toBe(
-    'Nothing in this workflow is waiting for you to decide.',
+  expect(viewer.querySelector('main [data-empty-state] p')?.textContent).toBe(
+    'Nothing in this workflow is waiting for you to decide',
   );
   await rewriteItem(world.db, world.item.itemId, { riskTier: 'high', riskDomains: ['acl'] });
   const kim = await documentOf(world, world.kimEmail, waitingPath(world.item.harnessId));

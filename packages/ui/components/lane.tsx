@@ -3,7 +3,7 @@ import { Badge } from './badge.tsx';
 import { HumanMark, humanLane } from './human-action.tsx';
 import { domId } from './text.ts';
 
-const column = 'flex w-aside shrink-0 flex-col gap-2 rounded-lg bg-raised p-2';
+const column = 'relative flex w-aside shrink-0 flex-col gap-2 rounded-lg bg-raised p-2';
 
 export type LaneFact = {
   readonly label: string;
@@ -76,6 +76,7 @@ export function Lane(props: {
   readonly paused?: boolean;
   readonly gate?: boolean;
   readonly folded?: boolean;
+  readonly empty?: boolean;
   readonly facts?: readonly LaneFact[];
   readonly children?: Child;
 }) {
@@ -98,12 +99,12 @@ export function Lane(props: {
       <LaneBadges paused={props.paused === true} />
       <Facts facts={props.facts ?? []} />
       <div class="flex flex-col gap-2" {...(props.listAttrs ?? {})}>
-        {props.children}
-        {props.count === 0 ? (
+        {(props.empty ?? props.count === 0) ? (
           <p class="m-0 rounded-md border border-dashed border-line px-3 py-3 text-center text-sm text-text-3">
             {`No ${unit}`}
           </p>
         ) : null}
+        {props.children}
       </div>
     </section>
   );

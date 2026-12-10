@@ -155,7 +155,7 @@ export async function intakeScreen(c: Context<AppEnv>): Promise<Response> {
     >
       {lines.length === 0 ? (
         <EmptyState
-          title="Nothing waits in intake."
+          title="Nothing waits in intake"
           text="A request or idea filed from chat, the web or an agent waits here until a person confirms it."
         />
       ) : (

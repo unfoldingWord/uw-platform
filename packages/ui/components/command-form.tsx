@@ -29,8 +29,13 @@ export function PlatformCommandForm(props: {
   readonly done?: string;
   readonly autosubmit?: boolean;
   readonly inline?: boolean;
+  readonly stacked?: boolean;
   readonly children: Child;
 }) {
+  const stacked = props.stacked === true;
+  const layout = stacked
+    ? 'flex flex-col gap-5'
+    : `flex flex-wrap gap-2 ${props.inline === true ? 'items-center' : 'items-end'}`;
   return (
     <form
       id={domId('form', props.command, props.scope)}
@@ -40,10 +45,15 @@ export function PlatformCommandForm(props: {
       data-autosubmit={props.autosubmit === true ? '' : undefined}
       method="post"
       action="#"
-      class={`flex flex-wrap gap-2 ${props.inline === true ? 'items-center' : 'items-end'}`}
+      class={layout}
     >
       {props.children}
-      <p data-outcome role="status" aria-live="polite" class="m-0 text-sm text-text-3"></p>
+      <p
+        data-outcome
+        role="status"
+        aria-live="polite"
+        class={`m-0 text-sm text-text-3 ${stacked ? 'self-end text-right' : ''}`}
+      ></p>
     </form>
   );
 }

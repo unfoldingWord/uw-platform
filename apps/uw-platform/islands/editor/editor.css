@@ -78,3 +78,7 @@
 [data-editor-surface] .collab-selection {
   background: var(--uw-accent-soft);
 }
+
+[data-editor-surface] .milkdown .ProseMirror {
+  padding: var(--uw-space-4) min(var(--uw-space-7), 4vw);
+}

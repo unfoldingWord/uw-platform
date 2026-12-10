@@ -41,10 +41,12 @@ import type {
 
 import type { AssistantAccountsGateway } from './types-accounts.ts';
 import type { AssistantProposalsGateway } from './types-proposals.ts';
+import type { TimersGateway } from './types-timers.ts';
 
 export type * from './types-assistants.ts';
 export type * from './types-accounts.ts';
 export type * from './types-proposals.ts';
+export type * from './types-timers.ts';
 
 type DataSourceKind = EventEvidence['measurement_recorded']['source'];
 
@@ -462,4 +464,5 @@ export type DrizzleTransaction = {
   readonly assistantBudgets: AssistantBudgetsGateway;
   readonly assistantAccounts: AssistantAccountsGateway;
   readonly assistantProposals: AssistantProposalsGateway;
+  readonly harnessTimers: TimersGateway;
 };

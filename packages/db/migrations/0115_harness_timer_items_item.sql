@@ -1,0 +1,1 @@
+ALTER TABLE "harness_timer_items" ADD CONSTRAINT "harness_timer_items_item_in_harness" FOREIGN KEY ("harness_id","item_id") REFERENCES "public"."harness_items"("harness_id","id") ON DELETE no action ON UPDATE no action;

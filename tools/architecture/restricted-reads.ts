@@ -74,5 +74,6 @@ export const restrictedReads: ReadonlyMap<string, ReadGovernance> = new Map<stri
     ['packages/harness/notify/', platform],
     ['packages/harness/runs/', platform],
     ['packages/harness/stages/', platform],
+    ['packages/harness/timers/', platform],
   ],
 );

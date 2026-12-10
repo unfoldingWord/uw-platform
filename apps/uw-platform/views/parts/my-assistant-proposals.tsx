@@ -179,7 +179,7 @@ export function Proposals(props: { readonly overview: AssistantOverview }) {
     >
       {pending.length === 0 ? (
         <EmptyState
-          title="Nothing waits for your decision."
+          title="Nothing waits for your decision"
           text="When your assistant drafts an email, an invitation or an addition to a page, it waits here until you accept or decline it."
         />
       ) : (

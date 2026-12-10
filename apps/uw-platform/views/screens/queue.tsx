@@ -111,6 +111,7 @@ function ColumnView(props: {
       paused={stage.paused}
       gate={stage.exitGate === 'human_approval'}
       folded={folded}
+      empty={column.cards.length === 0}
       facts={laneFacts(view, column)}
     >
       {column.cards.map((card) => (
@@ -206,7 +207,10 @@ function tallyOf(view: BoardView): Tally {
 }
 
 function headOf(view: Shown, tally: Tally) {
-  const need = tally.waiting === 0 ? '' : ` ${tally.waiting} need a person.`;
+  const need =
+    tally.waiting === 0
+      ? ''
+      : ` ${tally.waiting} ${tally.waiting === 1 ? 'needs' : 'need'} a person.`;
   return {
     eyebrow: `Workflow · ${view.stages.length} stages`,
     title: view.harness.title,

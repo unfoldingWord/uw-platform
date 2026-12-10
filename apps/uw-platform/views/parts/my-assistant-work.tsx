@@ -100,7 +100,7 @@ function requestRow(request: OverviewRequest, zone: string) {
 }
 
 const requestColumns = [
-  { key: 'when', label: 'When' },
+  { key: 'when', label: 'When', date: true },
   { key: 'from', label: 'From' },
   { key: 'asked', label: 'You asked', wide: 'medium' as const },
   { key: 'did', label: 'It did', wide: 'medium' as const },
@@ -112,7 +112,7 @@ export function Requests(props: { readonly overview: AssistantOverview }) {
     <Section title="Recent requests" sub="Newest first">
       {overview.requests.length === 0 ? (
         <EmptyState
-          title="No requests yet."
+          title="No requests yet"
           text="Send your assistant a direct message on Zulip and it answers here too."
         />
       ) : (

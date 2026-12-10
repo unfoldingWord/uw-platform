@@ -37,6 +37,7 @@ import {
   reviewPrompt,
   scoutPrompt,
   workPrompt,
+  taskPrompt,
 } from './prompts.ts';
 import { promptSourceOf, reviewSourceOf, titleSourceOf, type ReadText } from './prompt-source.ts';
 import {
@@ -441,6 +442,7 @@ function promptOf(
 ): string {
   if (read.diff !== null) return reviewPrompt(reviewSourceOf(read, itemId, read.diff), by);
   const source = promptSourceOf(read, itemId);
+  if (read.step === 'task') return taskPrompt(source);
   return read.fix ? fixPrompt(source) : workPrompt(source);
 }
 

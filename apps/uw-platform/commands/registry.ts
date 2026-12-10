@@ -46,6 +46,7 @@ import {
   saveDraftCommand,
   takeOverDraftCommand,
 } from './person/drafts.ts';
+import { clearTimerCommand, setTimerCommand } from './person/timers.ts';
 
 export function commandRegistryOf(
   handlers: readonly CommandHandler[],
@@ -104,4 +105,6 @@ export const commandRegistry = commandRegistryOf([
   refuteFindingCommand,
   enqueueEpicCommand,
   changeTemplateCommand,
+  setTimerCommand,
+  clearTimerCommand,
 ]);

@@ -40,7 +40,7 @@ Ids that are not secret (a Hyperdrive id, the Secrets Store id) may be committed
 
 ### Where the Worker runs (#142)
 
-Each environment sets `[env.<name>.placement] region = "aws:us-west-2"`. Without it, the Worker runs at the Cloudflare location nearest the viewer, and every database query crosses to Aurora in us-west-2 and back. With it, Cloudflare runs the Worker in the data center closest to that region, so the queries a page makes stay short. `region` and `mode = "smart"` cannot both be set. If the database moves region, this value moves with it.
+Each environment sets `[env.<name>.placement] region = "aws:us-east-2"`. Without it, the Worker runs at the Cloudflare location nearest the viewer, and every database query crosses to Aurora in us-east-2 and back. With it, Cloudflare runs the Worker in the data center closest to that region, so the queries a page makes stay short. `region` and `mode = "smart"` cannot both be set. If the database moves region, this value moves with it: it moved from `aws:us-west-2` in December 2026, when the database moved to us-east-2 (staging on 2026-12-10).
 
 Hyperdrive's query cache is off (`caching.disabled: true`). It keeps a read for up to a minute and is not cleared by writes, so after someone claims an item or decides a gate a page could show the old state. Pages read outside transactions, where the cache would apply. Connection pooling stays on. `hyperdrive/uw-platform.json` declares it once for both configs (the Hyperdrive section below). Staging was switched on 2026-11-19 with `env -u CLOUDFLARE_API_TOKEN npx wrangler hyperdrive update 621c03bdb5ef4087a2a64f1e411779c8 --caching-disabled`; production (`2564258906e94905b1b28d0c28002ff6`) is switched the same way at the release that ships #142.
 
@@ -92,15 +92,15 @@ The three applications applied on 2026-11-10 to the team `unfoldingword.cloudfla
 
 Between step 1 and the deploy of step 4, sign-in on staging and on per-PR Workers is refused, because their Workers still expect the earlier tags; production is not affected. An AUD tag is configuration, not a secret. `ACCESS_TEAM_DOMAIN` is the same in every environment.
 
-One more application, `migrations`, covers the database hostname `uw-db-production.unfoldingword.us` and admits only the service token `uw-platform GitHub migrations` (replace `<github-migrations-service-token-id>` with its id). Its client id and secret are the `DATABASE_TUNNEL_CLIENT_ID` and `DATABASE_TUNNEL_CLIENT_SECRET` secrets. The tunnel's public TCP hostname, `uw-db-production.unfoldingword.us` to the Aurora endpoint on port 5432, is added on the tunnel itself.
+One more application, `migrations`, covers the database hostname `uw-db-east.unfoldingword.us` and admits only the service token `uw-platform GitHub migrations` (replace `<github-migrations-service-token-id>` with its id). Its client id and secret are the `DATABASE_TUNNEL_CLIENT_ID` and `DATABASE_TUNNEL_CLIENT_SECRET` secrets. The tunnel's public TCP hostname, `uw-db-east.unfoldingword.us` to the Aurora endpoint on port 5432, is added on the tunnel itself. Both `DATABASE_TUNNEL_HOST_STAGING` and `DATABASE_TUNNEL_HOST_PRODUCTION` name it.
 
 ## Hyperdrive
 
-`hyperdrive/uw-platform.json` declares the two Hyperdrive configs, `uw-platform-staging` and `uw-platform-production`, each by its id, and declares once, for both, how they are set: the query cache off (`caching.disabled: true`, the reason is under "Where the Worker runs") and the connection to the database in `verify-full` mode against the uploaded certificate authority `aws-rds-us-west-2`, the Amazon RDS us-west-2 CA. `verify-full` means Hyperdrive checks the database's certificate against that authority and checks that it names the host. The two settings sit outside the environment map, so staging and production cannot be declared differently. `tools/infra/hyperdrive.test.ts` holds each id equal to the `HYPERDRIVE` binding in all four wrangler files and keeps both ids out of `preview`. Per-PR Workers bind no Hyperdrive.
+`hyperdrive/uw-platform.json` declares the two Hyperdrive configs, `uw-platform-staging` and `uw-platform-production`, each by its id, and declares once, for both, how they are set: the query cache off (`caching.disabled: true`, the reason is under "Where the Worker runs") and the connection to the database in `verify-full` mode against the uploaded certificate authority `aws-rds-us-east-2`, the Amazon RDS us-east-2 CA. `verify-full` means Hyperdrive checks the database's certificate against that authority and checks that it names the host. The two settings sit outside the environment map, so staging and production cannot be declared differently. `tools/infra/hyperdrive.test.ts` holds each id equal to the `HYPERDRIVE` binding in all four wrangler files and keeps both ids out of `preview`. Per-PR Workers bind no Hyperdrive.
 
-Applying the declaration is a person's step, per config: `wrangler hyperdrive update <id> --caching-disabled --sslmode verify-full --ca-certificate-id <id of aws-rds-us-west-2>`, then the release gate probe in "The GL-1 switch" to confirm the database still answers.
+Applying the declaration is a person's step, per config: `wrangler hyperdrive update <id> --caching-disabled --sslmode verify-full --ca-certificate-id <id of aws-rds-us-east-2>`, then the release gate probe in "The GL-1 switch" to confirm the database still answers.
 
-The production config reaches Aurora through the Workers VPC service `uw-platform-db`, inside the tunnel. When that service was set up, its own certificate verification was set to `disabled`, because a Workers VPC service then verified only against public certificate authorities and did not use a Hyperdrive custom CA, and the Amazon RDS authority is not public. Whoever applies `verify-full` to production confirms that the service now verifies against the uploaded CA, and records the result here; if it still cannot, that limit and its date are recorded here and the declaration stays the target.
+Both configs reach Aurora through the Workers VPC service `uw-platform-db-east`, inside the tunnel "AWS PostgreSQL (service)". When that service was set up, its own certificate verification was set to `disabled`, because a Workers VPC service then verified only against public certificate authorities and did not use a Hyperdrive custom CA, and the Amazon RDS authority is not public. Whoever applies `verify-full` to production confirms that the service now verifies against the uploaded CA, and records the result here; if it still cannot, that limit and its date are recorded here and the declaration stays the target.
 
 ## uw-ingest
 
@@ -236,7 +236,7 @@ Each secret is set from `infra/uw-platform` (or `infra/uw-ingest`) with `wrangle
 
 ## The credentials store's key service (#157, #186)
 
-The credentials store wraps each data key with an AWS KMS key. The keys and the IAM users were made by hand in the AWS console on 2026-11-20, in account `002723143144`, region `us-west-2`, where Aurora runs. Nothing reads these settings until #158 constructs the KMS adapter.
+The credentials store wraps each data key with an AWS KMS key. The keys and the IAM users were made by hand in the AWS console on 2026-11-20, in account `002723143144`, region `us-west-2`, where Aurora ran then. They stayed there when Aurora moved to us-east-2; the Worker reaches them over the internet either way. Nothing reads these settings until #158 constructs the KMS adapter.
 
 | | Staging | Production |
 |---|---|---|

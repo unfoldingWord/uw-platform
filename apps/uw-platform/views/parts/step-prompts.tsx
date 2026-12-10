@@ -1,6 +1,7 @@
 import {
   personaSteps,
   reportedBy,
+  templates,
   stepInstructions,
   type PersonaDashboard,
   type StageWork,
@@ -11,6 +12,7 @@ import { Section } from '@uw/ui/components/section.tsx';
 const stepWords: Readonly<Record<StageWork, { readonly name: string; readonly when: string }>> = {
   scout: { name: 'Scout', when: 'at Premise verified' },
   plan: { name: 'Plan', when: 'at Plan approved' },
+  task: { name: 'Timed task', when: 'when a timer adds an item' },
   work: { name: 'Work', when: 'at Commits to PR' },
   review: { name: 'Review', when: 'at Check' },
   fix: { name: 'Fix', when: 'after a review asks for changes' },
@@ -44,7 +46,8 @@ function StepPrompt(props: { readonly step: StageWork; readonly text: string }) 
 export function StepPrompts(props: { readonly dashboard: PersonaDashboard }) {
   const { capability, run_shape: runShape, engine } = props.dashboard.frontmatter;
   if (capability === 'none' || capability === 'assist') return null;
-  const steps = personaSteps(capability, runShape);
+  const stageKeys = templates.get(props.dashboard.harness.template)?.stages.map((s) => s.key);
+  const steps = personaSteps(capability, runShape, stageKeys);
   const by = reportedBy(engine);
   return (
     <Section

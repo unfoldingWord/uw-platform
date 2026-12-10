@@ -10,22 +10,26 @@ export type Tab = TabLink;
 
 const focus = 'outline-offset-2 outline-accent-text focus-visible:outline-2';
 
-function CrumbItem(props: { readonly crumb: Crumb; readonly last: boolean }) {
+function CrumbItem(props: {
+  readonly crumb: Crumb;
+  readonly last: boolean;
+  readonly early: boolean;
+}) {
   const { crumb, last } = props;
   const href = crumb.href === undefined ? undefined : safeHref(crumb.href);
   const label = last ? (
-    <span aria-current="page" class="font-semibold text-text">
+    <span aria-current="page" class="truncate font-semibold text-text">
       {crumb.label}
     </span>
   ) : href === undefined ? (
     <span>{crumb.label}</span>
   ) : (
-    <a href={href} class={`text-text-3 no-underline hover:text-accent-text ${focus}`}>
+    <a href={href} class={`truncate text-text-3 no-underline hover:text-accent-text ${focus}`}>
       {crumb.label}
     </a>
   );
   return (
-    <li class="flex items-center gap-2">
+    <li class={`items-center gap-2 min-w-0 ${props.early ? 'hidden md:flex' : 'flex'}`}>
       {label}
       {last ? null : (
         <span aria-hidden="true" class="text-line-strong">
@@ -67,15 +71,19 @@ export function Crumbs(props: {
   readonly crumbs: readonly Crumb[];
 }) {
   return (
-    <nav aria-label="Breadcrumb" class="min-w-0 text-sm text-text-3">
-      <ol class="flex flex-wrap items-center gap-2">
+    <nav aria-label="Breadcrumb" class="min-w-0 flex-1 text-sm text-text-3">
+      <ol class="flex flex-nowrap items-center gap-2 md:flex-wrap">
         {props.code === undefined ? null : (
-          <li class="rounded-sm bg-accent-soft px-1 font-mono text-xs text-accent-text">
+          <li class="shrink-0 rounded-sm bg-accent-soft px-1 font-mono text-xs text-accent-text">
             {props.code}
           </li>
         )}
         {props.crumbs.map((crumb, index) => (
-          <CrumbItem crumb={crumb} last={index === props.crumbs.length - 1} />
+          <CrumbItem
+            crumb={crumb}
+            last={index === props.crumbs.length - 1}
+            early={index < props.crumbs.length - 2}
+          />
         ))}
       </ol>
     </nav>
@@ -91,10 +99,10 @@ export function TopBar(props: {
   return (
     <header
       data-chrome=""
-      class="flex min-h-size-8 flex-wrap items-center gap-3 border-b border-line-soft bg-surface px-5 py-2 md:px-6"
+      class="flex min-h-size-8 items-center gap-3 border-b border-line-soft bg-surface px-5 py-2 md:px-6"
     >
       <Crumbs code={props.code} crumbs={props.crumbs} />
-      <div class="ml-auto flex flex-wrap items-center gap-2">
+      <div class="ml-auto flex items-center gap-2 shrink-0">
         {props.actions}
         <StatusDot status={props.status} />
         <QuickSwitcherButton />

@@ -28,4 +28,14 @@ describe('the list row', () => {
     expect(look).toContain('group-focus-within/row:opacity-100');
     expect(look).toContain('has-open:opacity-100');
   });
+
+  it('wraps its trail and actions under the title on a narrow screen instead of squeezing the title', async () => {
+    const document = await dom(
+      jsx(ListRow, { title: 'Weekly review', meta: 'Tech', trail: 'Transcript', actions: 'Open' }),
+    );
+    const row = document.querySelector('li')?.getAttribute('class') ?? '';
+    const body = document.querySelector('li > div')?.getAttribute('class') ?? '';
+    expect(row).toContain('flex-wrap');
+    expect(body).toContain('basis-col-min');
+  });
 });

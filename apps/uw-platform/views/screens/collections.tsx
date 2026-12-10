@@ -24,7 +24,7 @@ function Found(props: { readonly found: readonly StoredCollection[] }) {
   if (props.found.length === 0) {
     return (
       <EmptyState
-        title="You can read no collection yet."
+        title="You can read no collection yet"
         text="Collections in the areas you can read will appear here."
       />
     );

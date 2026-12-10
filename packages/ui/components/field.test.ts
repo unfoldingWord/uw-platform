@@ -94,8 +94,16 @@ async function fileAcceptsAndHints(): Promise<void> {
   page.window.close();
 }
 
+async function fileButtonLooksLikeAButton(): Promise<void> {
+  const document = (await fields()).window.document;
+  const file = document.querySelector('input[type="file"]')?.getAttribute('class') ?? '';
+  expect(file).toContain('file:border-line');
+  expect(file).toContain('file:font-semibold');
+}
+
 describe('the form fields', () => {
   it('each field has a visible label bound to its control and visible focus', labelledAndFocusable);
   it('a field carries its bounds and hint, and the fields pass axe', boundsAndHint);
   it('PE-18 a file field names what it accepts and carries its hint', fileAcceptsAndHints);
+  it('a file field draws its picker as a secondary button', fileButtonLooksLikeAButton);
 });
