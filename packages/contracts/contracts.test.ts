@@ -226,8 +226,8 @@ describe('closed sets added for v0.2.0', () => {
     ]);
   });
 
-  it('names the check-only template', () => {
-    expect(templateKeySchema.options).toEqual(['software', 'bml', 'check-only']);
+  it('names the check-only and timed templates', () => {
+    expect(templateKeySchema.options).toEqual(['software', 'bml', 'check-only', 'timed']);
   });
 
   it('still refuses a capability word outside the set on a delegation grant', () => {

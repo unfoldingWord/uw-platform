@@ -52,6 +52,7 @@ const transactionMembers = [
   'harnessItems',
   'harnessRuns',
   'harnessStages',
+  'harnessTimers',
   'harnesses',
   'lock',
   'lockShared',

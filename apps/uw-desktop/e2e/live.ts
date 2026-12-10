@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { existsSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
+import { domId } from '@uw/ui/components/text.ts';
 import { JSDOM } from 'jsdom';
 import { filePath, type Seed } from './platform.ts';
 import { go, mainText, statusLine } from './screens.ts';
@@ -20,6 +21,10 @@ const LOG_OUT = 'a[href="/cdn-cgi/access/logout"]';
 const RATE_LIMIT_MS = 10_000;
 const COPY_WIKI = 'The pages held on this device, by area.';
 const RETURN_MS = 35_000;
+
+function submitOf(command: string, scope: string): string {
+  return `form#${domId('form', command, scope)} button[type="submit"]`;
+}
 
 const log = (step: string): void => console.log(`e2e: ${step}`);
 
@@ -80,7 +85,7 @@ export async function openSettings(leg: Leg): Promise<void> {
 
 export async function backToLive(leg: Leg): Promise<void> {
   await on(leg.driver, leg.surfaces, 'local');
-  await leg.driver.click('form[data-command="back"] button[type="submit"]');
+  await leg.driver.click(submitOf('back', 'desktop-settings'));
   await untilShown(leg.driver, leg.surfaces, 'live', 'the live page after Back');
   log('Back shows the live page again');
 }
@@ -158,13 +163,13 @@ export async function signOut(leg: Leg, file: Seed, pages: readonly Seed[]): Pro
   await logOut(leg.driver);
   await localAt(leg, '/desktop/sign-out', 'the sign-out screen from the copy');
   await untilMain(leg.driver, (text) => text.includes('will be lost'), 'the unsent work listed');
-  await leg.driver.click('form[data-command="back"] button[type="submit"]');
+  await leg.driver.click(submitOf('back', 'desktop-sign-out'));
   await untilShown(leg.driver, leg.surfaces, 'live', 'the live page after Keep working');
   assert.ok(existsSync(kept), 'Keep working erases nothing');
   log('Log Out asks first, and Keep working erases nothing');
   await logOut(leg.driver);
   await localAt(leg, '/desktop/sign-out', 'the sign-out screen from the live page');
-  await leg.driver.click('form[data-command="sign_out"] button[type="submit"]');
+  await leg.driver.click(submitOf('sign_out', 'desktop-sign-out'));
   await untilShown(leg.driver, leg.surfaces, 'live', 'the live page after signing out');
   await until(async () => (existsSync(kept) ? null : true), 'the folder files to be erased');
   await copyErased(leg, pages);

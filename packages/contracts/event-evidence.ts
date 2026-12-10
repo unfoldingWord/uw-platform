@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { timerCadenceSchema, timerMissSchema } from './timers.ts';
 import { assistantEvidence } from './assistant-evidence.ts';
 import { templateStageCountFits } from './assistants.ts';
 import {
@@ -333,6 +334,20 @@ const harnessEvidence = {
   harness_resumed: z.strictObject({ stage: stage.nullable() }),
   hosted_builder_set: z.strictObject({ enabled: z.boolean() }),
   workflow_budget_set: z.strictObject({ monthlyMinor: workflowBudgetMinorSchema.nullable() }),
+  timer_set: z.strictObject({
+    timerId: id,
+    persona: personaIdentitySchema,
+    cadence: timerCadenceSchema,
+    nextRunAt: z.iso.datetime(),
+  }),
+  timer_cleared: z.strictObject({ timerId: id, persona: personaIdentitySchema }),
+  timer_fired: z.strictObject({
+    timerId: id,
+    slot: z.iso.datetime(),
+    itemId: id,
+    delegationId: id,
+  }),
+  timer_missed: z.strictObject({ timerId: id, slot: z.iso.datetime(), why: timerMissSchema }),
   budget_refused: z.strictObject({
     why: budgetRefusalSchema,
     persona: personaIdentitySchema,

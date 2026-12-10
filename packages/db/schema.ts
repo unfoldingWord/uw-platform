@@ -68,6 +68,7 @@ export * from './schema-assistants.ts';
 export * from './schema-assistant-accounts.ts';
 export * from './schema-assistant-proposals.ts';
 export * from './schema-review-sets.ts';
+export * from './schema-timers.ts';
 export * from './schema-measures.ts';
 export * from './schema-stories.ts';
 export * from './schema-comms.ts';

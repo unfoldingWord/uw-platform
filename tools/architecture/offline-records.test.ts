@@ -50,7 +50,7 @@ function section(text: string, start: string, end: string): string {
 describe('offline sync records its rules, its requirements and the exception it takes', () => {
   it('names the offline issue and its decision in the PRD', () => {
     expect(prd).toMatch(
-      /^Issue: #196 \(sync manifest and offline\)\. Rules: ADR 0066, ADR 0067, ADR 0068\.$/m,
+      /^Issue: #196 \(sync manifest and offline\)\. Rules: ADR 0067, ADR 0068, ADR 0069\.$/m,
     );
   });
 
@@ -67,15 +67,15 @@ describe('offline sync records its rules, its requirements and the exception it 
   });
 
   it('answers open question 12 by the owner and keeps question 8 open', () => {
-    expect(prd).toMatch(/^\| 12 \| Answered 2026-12-08 by the owner: .*ADR 0066.*\|$/m);
+    expect(prd).toMatch(/^\| 12 \| Answered 2026-12-08 by the owner: .*ADR 0067.*\|$/m);
     expect(prd).toMatch(/^\| 8 \| Does a native phone app follow/m);
   });
 
-  it('records ADR 0066 and marks the entries it changes', () => {
-    expect(decisions).toContain('## 0066 Offline: the browser is the first replica');
+  it('records ADR 0067 and marks the entries it changes', () => {
+    expect(decisions).toContain('## 0067 Offline: the browser is the first replica');
     const adr0033 = section(decisions, '## 0033 ', '\n---');
-    expect(adr0033).toMatch(/\*\*Changes \/ changed by\.\*\* .*0066/);
-    expect(decisions).toMatch(/^\| P32 \| .*0066.*\|$/m);
+    expect(adr0033).toMatch(/\*\*Changes \/ changed by\.\*\* .*0067/);
+    expect(decisions).toMatch(/^\| P32 \| .*0067.*\|$/m);
   });
 
   it('numbers the architecture sections in order, with no number used twice', () => {
@@ -93,11 +93,11 @@ describe('offline sync records its rules, its requirements and the exception it 
 });
 
 describe('the desktop app records its decision, its shape, its words and what the owner deferred', () => {
-  it('records ADR 0067 for the desktop app and marks ADR 0066 as changed by it', () => {
-    expect(decisions).toContain('## 0067 Desktop: a Tauri app that shows the local screens');
-    const adr0066 = section(decisions, '## 0066 ', '## 0067 ');
-    expect(adr0066).toMatch(/\*\*Changes \/ changed by\.\*\* .*0067/);
-    expect(adr0066).not.toContain('which desktop host that will be is not decided');
+  it('records ADR 0068 for the desktop app and marks ADR 0067 as changed by it', () => {
+    expect(decisions).toContain('## 0068 Desktop: a Tauri app that shows the local screens');
+    const adr0067 = section(decisions, '## 0067 ', '## 0068 ');
+    expect(adr0067).toMatch(/\*\*Changes \/ changed by\.\*\* .*0068/);
+    expect(adr0067).not.toContain('which desktop host that will be is not decided');
   });
 
   it('describes the built browser replica and desktop app in Part 1, and in Part 2 only what remains', () => {
@@ -132,7 +132,7 @@ describe('the desktop app records its decision, its shape, its words and what th
     expect(word).toContain('that person, an admin of the area or an org admin revokes it');
     const rule = 'An admin of the area who asked for it may decline it, never grant it.';
     expect(section(prd, '### Desktop & Offline', '### Observability')).toContain(rule);
-    expect(section(decisions, '## 0067 ', '\n## ')).toContain(rule);
+    expect(section(decisions, '## 0068 ', '\n## ')).toContain(rule);
   });
 
   it('defines the desktop words in CONTEXT.md', () => {
@@ -148,26 +148,26 @@ describe('the desktop app records its decision, its shape, its words and what th
 });
 
 describe('the desktop window records that it shows the live platform, with the copy as its fallback', () => {
-  const adr0068 = section(decisions, '## 0068 ', '\n# Part 2.');
+  const adr0069 = section(decisions, '## 0069 ', '\n# Part 2.');
 
-  it('records ADR 0068 and marks ADR 0067 and ADR 0066 as changed by it', () => {
+  it('records ADR 0069 and marks ADR 0068 and ADR 0067 as changed by it', () => {
     expect(decisions).toContain(
-      '## 0068 Desktop: the window shows the live platform; the copy is a quiet fallback; fully offline is opt-in',
+      '## 0069 Desktop: the window shows the live platform; the copy is a quiet fallback; fully offline is opt-in',
     );
-    expect(section(decisions, '## 0067 ', '## 0068 ')).toMatch(
-      /\*\*Changes \/ changed by\.\*\* .*Changed by 0068/,
+    expect(section(decisions, '## 0068 ', '## 0069 ')).toMatch(
+      /\*\*Changes \/ changed by\.\*\* .*Changed by 0069/,
     );
-    expect(section(decisions, '## 0066 ', '## 0067 ')).toContain(
+    expect(section(decisions, '## 0067 ', '## 0068 ')).toContain(
       'the service worker does not register inside the desktop app',
     );
   });
 
-  it('records in ADR 0068 the unfrozen prototype, the sign-in paths and the copy pages left for later', () => {
-    expect(adr0068).toContain('`freezePrototype`');
-    expect(adr0068).toContain('`unstable`');
-    expect(adr0068).toContain('disallowed_useragent');
-    expect(adr0068).toContain('identical copy pages are deferred');
-    expect(adr0068).toContain('**Rejected.**');
+  it('records in ADR 0069 the unfrozen prototype, the sign-in paths and the copy pages left for later', () => {
+    expect(adr0069).toContain('`freezePrototype`');
+    expect(adr0069).toContain('`unstable`');
+    expect(adr0069).toContain('disallowed_useragent');
+    expect(adr0069).toContain('identical copy pages are deferred');
+    expect(adr0069).toContain('**Rejected.**');
   });
 
   it('records the tauri unstable feature as an exception', () => {
@@ -224,19 +224,19 @@ describe('the desktop window is described as it runs, in the PRD, the architectu
 });
 
 describe('the desktop window names what it keeps and keeps engine for the model-vendor seam', () => {
-  const adr0068 = section(decisions, '## 0068 ', '\n# Part 2.');
+  const adr0069 = section(decisions, '## 0069 ', '\n# Part 2.');
   const desktop = section(architecture, '## 22. ', '## 23. ');
   const shell = section(architecture, '**The desktop shell**', '## 23. ');
   const unused = ['`sign_in`', '`sign_out`', '`sign_in_state`', '`open_in_browser`'];
 
   it('calls the browser in the window an embedded browser, never an engine', () => {
-    expect(adr0068).not.toMatch(/\bengines?\b/);
+    expect(adr0069).not.toMatch(/\bengines?\b/);
     expect(shell).not.toMatch(/\bengines?\b/);
   });
 
-  it('names the older sign-in commands the front end no longer calls in ADR 0068 and the architecture', () => {
+  it('names the older sign-in commands the front end no longer calls in ADR 0069 and the architecture', () => {
     for (const command of unused) {
-      expect(adr0068).toContain(command);
+      expect(adr0069).toContain(command);
       expect(desktop).toContain(command);
     }
   });

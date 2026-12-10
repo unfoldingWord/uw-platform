@@ -60,6 +60,12 @@ import { chartSchemaRegistry } from './chart-registry.ts';
 import * as closedSets from './closed-sets.ts';
 import { collectionSchemaRegistry } from './collection-registry.ts';
 import { measureSchemaRegistry } from './measure-registry.ts';
+import {
+  timerCadenceSchema,
+  timerEverySchema,
+  timerMissSchema,
+  timerTitleSchema,
+} from './timers.ts';
 import { storySchemaRegistry } from './story-registry.ts';
 import { syncSchemaRegistry } from './sync-registry.ts';
 import { learningSchemaRegistry } from './learning-registry.ts';
@@ -441,6 +447,10 @@ export const schemaRegistry: Record<string, ZodType> = {
   'external-reviewer-identities': externalReviewerIdentitiesSchema,
   'harness-title': harnessTitleSchema,
   'workflow-budget-minor': workflowBudgetMinorSchema,
+  'timer-cadence': timerCadenceSchema,
+  'timer-every': timerEverySchema,
+  'timer-miss': timerMissSchema,
+  'timer-title': timerTitleSchema,
   'shadow-comparison': shadowComparisonSchema,
   'shadow-row': shadowRowSchema,
   'shadow-verdict-value': shadowVerdictValueSchema,

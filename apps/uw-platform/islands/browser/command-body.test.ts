@@ -265,3 +265,45 @@ describe('#159 the Credentials command bodies that carry ids', () => {
     expect(commandBody('reveal_credential', { credentialId }, requestId)).toBeNull();
   });
 });
+
+describe('HE-15 the timer forms become command bodies', () => {
+  it('HE-15 builds a timer from its cadence fields and clears one by persona', () => {
+    const persona = 'agent:timed-task';
+    expect(
+      commandBody(
+        'set_timer',
+        { persona, every: 'day', at: '06:30', title: 'Brief {date}' },
+        requestId,
+      ),
+    ).toEqual({
+      command: 'set_timer',
+      requestId,
+      persona,
+      cadence: { every: 'day', at: '06:30' },
+      title: 'Brief {date}',
+      inputPageId: null,
+    });
+    expect(
+      commandBody(
+        'set_timer',
+        { persona, every: 'week', weekday: '1', at: '06:30', title: 'T' },
+        requestId,
+      ),
+    ).toMatchObject({ cadence: { every: 'week', weekday: 1, at: '06:30' } });
+    expect(
+      commandBody(
+        'set_timer',
+        { persona, every: 'month', day: '29', at: '06:30', title: 'T' },
+        requestId,
+      ),
+    ).toBeNull();
+    expect(
+      commandBody('set_timer', { persona, every: 'day', at: '6pm', title: 'T' }, requestId),
+    ).toBeNull();
+    expect(commandBody('clear_timer', { persona }, requestId)).toEqual({
+      command: 'clear_timer',
+      requestId,
+      persona,
+    });
+  });
+});

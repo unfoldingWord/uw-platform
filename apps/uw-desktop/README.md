@@ -1,6 +1,6 @@
 # The desktop app
 
-How to build and run `apps/uw-desktop` on your own computer. What the app does is in [`docs/PRD.md`](../../docs/PRD.md) (Desktop & Offline), how it is built in [`docs/architecture.md`](../../docs/architecture.md) (section 22), and why in ADR 0067 and ADR 0068 ([`docs/decisions.md`](../../docs/decisions.md)).
+How to build and run `apps/uw-desktop` on your own computer. What the app does is in [`docs/PRD.md`](../../docs/PRD.md) (Desktop & Offline), how it is built in [`docs/architecture.md`](../../docs/architecture.md) (section 22), and why in ADR 0068 and ADR 0069 ([`docs/decisions.md`](../../docs/decisions.md)).
 
 ## What you need
 

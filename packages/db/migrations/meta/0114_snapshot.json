@@ -1,5 +1,5 @@
 {
-  "id": "18553f05-fd7f-4045-8426-67c3f172b661",
+  "id": "dbff68db-44b6-405c-80c8-ff84cd40a32a",
   "prevId": "037958d8-07b8-4f0d-810a-2c798b6e80d3",
   "version": "7",
   "dialect": "postgresql",
@@ -739,7 +739,7 @@
       "checkConstraints": {
         "harness_events_name_known": {
           "name": "harness_events_name_known",
-          "value": "\"harness_events\".\"name\" IN ('item_created', 'item_claimed', 'item_released', 'item_reordered', 'lease_renewed', 'lease_expired', 'branch_abandoned', 'branch_adopted', 'stage_advanced', 'loop_edge_taken', 'premise_held', 'premise_verified', 'plan_attached', 'risk_derived', 'label_removed', 'run_started', 'run_step_recorded', 'run_failed', 'run_hibernated', 'run_resumed', 'run_stopped', 'run_completed', 'run_prompted', 'submitted_to_gate', 'checks_passed', 'checks_failed', 'gate_approved', 'gate_rejected', 'gate_taken_over', 'gate_overridden', 'gate_refused_to_agent', 'ship_refused', 'connector_succeeded', 'connector_refused', 'delegation_granted', 'delegation_revoked', 'delegation_lapsed', 'delegation_required', 'stage_edit_refused', 'stage_edited', 'stage_removed', 'workflow_draft_opened', 'workflow_draft_saved', 'workflow_draft_taken_over', 'workflow_draft_discarded', 'workflow_published', 'template_activated', 'harness_paused', 'harness_resumed', 'hosted_builder_set', 'workflow_budget_set', 'budget_refused', 'learning_attached', 'nothing_learned', 'comment_recorded', 'zulip_topic_linked', 'breaker_holding', 'breaker_pausing', 'breaker_open', 'persona_activation_failed', 'persona_activated', 'measurement_recorded', 'handed_to_person', 'review_verdict_recorded', 'shadow_verdict', 'shadow_lifted', 'shadow_turned_on', 'freeze_changed', 'finding_refuted', 'delegated_merge', 'delegated_exit_claimed', 'fix_claimed', 'fix_claim_set', 'title_set', 'epic_enqueued', 'done_when_missing', 'silence_alarm', 'template_changed', 'assistant_customised', 'assistant_request_recorded', 'assistant_turn_started', 'assistant_turn_refused', 'assistant_turn_finished', 'assistant_effect_started', 'assistant_effect_done', 'assistant_effect_failed', 'assistant_reminder_set', 'assistant_reminder_cancelled', 'assistant_reminder_fired', 'assistant_reminder_undelivered', 'assistant_pairing_started', 'assistant_paired', 'assistant_pairing_refused', 'assistant_budget_set', 'assistant_hold_placed', 'assistant_hold_released', 'assistant_enabled', 'assistant_disabled', 'assistant_provisioned', 'assistant_provisioning_failed', 'assistant_deleted', 'assistant_effect_undone', 'assistant_history_redacted', 'assistant_mail_declined', 'assistant_proposal_drafted', 'assistant_proposal_decided', 'assistant_proposal_expired', 'assistant_research_used')"
+          "value": "\"harness_events\".\"name\" IN ('item_created', 'item_claimed', 'item_released', 'item_reordered', 'lease_renewed', 'lease_expired', 'branch_abandoned', 'branch_adopted', 'stage_advanced', 'loop_edge_taken', 'premise_held', 'premise_verified', 'plan_attached', 'risk_derived', 'label_removed', 'run_started', 'run_step_recorded', 'run_failed', 'run_hibernated', 'run_resumed', 'run_stopped', 'run_completed', 'run_prompted', 'submitted_to_gate', 'checks_passed', 'checks_failed', 'gate_approved', 'gate_rejected', 'gate_taken_over', 'gate_overridden', 'gate_refused_to_agent', 'ship_refused', 'connector_succeeded', 'connector_refused', 'delegation_granted', 'delegation_revoked', 'delegation_lapsed', 'delegation_required', 'stage_edit_refused', 'stage_edited', 'stage_removed', 'workflow_draft_opened', 'workflow_draft_saved', 'workflow_draft_taken_over', 'workflow_draft_discarded', 'workflow_published', 'template_activated', 'harness_paused', 'harness_resumed', 'hosted_builder_set', 'workflow_budget_set', 'timer_set', 'timer_cleared', 'timer_fired', 'timer_missed', 'budget_refused', 'learning_attached', 'nothing_learned', 'comment_recorded', 'zulip_topic_linked', 'breaker_holding', 'breaker_pausing', 'breaker_open', 'persona_activation_failed', 'persona_activated', 'measurement_recorded', 'handed_to_person', 'review_verdict_recorded', 'shadow_verdict', 'shadow_lifted', 'shadow_turned_on', 'freeze_changed', 'finding_refuted', 'delegated_merge', 'delegated_exit_claimed', 'fix_claimed', 'fix_claim_set', 'title_set', 'epic_enqueued', 'done_when_missing', 'silence_alarm', 'template_changed', 'assistant_customised', 'assistant_request_recorded', 'assistant_turn_started', 'assistant_turn_refused', 'assistant_turn_finished', 'assistant_effect_started', 'assistant_effect_done', 'assistant_effect_failed', 'assistant_reminder_set', 'assistant_reminder_cancelled', 'assistant_reminder_fired', 'assistant_reminder_undelivered', 'assistant_pairing_started', 'assistant_paired', 'assistant_pairing_refused', 'assistant_budget_set', 'assistant_hold_placed', 'assistant_hold_released', 'assistant_enabled', 'assistant_disabled', 'assistant_provisioned', 'assistant_provisioning_failed', 'assistant_deleted', 'assistant_effect_undone', 'assistant_history_redacted', 'assistant_mail_declined', 'assistant_proposal_drafted', 'assistant_proposal_decided', 'assistant_proposal_expired', 'assistant_research_used')"
         },
         "harness_events_actor_is_identity": {
           "name": "harness_events_actor_is_identity",
@@ -2397,7 +2397,7 @@
       "checkConstraints": {
         "command_requests_command_known": {
           "name": "command_requests_command_known",
-          "value": "\"command_requests\".\"command\" IN ('kickstart', 'enqueue', 'import', 'reorder', 'claim', 'release', 'submit_to_gate', 'approve', 'reject', 'take_over', 'override', 'prompt_run', 'stop_run', 'pause', 'resume', 'tweak_package', 'schedule_regular_tweak', 'revoke_delegation', 'recover_connectors', 'activate_template', 'open_workflow_draft', 'save_workflow_draft', 'take_over_workflow_draft', 'discard_workflow_draft', 'publish_workflow_draft', 'set_hosted_builder', 'activate_persona', 'record_measurement', 'set_shadow', 'set_freeze', 'set_stage_rules', 'add_stage_instructions', 'decide_gates', 'refute_finding', 'set_fix_claim', 'set_title', 'enqueue_epic', 'change_template', 'set_workflow_budget', 'set_dispatch_allowed', 'create_stage', 'update_stage', 'reorder_stages', 'remove_stage')"
+          "value": "\"command_requests\".\"command\" IN ('kickstart', 'enqueue', 'import', 'reorder', 'claim', 'release', 'submit_to_gate', 'approve', 'reject', 'take_over', 'override', 'prompt_run', 'stop_run', 'pause', 'resume', 'tweak_package', 'schedule_regular_tweak', 'revoke_delegation', 'recover_connectors', 'activate_template', 'open_workflow_draft', 'save_workflow_draft', 'take_over_workflow_draft', 'discard_workflow_draft', 'publish_workflow_draft', 'set_hosted_builder', 'activate_persona', 'record_measurement', 'set_shadow', 'set_freeze', 'set_stage_rules', 'add_stage_instructions', 'decide_gates', 'refute_finding', 'set_fix_claim', 'set_title', 'enqueue_epic', 'change_template', 'set_workflow_budget', 'set_dispatch_allowed', 'set_timer', 'clear_timer', 'create_stage', 'update_stage', 'reorder_stages', 'remove_stage')"
         },
         "command_requests_actor_is_identity": {
           "name": "command_requests_actor_is_identity",
@@ -11104,6 +11104,317 @@
       },
       "isRLSEnabled": false
     },
+    "public.harness_timer_items": {
+      "name": "harness_timer_items",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "harness_id": {
+          "name": "harness_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timer_id": {
+          "name": "timer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona": {
+          "name": "persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "harness_timer_items_persona": {
+          "name": "harness_timer_items_persona",
+          "columns": [
+            {
+              "expression": "harness_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "persona",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "slot",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "harness_timer_items_harness_id_harnesses_id_fk": {
+          "name": "harness_timer_items_harness_id_harnesses_id_fk",
+          "tableFrom": "harness_timer_items",
+          "tableTo": "harnesses",
+          "columnsFrom": ["harness_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "harness_timer_items_timer_id_harness_timers_id_fk": {
+          "name": "harness_timer_items_timer_id_harness_timers_id_fk",
+          "tableFrom": "harness_timer_items",
+          "tableTo": "harness_timers",
+          "columnsFrom": ["timer_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "harness_timer_items_persona_form": {
+          "name": "harness_timer_items_persona_form",
+          "value": "\"harness_timer_items\".\"persona\" ~ '^agent:[a-z0-9][a-z0-9_-]*$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.harness_timers": {
+      "name": "harness_timers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "harness_id": {
+          "name": "harness_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona": {
+          "name": "persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "every": {
+          "name": "every",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at_minute": {
+          "name": "at_minute",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weekday": {
+          "name": "weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "month_day": {
+          "name": "month_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_page_id": {
+          "name": "input_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_run_at": {
+          "name": "next_run_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_slot": {
+          "name": "last_slot",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_item_id": {
+          "name": "last_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cleared_at": {
+          "name": "cleared_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "harness_timers_one_live_per_persona": {
+          "name": "harness_timers_one_live_per_persona",
+          "columns": [
+            {
+              "expression": "harness_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "persona",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"harness_timers\".\"cleared_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "harness_timers_due": {
+          "name": "harness_timers_due",
+          "columns": [
+            {
+              "expression": "next_run_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"harness_timers\".\"cleared_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "harness_timers_harness": {
+          "name": "harness_timers_harness",
+          "columns": [
+            {
+              "expression": "harness_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "harness_timers_harness_id_harnesses_id_fk": {
+          "name": "harness_timers_harness_id_harnesses_id_fk",
+          "tableFrom": "harness_timers",
+          "tableTo": "harnesses",
+          "columnsFrom": ["harness_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "harness_timers_input_page_id_pages_id_fk": {
+          "name": "harness_timers_input_page_id_pages_id_fk",
+          "tableFrom": "harness_timers",
+          "tableTo": "pages",
+          "columnsFrom": ["input_page_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "harness_timers_set_by_people_id_fk": {
+          "name": "harness_timers_set_by_people_id_fk",
+          "tableFrom": "harness_timers",
+          "tableTo": "people",
+          "columnsFrom": ["set_by"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "harness_timers_persona_form": {
+          "name": "harness_timers_persona_form",
+          "value": "\"harness_timers\".\"persona\" ~ '^agent:[a-z0-9][a-z0-9_-]*$'"
+        },
+        "harness_timers_every_known": {
+          "name": "harness_timers_every_known",
+          "value": "\"harness_timers\".\"every\" IN ('day', 'week', 'month')"
+        },
+        "harness_timers_at_minute_in_day": {
+          "name": "harness_timers_at_minute_in_day",
+          "value": "\"harness_timers\".\"at_minute\" BETWEEN 0 AND 1439"
+        },
+        "harness_timers_weekday_for_week": {
+          "name": "harness_timers_weekday_for_week",
+          "value": "(\"harness_timers\".\"every\" = 'week') = (\"harness_timers\".\"weekday\" IS NOT NULL) AND (\"harness_timers\".\"weekday\" IS NULL OR \"harness_timers\".\"weekday\" BETWEEN 0 AND 6)"
+        },
+        "harness_timers_month_day_for_month": {
+          "name": "harness_timers_month_day_for_month",
+          "value": "(\"harness_timers\".\"every\" = 'month') = (\"harness_timers\".\"month_day\" IS NOT NULL) AND (\"harness_timers\".\"month_day\" IS NULL OR \"harness_timers\".\"month_day\" BETWEEN 1 AND 28)"
+        },
+        "harness_timers_title_length": {
+          "name": "harness_timers_title_length",
+          "value": "char_length(\"harness_timers\".\"title\") BETWEEN 1 AND 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.measure_activations": {
       "name": "measure_activations",
       "schema": "",
@@ -14165,222 +14476,6 @@
         "task_origins_recorded_by_identity": {
           "name": "task_origins_recorded_by_identity",
           "value": "\"task_origins\".\"recorded_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.replicas": {
-      "name": "replicas",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "platform": {
-          "name": "platform",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "areas": {
-          "name": "areas",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "max_offline_days": {
-          "name": "max_offline_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 30
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_pulled_at": {
-          "name": "last_pulled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sealed_at": {
-          "name": "sealed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_by": {
-          "name": "revoked_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "replicas_person": {
-          "name": "replicas_person",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "replicas_person_id_people_id_fk": {
-          "name": "replicas_person_id_people_id_fk",
-          "tableFrom": "replicas",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "replicas_platform_known": {
-          "name": "replicas_platform_known",
-          "value": "\"replicas\".\"platform\" IN ('browser')"
-        },
-        "replicas_label_bounded": {
-          "name": "replicas_label_bounded",
-          "value": "length(btrim(\"replicas\".\"label\")) BETWEEN 1 AND 80"
-        },
-        "replicas_areas_known": {
-          "name": "replicas_areas_known",
-          "value": "\"replicas\".\"areas\" <@ ARRAY['00-09', '10-19', '20-29', '30-39', '40-49', '50-59', '60-69', '70-79', '80-89', '90-99']::text[]"
-        },
-        "replicas_offline_days_bounded": {
-          "name": "replicas_offline_days_bounded",
-          "value": "\"replicas\".\"max_offline_days\" BETWEEN 1 AND 90"
-        },
-        "replicas_revoked_together": {
-          "name": "replicas_revoked_together",
-          "value": "(\"replicas\".\"revoked_at\" IS NULL) = (\"replicas\".\"revoked_by\" IS NULL)"
-        },
-        "replicas_revoked_by_is_identity": {
-          "name": "replicas_revoked_by_is_identity",
-          "value": "\"replicas\".\"revoked_by\" IS NULL OR \"replicas\".\"revoked_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.sync_changes": {
-      "name": "sync_changes",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "bigserial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tx": {
-          "name": "tx",
-          "type": "xid8",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "pg_current_xact_id()"
-        },
-        "table_name": {
-          "name": "table_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "row_key": {
-          "name": "row_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "jd_area": {
-          "name": "jd_area",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "changed_at": {
-          "name": "changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sync_changes_tx_seq": {
-          "name": "sync_changes_tx_seq",
-          "columns": [
-            {
-              "expression": "tx",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sync_changes_table_known": {
-          "name": "sync_changes_table_known",
-          "value": "\"sync_changes\".\"table_name\" IN ('pages', 'tasks', 'task_comments', 'page_comments', 'collections', 'collection_properties', 'jd_categories', 'people')"
-        },
-        "sync_changes_area_form": {
-          "name": "sync_changes_area_form",
-          "value": "\"sync_changes\".\"jd_area\" IS NULL OR \"sync_changes\".\"jd_area\" ~ '^([0-9])0-\\1[9]$'"
         }
       },
       "isRLSEnabled": false

@@ -38,6 +38,7 @@ import { owns as measurements } from '../../packages/harness/measurements/owns.t
 import { owns as personas } from '../../packages/harness/personas/owns.ts';
 import { owns as runs } from '../../packages/harness/runs/owns.ts';
 import { owns as stages } from '../../packages/harness/stages/owns.ts';
+import { owns as timers } from '../../packages/harness/timers/owns.ts';
 import { tableEntries } from '../../packages/db/declarations.ts';
 import * as schema from '../../packages/db/schema.ts';
 import { repoFiles } from '../repo-files.ts';
@@ -89,6 +90,7 @@ const owners: Owner[] = [
   { dir: 'packages/harness/measurements/', tables: measurements },
   { dir: 'packages/harness/personas/', tables: personas },
   { dir: 'packages/harness/assistants/', tables: assistants },
+  { dir: 'packages/harness/timers/', tables: timers },
 ];
 
 const entries = tableEntries(schema);

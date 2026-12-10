@@ -8,7 +8,7 @@ These are settled. Work inside them; changing one is an architecture change (sec
 
 | Concern | Decision |
 |---|---|
-| Language | TypeScript, `strict: true`, no `any`, no `// @ts-ignore`; Rust only in the desktop shell, `apps/uw-desktop/src-tauri`, under a strict clippy (ADR 0067) |
+| Language | TypeScript, `strict: true`, no `any`, no `// @ts-ignore`; Rust only in the desktop shell, `apps/uw-desktop/src-tauri`, under a strict clippy (ADR 0068) |
 | Platform | Cloudflare Workers: `uw-platform` (Hono SSR and islands, command API, MCP surface, live hub, Cloudflare Workflows, crons) and `uw-ingest` (webhooks). Postgres (AWS Aurora) through Hyperdrive, reached over a Cloudflare Tunnel and a Workers VPC service. Declared in `infra/`, never clicked |
 | Shape | Ports and adapters. The harness kernel is pure TypeScript in `packages/harness`, reached only through ports, the database included. Every port has a platform adapter and a test adapter; the sim drives the kernel in Node (ADR 0001) |
 | Words | "Kernel" is the pure core. "Engine" means only the code behind the model-vendor seam |

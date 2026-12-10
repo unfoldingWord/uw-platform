@@ -198,6 +198,10 @@ _Avoid_: scout result, triage outcome
 A row that lets unattended work run: a person holding `admin` on the harness's area grants a persona one capability word for a bounded time. Every **beat** (an unattended claim, on any host) presents a live delegation or is refused. An **assist** delegation is granted by the personal harness's person, not an area admin.
 _Avoid_: schedule, cron, impersonation, service token (that is how a routine authenticates; the delegation is what lets it act)
 
+**Timer**:
+A row that adds one item for a hosted persona at each slot (every day, week or month at a UTC time), under the persona's live **delegation**; the item is reserved for that persona, and the beat then runs it. An area admin sets or clears it (`set_timer`, `clear_timer`). A slot it does not fill is recorded with a closed reason.
+_Avoid_: routine (a person's own agent on their machine), schedule, cron
+
 **Lease**:
 The time-boxed hold an agent takes on an item at claim, renewed by every run step and released on expiry. A person's claim has no lease.
 _Avoid_: lock, assignment (a person is assigned; an agent holds a lease), checkout
@@ -1204,7 +1208,7 @@ _Avoid_: desktop client, native app, device (that is the second segment of an ag
 
 **Sensitive hold**:
 An area admin's permission, with an end date at most 90 days away, for one desktop replica to hold one sensitive area (`60-69` or `70-79`). Its person asks for it; an admin of the area or an org admin other than that person grants it; an admin of the area or an org admin declines it; that person, an admin of the area or an org admin revokes it. It is `requested`, `granted`, `declined`, `revoked` or `expired`, and every step, and every pull that sends the area's rows, is audited.
-_Avoid_: opt-in (that is the per-browser idea ADR 0066 rejected), exemption, clearance (that is what a principal may read)
+_Avoid_: opt-in (that is the per-browser idea ADR 0067 rejected), exemption, clearance (that is what a principal may read)
 
 **Markdown folder**:
 A folder the person picks on the desktop where the app keeps one markdown file per page of its held areas outside `60-79`, as `<area>/<slug>.md`. A change to a file's title or body becomes a waiting page edit; erasing or purging the copy deletes the files.

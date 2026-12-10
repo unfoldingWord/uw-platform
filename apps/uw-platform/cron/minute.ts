@@ -19,6 +19,7 @@ import { sweepAssistantMail } from './assistant-mail.ts';
 import { syncCalendarsStep } from './comms.ts';
 import { runDelegatedExits } from './delegated-exits.ts';
 import { startDueMeasures } from './measures.ts';
+import { fireTimers } from './timers.ts';
 import { cronLogger, type CronDeps, type CronJob } from './job.ts';
 
 const SWEEP_LIMIT = 200;
@@ -237,6 +238,7 @@ async function guardedSteps(minute: Minute): Promise<void> {
   await guarded(minute, 'sweep', sweep);
   await guarded(minute, 'expiry', expire);
   await guarded(minute, 'breaker', checkBreaker);
+  await guarded(minute, 'timers', fireTimers);
   await guarded(minute, 'beat', beat);
   await guarded(minute, 'reminders', remind);
   await guarded(minute, 'assistant-turns', closeStale);

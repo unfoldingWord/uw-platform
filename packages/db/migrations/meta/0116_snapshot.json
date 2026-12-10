@@ -1,6 +1,6 @@
 {
-  "id": "36360870-91b4-469e-9435-18ecd417b48b",
-  "prevId": "499ba2e1-16a5-4779-8552-10594324c386",
+  "id": "18553f05-fd7f-4045-8426-67c3f172b661",
+  "prevId": "1436e546-b7e1-42ad-a47a-ee937c0602c1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -534,9 +534,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "harness_events_one_item_per_request": {
           "name": "harness_events_one_item_per_request",
@@ -555,10 +555,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"harness_events\".\"name\" = 'item_created' AND \"harness_events\".\"request_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"harness_events\".\"name\" = 'item_created' AND \"harness_events\".\"request_id\" IS NOT NULL",
+          "concurrently": false
         },
         "harness_events_item": {
           "name": "harness_events_item",
@@ -577,9 +577,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "harness_events_at": {
           "name": "harness_events_at",
@@ -592,9 +592,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "harness_events_breaker_latest": {
           "name": "harness_events_breaker_latest",
@@ -619,10 +619,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"harness_events\".\"name\" IN ('breaker_open', 'breaker_holding', 'breaker_pausing')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"harness_events\".\"name\" IN ('breaker_open', 'breaker_holding', 'breaker_pausing')",
+          "concurrently": false
         },
         "harness_events_assistant_request": {
           "name": "harness_events_assistant_request",
@@ -635,16 +635,16 @@
             },
             {
               "expression": "(\"evidence\" ->> 'requestId')",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"harness_events\".\"name\" IN ('assistant_request_recorded', 'assistant_turn_started', 'assistant_turn_refused', 'assistant_turn_finished', 'assistant_effect_started')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"harness_events\".\"name\" IN ('assistant_request_recorded', 'assistant_turn_started', 'assistant_turn_refused', 'assistant_turn_finished', 'assistant_effect_started')",
+          "concurrently": false
         },
         "harness_events_assistant_effect": {
           "name": "harness_events_assistant_effect",
@@ -657,16 +657,16 @@
             },
             {
               "expression": "(\"evidence\" ->> 'effectId')",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"harness_events\".\"name\" IN ('assistant_effect_started', 'assistant_effect_done', 'assistant_effect_failed')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"harness_events\".\"name\" IN ('assistant_effect_started', 'assistant_effect_done', 'assistant_effect_failed')",
+          "concurrently": false
         },
         "harness_events_assistant_spend": {
           "name": "harness_events_assistant_spend",
@@ -685,10 +685,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"harness_events\".\"name\" IN ('assistant_turn_finished')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"harness_events\".\"name\" IN ('assistant_turn_finished')",
+          "concurrently": false
         },
         "harness_events_assistant_open": {
           "name": "harness_events_assistant_open",
@@ -707,30 +707,30 @@
             }
           ],
           "isUnique": false,
-          "where": "\"harness_events\".\"name\" IN ('assistant_turn_started')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"harness_events\".\"name\" IN ('assistant_turn_started')",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "harness_events_harness_id_harnesses_id_fk": {
           "name": "harness_events_harness_id_harnesses_id_fk",
           "tableFrom": "harness_events",
-          "tableTo": "harnesses",
           "columnsFrom": ["harness_id"],
+          "tableTo": "harnesses",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "harness_events_item_fk": {
           "name": "harness_events_item_fk",
           "tableFrom": "harness_events",
-          "tableTo": "harness_items",
           "columnsFrom": ["harness_id", "item_id"],
+          "tableTo": "harness_items",
           "columnsTo": ["harness_id", "id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -739,7 +739,7 @@
       "checkConstraints": {
         "harness_events_name_known": {
           "name": "harness_events_name_known",
-          "value": "\"harness_events\".\"name\" IN ('item_created', 'item_claimed', 'item_released', 'item_reordered', 'lease_renewed', 'lease_expired', 'branch_abandoned', 'branch_adopted', 'stage_advanced', 'loop_edge_taken', 'premise_held', 'premise_verified', 'plan_attached', 'risk_derived', 'label_removed', 'run_started', 'run_step_recorded', 'run_failed', 'run_hibernated', 'run_resumed', 'run_stopped', 'run_completed', 'run_prompted', 'submitted_to_gate', 'checks_passed', 'checks_failed', 'gate_approved', 'gate_rejected', 'gate_taken_over', 'gate_overridden', 'gate_refused_to_agent', 'ship_refused', 'connector_succeeded', 'connector_refused', 'delegation_granted', 'delegation_revoked', 'delegation_lapsed', 'delegation_required', 'stage_edit_refused', 'stage_edited', 'stage_removed', 'workflow_draft_opened', 'workflow_draft_saved', 'workflow_draft_taken_over', 'workflow_draft_discarded', 'workflow_published', 'template_activated', 'harness_paused', 'harness_resumed', 'hosted_builder_set', 'workflow_budget_set', 'budget_refused', 'learning_attached', 'nothing_learned', 'comment_recorded', 'zulip_topic_linked', 'breaker_holding', 'breaker_pausing', 'breaker_open', 'persona_activation_failed', 'persona_activated', 'measurement_recorded', 'handed_to_person', 'review_verdict_recorded', 'shadow_verdict', 'shadow_lifted', 'shadow_turned_on', 'freeze_changed', 'finding_refuted', 'delegated_merge', 'delegated_exit_claimed', 'fix_claimed', 'fix_claim_set', 'title_set', 'epic_enqueued', 'done_when_missing', 'silence_alarm', 'template_changed', 'assistant_customised', 'assistant_request_recorded', 'assistant_turn_started', 'assistant_turn_refused', 'assistant_turn_finished', 'assistant_effect_started', 'assistant_effect_done', 'assistant_effect_failed', 'assistant_reminder_set', 'assistant_reminder_cancelled', 'assistant_reminder_fired', 'assistant_reminder_undelivered', 'assistant_pairing_started', 'assistant_paired', 'assistant_pairing_refused', 'assistant_budget_set', 'assistant_hold_placed', 'assistant_hold_released', 'assistant_enabled', 'assistant_disabled', 'assistant_provisioned', 'assistant_provisioning_failed', 'assistant_deleted', 'assistant_effect_undone', 'assistant_history_redacted', 'assistant_mail_declined', 'assistant_proposal_drafted', 'assistant_proposal_decided', 'assistant_proposal_expired', 'assistant_research_used')"
+          "value": "\"harness_events\".\"name\" IN ('item_created', 'item_claimed', 'item_released', 'item_reordered', 'lease_renewed', 'lease_expired', 'branch_abandoned', 'branch_adopted', 'stage_advanced', 'loop_edge_taken', 'premise_held', 'premise_verified', 'plan_attached', 'risk_derived', 'label_removed', 'run_started', 'run_step_recorded', 'run_failed', 'run_hibernated', 'run_resumed', 'run_stopped', 'run_completed', 'run_prompted', 'submitted_to_gate', 'checks_passed', 'checks_failed', 'gate_approved', 'gate_rejected', 'gate_taken_over', 'gate_overridden', 'gate_refused_to_agent', 'ship_refused', 'connector_succeeded', 'connector_refused', 'delegation_granted', 'delegation_revoked', 'delegation_lapsed', 'delegation_required', 'stage_edit_refused', 'stage_edited', 'stage_removed', 'workflow_draft_opened', 'workflow_draft_saved', 'workflow_draft_taken_over', 'workflow_draft_discarded', 'workflow_published', 'template_activated', 'harness_paused', 'harness_resumed', 'hosted_builder_set', 'workflow_budget_set', 'timer_set', 'timer_cleared', 'timer_fired', 'timer_missed', 'budget_refused', 'learning_attached', 'nothing_learned', 'comment_recorded', 'zulip_topic_linked', 'breaker_holding', 'breaker_pausing', 'breaker_open', 'persona_activation_failed', 'persona_activated', 'measurement_recorded', 'handed_to_person', 'review_verdict_recorded', 'shadow_verdict', 'shadow_lifted', 'shadow_turned_on', 'freeze_changed', 'finding_refuted', 'delegated_merge', 'delegated_exit_claimed', 'fix_claimed', 'fix_claim_set', 'title_set', 'epic_enqueued', 'done_when_missing', 'silence_alarm', 'template_changed', 'assistant_customised', 'assistant_request_recorded', 'assistant_turn_started', 'assistant_turn_refused', 'assistant_turn_finished', 'assistant_effect_started', 'assistant_effect_done', 'assistant_effect_failed', 'assistant_reminder_set', 'assistant_reminder_cancelled', 'assistant_reminder_fired', 'assistant_reminder_undelivered', 'assistant_pairing_started', 'assistant_paired', 'assistant_pairing_refused', 'assistant_budget_set', 'assistant_hold_placed', 'assistant_hold_released', 'assistant_enabled', 'assistant_disabled', 'assistant_provisioned', 'assistant_provisioning_failed', 'assistant_deleted', 'assistant_effect_undone', 'assistant_history_redacted', 'assistant_mail_declined', 'assistant_proposal_drafted', 'assistant_proposal_decided', 'assistant_proposal_expired', 'assistant_research_used')"
         },
         "harness_events_actor_is_identity": {
           "name": "harness_events_actor_is_identity",
@@ -2397,7 +2397,7 @@
       "checkConstraints": {
         "command_requests_command_known": {
           "name": "command_requests_command_known",
-          "value": "\"command_requests\".\"command\" IN ('kickstart', 'enqueue', 'import', 'reorder', 'claim', 'release', 'submit_to_gate', 'approve', 'reject', 'take_over', 'override', 'prompt_run', 'stop_run', 'pause', 'resume', 'tweak_package', 'schedule_regular_tweak', 'revoke_delegation', 'recover_connectors', 'activate_template', 'open_workflow_draft', 'save_workflow_draft', 'take_over_workflow_draft', 'discard_workflow_draft', 'publish_workflow_draft', 'set_hosted_builder', 'activate_persona', 'record_measurement', 'set_shadow', 'set_freeze', 'set_stage_rules', 'add_stage_instructions', 'decide_gates', 'refute_finding', 'set_fix_claim', 'set_title', 'enqueue_epic', 'change_template', 'set_workflow_budget', 'set_dispatch_allowed', 'create_stage', 'update_stage', 'reorder_stages', 'remove_stage')"
+          "value": "\"command_requests\".\"command\" IN ('kickstart', 'enqueue', 'import', 'reorder', 'claim', 'release', 'submit_to_gate', 'approve', 'reject', 'take_over', 'override', 'prompt_run', 'stop_run', 'pause', 'resume', 'tweak_package', 'schedule_regular_tweak', 'revoke_delegation', 'recover_connectors', 'activate_template', 'open_workflow_draft', 'save_workflow_draft', 'take_over_workflow_draft', 'discard_workflow_draft', 'publish_workflow_draft', 'set_hosted_builder', 'activate_persona', 'record_measurement', 'set_shadow', 'set_freeze', 'set_stage_rules', 'add_stage_instructions', 'decide_gates', 'refute_finding', 'set_fix_claim', 'set_title', 'enqueue_epic', 'change_template', 'set_workflow_budget', 'set_dispatch_allowed', 'set_timer', 'clear_timer', 'create_stage', 'update_stage', 'reorder_stages', 'remove_stage')"
         },
         "command_requests_actor_is_identity": {
           "name": "command_requests_actor_is_identity",
@@ -11104,6 +11104,317 @@
       },
       "isRLSEnabled": false
     },
+    "public.harness_timer_items": {
+      "name": "harness_timer_items",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "harness_id": {
+          "name": "harness_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timer_id": {
+          "name": "timer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona": {
+          "name": "persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "harness_timer_items_persona": {
+          "name": "harness_timer_items_persona",
+          "columns": [
+            {
+              "expression": "harness_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "persona",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "slot",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "harness_timer_items_harness_id_harnesses_id_fk": {
+          "name": "harness_timer_items_harness_id_harnesses_id_fk",
+          "tableFrom": "harness_timer_items",
+          "columnsFrom": ["harness_id"],
+          "tableTo": "harnesses",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "harness_timer_items_timer_id_harness_timers_id_fk": {
+          "name": "harness_timer_items_timer_id_harness_timers_id_fk",
+          "tableFrom": "harness_timer_items",
+          "columnsFrom": ["timer_id"],
+          "tableTo": "harness_timers",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "harness_timer_items_persona_form": {
+          "name": "harness_timer_items_persona_form",
+          "value": "\"harness_timer_items\".\"persona\" ~ '^agent:[a-z0-9][a-z0-9_-]*$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.harness_timers": {
+      "name": "harness_timers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "harness_id": {
+          "name": "harness_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona": {
+          "name": "persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "every": {
+          "name": "every",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at_minute": {
+          "name": "at_minute",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weekday": {
+          "name": "weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "month_day": {
+          "name": "month_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_page_id": {
+          "name": "input_page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_run_at": {
+          "name": "next_run_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_slot": {
+          "name": "last_slot",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_item_id": {
+          "name": "last_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cleared_at": {
+          "name": "cleared_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "harness_timers_one_live_per_persona": {
+          "name": "harness_timers_one_live_per_persona",
+          "columns": [
+            {
+              "expression": "harness_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "persona",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"harness_timers\".\"cleared_at\" IS NULL",
+          "concurrently": false
+        },
+        "harness_timers_due": {
+          "name": "harness_timers_due",
+          "columns": [
+            {
+              "expression": "next_run_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"harness_timers\".\"cleared_at\" IS NULL",
+          "concurrently": false
+        },
+        "harness_timers_harness": {
+          "name": "harness_timers_harness",
+          "columns": [
+            {
+              "expression": "harness_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "harness_timers_harness_id_harnesses_id_fk": {
+          "name": "harness_timers_harness_id_harnesses_id_fk",
+          "tableFrom": "harness_timers",
+          "columnsFrom": ["harness_id"],
+          "tableTo": "harnesses",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "harness_timers_input_page_id_pages_id_fk": {
+          "name": "harness_timers_input_page_id_pages_id_fk",
+          "tableFrom": "harness_timers",
+          "columnsFrom": ["input_page_id"],
+          "tableTo": "pages",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "harness_timers_set_by_people_id_fk": {
+          "name": "harness_timers_set_by_people_id_fk",
+          "tableFrom": "harness_timers",
+          "columnsFrom": ["set_by"],
+          "tableTo": "people",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "harness_timers_persona_form": {
+          "name": "harness_timers_persona_form",
+          "value": "\"harness_timers\".\"persona\" ~ '^agent:[a-z0-9][a-z0-9_-]*$'"
+        },
+        "harness_timers_every_known": {
+          "name": "harness_timers_every_known",
+          "value": "\"harness_timers\".\"every\" IN ('day', 'week', 'month')"
+        },
+        "harness_timers_at_minute_in_day": {
+          "name": "harness_timers_at_minute_in_day",
+          "value": "\"harness_timers\".\"at_minute\" BETWEEN 0 AND 1439"
+        },
+        "harness_timers_weekday_for_week": {
+          "name": "harness_timers_weekday_for_week",
+          "value": "(\"harness_timers\".\"every\" = 'week') = (\"harness_timers\".\"weekday\" IS NOT NULL) AND (\"harness_timers\".\"weekday\" IS NULL OR \"harness_timers\".\"weekday\" BETWEEN 0 AND 6)"
+        },
+        "harness_timers_month_day_for_month": {
+          "name": "harness_timers_month_day_for_month",
+          "value": "(\"harness_timers\".\"every\" = 'month') = (\"harness_timers\".\"month_day\" IS NOT NULL) AND (\"harness_timers\".\"month_day\" IS NULL OR \"harness_timers\".\"month_day\" BETWEEN 1 AND 28)"
+        },
+        "harness_timers_title_length": {
+          "name": "harness_timers_title_length",
+          "value": "char_length(\"harness_timers\".\"title\") BETWEEN 1 AND 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.measure_activations": {
       "name": "measure_activations",
       "schema": "",
@@ -14169,283 +14480,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.replica_hold_audit": {
-      "name": "replica_hold_audit",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "actor": {
-          "name": "actor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hold_id": {
-          "name": "hold_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "replica_id": {
-          "name": "replica_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "jd_area": {
-          "name": "jd_area",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rows": {
-          "name": "rows",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "detail": {
-          "name": "detail",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "replica_hold_audit_hold": {
-          "name": "replica_hold_audit_hold",
-          "columns": [
-            {
-              "expression": "hold_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "replica_hold_audit_action_known": {
-          "name": "replica_hold_audit_action_known",
-          "value": "\"replica_hold_audit\".\"action\" IN ('request', 'grant', 'decline', 'revoke', 'expire', 'serve')"
-        },
-        "replica_hold_audit_actor_is_identity": {
-          "name": "replica_hold_audit_actor_is_identity",
-          "value": "\"replica_hold_audit\".\"actor\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$'"
-        },
-        "replica_hold_audit_area_sensitive": {
-          "name": "replica_hold_audit_area_sensitive",
-          "value": "\"replica_hold_audit\".\"jd_area\" IN ('60-69', '70-79')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.replica_holds": {
-      "name": "replica_holds",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "replica_id": {
-          "name": "replica_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "jd_area": {
-          "name": "jd_area",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requested_at": {
-          "name": "requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_by": {
-          "name": "revoked_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "replica_holds_replica": {
-          "name": "replica_holds_replica",
-          "columns": [
-            {
-              "expression": "replica_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "replica_holds_one_open": {
-          "name": "replica_holds_one_open",
-          "columns": [
-            {
-              "expression": "replica_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "jd_area",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"replica_holds\".\"status\" IN ('requested', 'granted')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "replica_holds_replica_id_replicas_id_fk": {
-          "name": "replica_holds_replica_id_replicas_id_fk",
-          "tableFrom": "replica_holds",
-          "tableTo": "replicas",
-          "columnsFrom": ["replica_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "replica_holds_person_id_people_id_fk": {
-          "name": "replica_holds_person_id_people_id_fk",
-          "tableFrom": "replica_holds",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "replica_holds_area_sensitive": {
-          "name": "replica_holds_area_sensitive",
-          "value": "\"replica_holds\".\"jd_area\" IN ('60-69', '70-79')"
-        },
-        "replica_holds_reason_bounded": {
-          "name": "replica_holds_reason_bounded",
-          "value": "length(btrim(\"replica_holds\".\"reason\")) BETWEEN 1 AND 280"
-        },
-        "replica_holds_status_known": {
-          "name": "replica_holds_status_known",
-          "value": "\"replica_holds\".\"status\" IN ('requested', 'granted', 'declined', 'revoked', 'expired')"
-        },
-        "replica_holds_decided_together": {
-          "name": "replica_holds_decided_together",
-          "value": "(\"replica_holds\".\"decided_at\" IS NULL) = (\"replica_holds\".\"decided_by\" IS NULL)"
-        },
-        "replica_holds_granted_ends": {
-          "name": "replica_holds_granted_ends",
-          "value": "\"replica_holds\".\"status\" NOT IN ('granted', 'expired') OR (\"replica_holds\".\"expires_at\" IS NOT NULL\n        AND \"replica_holds\".\"decided_at\" IS NOT NULL AND \"replica_holds\".\"expires_at\" > \"replica_holds\".\"decided_at\"\n        AND \"replica_holds\".\"expires_at\" <= \"replica_holds\".\"decided_at\" + interval '90 days')"
-        },
-        "replica_holds_revoked_together": {
-          "name": "replica_holds_revoked_together",
-          "value": "(\"replica_holds\".\"status\" = 'revoked') = (\"replica_holds\".\"revoked_at\" IS NOT NULL AND \"replica_holds\".\"revoked_by\" IS NOT NULL)"
-        },
-        "replica_holds_identities": {
-          "name": "replica_holds_identities",
-          "value": "(\"replica_holds\".\"decided_by\" IS NULL OR \"replica_holds\".\"decided_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$')\n        AND (\"replica_holds\".\"revoked_by\" IS NULL OR \"replica_holds\".\"revoked_by\" ~ '^(?:human:[A-Za-z0-9][A-Za-z0-9_-]*|agent:[a-z0-9][a-z0-9_-]*|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31}|agent:[A-Za-z0-9][A-Za-z0-9_-]*/[a-z0-9][a-z0-9-]{0,31} as [a-z0-9][a-z0-9_-]* via delegation:[A-Za-z0-9][A-Za-z0-9_-]*)$')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.replicas": {
       "name": "replicas",
       "schema": "",
@@ -14519,12 +14553,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "access_digest": {
-          "name": "access_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -14561,7 +14589,7 @@
       "checkConstraints": {
         "replicas_platform_known": {
           "name": "replicas_platform_known",
-          "value": "\"replicas\".\"platform\" IN ('browser', 'desktop')"
+          "value": "\"replicas\".\"platform\" IN ('browser')"
         },
         "replicas_label_bounded": {
           "name": "replicas_label_bounded",
