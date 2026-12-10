@@ -1,0 +1,73 @@
+name: db-refresh
+
+on:
+  push:
+    branches: [ops/db-refresh]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install the Postgres 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Open the Oregon tunnel
+        env:
+          DATABASE_TUNNEL_HOST: uw-db-production.unfoldingword.us
+          DATABASE_TUNNEL_PORT: '15432'
+          DATABASE_TUNNEL_CLIENT_ID: ${{ secrets.DATABASE_TUNNEL_CLIENT_ID }}
+          DATABASE_TUNNEL_CLIENT_SECRET: ${{ secrets.DATABASE_TUNNEL_CLIENT_SECRET }}
+        run: bash .github/scripts/db-tunnel.sh
+      - name: Open the Ohio tunnel
+        env:
+          DATABASE_TUNNEL_HOST: uw-db-east.unfoldingword.us
+          DATABASE_TUNNEL_PORT: '15433'
+          DATABASE_TUNNEL_CLIENT_ID: ${{ secrets.DATABASE_TUNNEL_CLIENT_ID }}
+          DATABASE_TUNNEL_CLIENT_SECRET: ${{ secrets.DATABASE_TUNNEL_CLIENT_SECRET }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/ohio"
+          RUNNER_TEMP="${RUNNER_TEMP}/ohio" bash .github/scripts/db-tunnel.sh
+      - name: Dump Oregon, restore into Ohio, compare
+        env:
+          STAGING: ${{ secrets.DATABASE_URL_STAGING }}
+          PRODUCTION: ${{ secrets.DATABASE_URL_PRODUCTION }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          target="$(tr -d '[:space:]' < .github/db-refresh/target)"
+          case "$target" in
+            staging) url="$STAGING" ;;
+            production) url="$PRODUCTION" ;;
+            *) echo "::error::unknown target $target"; exit 1 ;;
+          esac
+          src="$url"
+          dst="${url/:15432\//:15433/}"
+          [[ "$src" != "$dst" ]] || { echo "::error::could not derive the Ohio address"; exit 1; }
+          pg_dump --version
+          echo "Target: $target"
+          start=$(date +%s)
+          PGOPTIONS='-c default_transaction_read_only=on' pg_dump "$src" -Fc --no-owner --no-privileges -f "$RUNNER_TEMP/db.dump"
+          echo "Dumped in $(( $(date +%s) - start ))s, $(du -h "$RUNNER_TEMP/db.dump" | cut -f1)"
+          pg_restore -l "$RUNNER_TEMP/db.dump" | grep -v -E ' (SCHEMA|EXTENSION) - | COMMENT - (SCHEMA|EXTENSION) ' > "$RUNNER_TEMP/list"
+          psql "$dst" -X -q -v ON_ERROR_STOP=1 -c "select 'before: ' || count(*) || ' tables' from information_schema.tables where table_schema not in ('pg_catalog','information_schema')"
+          psql "$dst" -X -q -v ON_ERROR_STOP=1 -f .github/db-refresh/empty.sql
+          pg_restore -d "$dst" --no-owner --no-privileges --single-transaction --exit-on-error -L "$RUNNER_TEMP/list" "$RUNNER_TEMP/db.dump"
+          echo "Dump and restore took $(( $(date +%s) - start ))s"
+          PGOPTIONS='-c default_transaction_read_only=on' psql "$src" -X -A -t -v ON_ERROR_STOP=1 -f .github/db-refresh/counts.sql > "$RUNNER_TEMP/src.txt"
+          PGOPTIONS='-c default_transaction_read_only=on' psql "$dst" -X -A -t -v ON_ERROR_STOP=1 -f .github/db-refresh/counts.sql > "$RUNNER_TEMP/dst.txt"
+          echo "Tables: Oregon $(wc -l < "$RUNNER_TEMP/src.txt"), Ohio $(wc -l < "$RUNNER_TEMP/dst.txt")"
+          if diff "$RUNNER_TEMP/src.txt" "$RUNNER_TEMP/dst.txt"; then
+            echo "Every table's row count matches."
+          else
+            echo "Row counts differ (Oregon may have changed during the run)."
+          fi
