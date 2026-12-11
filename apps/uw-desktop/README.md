@@ -26,6 +26,10 @@ Run these from the repository root.
 
 The platform's origin is fixed when the app is built, from `UW_DESKTOP_ORIGIN` (staging when it is not set). An `http` origin on this computer, such as `http://127.0.0.1:8787`, is the development server and needs no sign-in. `UW_DESKTOP_ACCESS_TEAM` and `UW_DESKTOP_IDP_HOSTS` name the Cloudflare Access team and the identity provider hosts the window may show while signing in; their defaults are in `src-tauri/src/origin.rs`. Change any of them, then build again.
 
+## Releases
+
+Each release tag (`vX.Y.Z` on `main`) runs the Desktop Release workflow ([`.github/workflows/desktop-release.yml`](../../.github/workflows/desktop-release.yml)), which builds the installers for macOS on Apple silicon, Windows and Linux and attaches them to a draft GitHub Release named after the tag. An owner publishes the draft. The workflow sets no `UW_DESKTOP_ORIGIN`, so these installers connect to staging. Their file names and the app's own version come from `version` in `src-tauri/tauri.conf.json` (0.1.0 today), not from the tag, so two releases can carry the same version. There is no update channel: people download a newer release and install it by hand.
+
 ## Opening a build
 
 Builds are not signed. On macOS, the first time, Control-click the app, choose Open, then Open again in the warning. On Windows, choose More info, then Run anyway. The app keeps its copy and its settings (`desktop-state.json`) in the system's app data folder for `org.unfoldingword.desktop`, one copy per platform origin.

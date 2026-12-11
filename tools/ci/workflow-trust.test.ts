@@ -19,6 +19,7 @@ const workflowRunHead = '${{ github.event.workflow_run.head_sha }}';
 const trustedCheckoutRefs: Record<string, (string | null)[]> = {
   'cleanup-pr.yml': [defaultBranch],
   'deploy-pr.yml': [null],
+  'desktop-release.yml': [null, null, null, null, null],
   'deploy-production.yml': [null, null, null, null],
   'deploy-staging.yml': [workflowRunHead, workflowRunHead, workflowRunHead],
   'relabel-storage.yml': [null, null],

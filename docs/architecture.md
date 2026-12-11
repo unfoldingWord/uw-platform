@@ -365,6 +365,7 @@ The procedure and who may do what are in `AGENTS.md`. The mechanics:
 - **Preview.** Each pull request gets its own Worker (`build-pr.yml`, `deploy-pr.yml`, `cleanup-pr.yml`). It holds no data binding, so the deploy checks only that it boots and reports its commit.
 - **Staging** deploys after CI passes on a push to `develop` (`deploy-staging.yml`), never cancelling a deploy mid-migration.
 - **Production** deploys by dispatch on a `v*` tag whose commit is on `main` (`deploy-production.yml`).
+- **Desktop release.** Pushing a `v*` tag, or dispatching on one, runs `desktop-release.yml`: it refuses a tag whose commit is not on `main`, bundles the desktop app on Linux, macOS and Windows as the Desktop workflow does, and puts the installers (`.deb`, `.AppImage`, `.rpm`, `.dmg`, `.msi`, `.exe`) on a draft GitHub Release named after the tag (`.github/scripts/publish-desktop-release.sh`). Only that last job can write to the repository; a re-run replaces the installers on the draft and leaves a published release alone. An owner publishes the draft. The installers are unsigned, the macOS one runs on Apple silicon only, and the app does not update itself. The workflow sets no `UW_DESKTOP_ORIGIN`, so the installers connect to staging (section 22), and they carry the version in `tauri.conf.json`, not the tag's; the release notes say both.
 - **A red CI run** on either long-lived branch opens an issue (`main-alarm.yml`).
 
 Tests under `tools/ci/` hold the workflow files to these rules.
@@ -510,7 +511,7 @@ The desktop app is built (section 22, ADR 0068, ADR 0069). Still to come:
 
 - **Copy pages identical to the live pages.** The copy draws the offline screens, not the live pages' frame and layout; drawing both from one set of views is deferred, on the `packages/views` scaffolding and the live goldens already in the repository.
 
-- **Release.** Signed builds for macOS and Windows and an update channel, with keys held outside the repository; today builds are unsigned and installed by hand.
+- **Release.** Signed builds for macOS and Windows and an update channel, with keys held outside the repository; today each release tag gets unsigned installers on a draft GitHub Release (section 20), installed by hand. Also to come: which platform release installers connect to (staging today), an Intel macOS build, and an app version that follows the tag.
 - **Encryption at rest.** A disk encryption check before a desktop replica registers or holds a sensitive area, or an encrypted SQLite file, deferred by owner ruling.
 - **Provenance.** Every synced or imported fact carries its source and sync state, and a screen shows a failed sync rather than stale data.
 
