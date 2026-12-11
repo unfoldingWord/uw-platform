@@ -170,6 +170,20 @@ describe('the desktop release workflow', () => {
   });
 });
 
+describe('the installers the release is published from', () => {
+  it('downloads each platform by name, so a missing one fails the job', () => {
+    const downloads = (job('publish').steps ?? []).filter((step) =>
+      (step.uses ?? '').startsWith('actions/download-artifact@'),
+    );
+    expect(downloads.map((step) => step.with)).toEqual(
+      ['desktop-linux', 'desktop-macos', 'desktop-windows'].map((name) => ({
+        name,
+        path: `installers/${name}`,
+      })),
+    );
+  });
+});
+
 describe('publishing the desktop installers', () => {
   it('creates a draft release named after the tag with every installer and nothing else', () => {
     const { log, failed } = publish('none', [...built, 'desktop-macos/macos/unfoldingWord.app/x']);
@@ -195,6 +209,24 @@ describe('publishing the desktop installers', () => {
 
   it('leaves a published release alone and fails', () => {
     const { log, failed } = publish('published', built);
+    expect(failed).toBe(true);
+    expect(log).not.toMatch(/release (create|upload)/);
+  });
+
+  it('fails without writing when one platform left no installer', () => {
+    const { log, failed } = publish(
+      'none',
+      built.filter((name) => !name.startsWith('desktop-macos/')),
+    );
+    expect(failed).toBe(true);
+    expect(log).not.toMatch(/release (create|upload)/);
+  });
+
+  it('fails without writing when only one platform left installers', () => {
+    const { log, failed } = publish(
+      'draft',
+      built.filter((name) => name.startsWith('desktop-windows/')),
+    );
     expect(failed).toBe(true);
     expect(log).not.toMatch(/release (create|upload)/);
   });

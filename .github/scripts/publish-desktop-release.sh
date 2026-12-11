@@ -10,6 +10,18 @@ if [[ ${#files[@]} -eq 0 ]]; then
   exit 1
 fi
 
+declare -A wanted=([macOS]='\.(dmg|app\.tar\.gz)$' [Windows]='\.(msi|exe)$' [Linux]='\.(deb|AppImage|rpm)$')
+missing=()
+for platform in macOS Windows Linux; do
+  if ! printf '%s\n' "${files[@]}" | grep -Eq "${wanted[$platform]}"; then
+    missing+=("$platform")
+  fi
+done
+if [[ ${#missing[@]} -gt 0 ]]; then
+  echo "::error::No installer was found for ${missing[*]}, so the release is left as it is."
+  exit 1
+fi
+
 notes="The unfoldingWord desktop app for $tag, built from the tagged commit on main, for macOS on Apple silicon, Windows and Linux.
 
 These installers connect to the staging platform: the platform is fixed when the app is built, and this build sets none, so it keeps the staging default.
