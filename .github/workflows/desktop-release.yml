@@ -1,0 +1,134 @@
+name: Desktop Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-gate:
+    name: release-gate
+    runs-on: ubuntu-24.04
+    env:
+      SHA: ${{ github.sha }}
+      REF: ${{ github.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Require a release tag on main
+        run: |
+          set -euo pipefail
+          echo "Running on $REF ($SHA)"
+          case "$REF" in
+            refs/tags/v*) ;;
+            *)
+              echo "::error::Desktop releases build only from a v* release tag. Re-run with: gh workflow run desktop-release.yml --ref v<version>"
+              exit 1 ;;
+          esac
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::Tag ${REF#refs/tags/} points at $SHA, which is not on main. Tag the release commit on main."
+            exit 1
+          fi
+          echo "ok: ${REF#refs/tags/} is on main"
+
+  linux:
+    name: desktop bundle (linux)
+    needs: [release-gate]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Linux libraries Tauri builds against
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Install the Rust toolchain the app pins
+        working-directory: apps/uw-desktop/src-tauri
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/uw-desktop/src-tauri
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @uw/uw-desktop run bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-linux
+          path: |
+            apps/uw-desktop/src-tauri/target/release/bundle/*/*.deb
+            apps/uw-desktop/src-tauri/target/release/bundle/*/*.AppImage
+            apps/uw-desktop/src-tauri/target/release/bundle/*/*.rpm
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: desktop bundle (macos)
+    needs: [release-gate]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Rust toolchain the app pins
+        working-directory: apps/uw-desktop/src-tauri
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/uw-desktop/src-tauri
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @uw/uw-desktop run bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos
+          path: |
+            apps/uw-desktop/src-tauri/target/release/bundle/*/*.dmg
+            apps/uw-desktop/src-tauri/target/release/bundle/*/*.app.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: desktop bundle (windows)
+    needs: [release-gate]
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Rust toolchain the app pins
+        working-directory: apps/uw-desktop/src-tauri
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/uw-desktop/src-tauri
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @uw/uw-desktop run bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows
+          path: |
+            apps/uw-desktop/src-tauri/target/release/bundle/*/*.msi
+            apps/uw-desktop/src-tauri/target/release/bundle/*/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish draft release
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REF: ${{ github.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: installers
+      - name: Create or update the draft release for the tag, with every installer
+        run: bash .github/scripts/publish-desktop-release.sh "${REF#refs/tags/}" installers

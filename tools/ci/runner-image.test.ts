@@ -6,6 +6,13 @@ const workflows = '.github/workflows';
 const pinned = 'ubuntu-24.04';
 const allowedElsewhere: Record<string, string[]> = {
   'desktop.yml': ['ubuntu-24.04', 'macos-15', 'windows-2025'],
+  'desktop-release.yml': [
+    'ubuntu-24.04',
+    'ubuntu-24.04',
+    'macos-15',
+    'windows-2025',
+    'ubuntu-24.04',
+  ],
 };
 
 type Images = Record<string, string[]>;
@@ -40,9 +47,12 @@ describe('every job runs on a pinned runner image', () => {
     expect(strays(images)).toEqual([]);
   });
 
-  it('lets only the desktop workflow leave Linux, on exactly the images it names, in order', () => {
-    expect(runnerImages()['desktop.yml']).toEqual(allowedElsewhere['desktop.yml']);
-  });
+  it.each(['desktop.yml', 'desktop-release.yml'])(
+    'lets only the desktop workflows leave Linux: %s, on exactly the images it names, in order',
+    (file) => {
+      expect(runnerImages()[file]).toEqual(allowedElsewhere[file]);
+    },
+  );
 
   it('refuses a moving label, an expression, another file on macOS, and an extra desktop job', () => {
     expect(
